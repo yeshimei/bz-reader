@@ -1310,44 +1310,27 @@ body .view-header .clickable-icon.bzs-host-hidden {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* max-content：放大后由页面撑开滚动宽度；min-width:100%：未放大时
-     容器至少占满阅读区，页面才会居中 */
-  width: max-content;
-  min-width: 100%;
+  /* 外层固定为阅读区宽度：不能让最宽的封面把容器撑大，否则窄页行会在
+     大容器里居中，看起来仍然偏右。行自己用 max-content 撑开横向滚动。 */
+  width: 100%;
+  min-width: 0;
   padding: 12px 0 56px;
   box-sizing: border-box;
 }
 
-/* 双页并排：跨页扫描件一屏看两页。页宽由 fitScale 减半算出，
-   这里只负责换行与横向间距 */
-.bzr-pdf-pages.is-spread {
-  /* grid 而不是 flex-wrap：第 1 页要独占一行（封面），后面两页一行 */
-  display: grid;
-  grid-template-columns: repeat(2, auto);
+/* 每一行自己居中：单页模式一行一页，双页模式封面独占一行、后面两页一行。
+   以前用 grid，列宽被整本最宽的页撑住，混合尺寸的窄页被推到一侧，放大后
+   整行偏右；改成行容器后每行按自己的内容居中，不依赖滚动位置补偿。 */
+.bzr-pdf-row {
+  display: flex;
   justify-content: center;
-  justify-items: center;
-  align-items: start;
-  /* gap: 行间距 20、列间距 4。写 column-gap 会被社区目录的 CSS 检查当成
-     多列布局（multicolumn）告警，grid 的两个方向都认 gap 简写。 */
-  gap: 20px 4px;
-}
-
-/* 封面单独占一行：1 | 2-3 | 4-5 ……
-   不这么排，从第 2 页起每一对都是「右页 + 下一页的左页」，整本错开一页 */
-.bzr-pdf-pages.is-spread .bzr-pdf-page:first-child {
-  grid-column: 1 / -1;
-}
-
-/* 混合页尺寸的扫描书：栅格轨道按整本最宽的页算，窄页被 justify-items:center
-   居中在宽轨道里，左右两页之间会空出大半页（真机《烙印战士 27》199 页
-   392px、19 页 196px，视觉间距接近一整页）。让左列页贴轨道右缘、右列页贴
-   轨道左缘，成对靠拢，间距只剩 gap 的 4px；轨道本身仍按最宽页算，放大后
-   的横向滚动与居中都不变。 */
-.bzr-pdf-pages.is-spread .bzr-pdf-page:nth-child(even) {
-  justify-self: end;
-}
-.bzr-pdf-pages.is-spread .bzr-pdf-page:nth-child(odd):not(:first-child) {
-  justify-self: start;
+  align-items: flex-start;
+  gap: 4px;
+  /* max-content：页比视口宽时由页撑开滚动宽度；min-width:100%：页比视口窄
+     时行占满阅读区，flex 的 justify-content 才有空间把页摆到中间 */
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
 }
 
 /* 一屏一页：手动滚也停在页边界。

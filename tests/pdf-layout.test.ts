@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageAtRow, offsetsStale, pageLabel, pageStep, rowStartIndex, screenRange, turnPage } from '../src/engine/pdf/layout';
+import { centeredScrollLeft, pdfRowGroups, spreadRowBounds, pageAtRow, offsetsStale, pageLabel, pageStep, rowStartIndex, screenRange, turnPage } from '../src/engine/pdf/layout';
 import { boxSizeFor } from '../src/engine/pdf/view';
 
 describe('pdf layout · 行首与页码', () => {
@@ -149,4 +149,85 @@ describe('pdf layout · offsetTop 缓存是否过期', () => {
   });
 });
 
+/* 真机回归（2026-11-29）：《烙印战士 27》双页放大到 67% 后，当前页左边缘在
+ * 滚动坐标 656px、视口宽 668px，但 scrollLeft 还停在 0——用户看到的是一大片
+ * 空白加半张图，也就是「放大后往右偏移」。applyScale 原本只恢复纵向位置，
+ * 横向必须同步把当前页居中。 */
+describe('pdf layout · 缩放后的横向居中', () => {
+  it('把当前页移到视口中间', () => {
+    expect(centeredScrollLeft(656, 657, 668)).toBe(651);
+  });
 
+  it('内容已经比视口窄时回到最左（不产生负 scrollLeft）', () => {
+    expect(centeredScrollLeft(196, 196, 788)).toBe(0);
+    expect(centeredScrollLeft(0, 400, 800)).toBe(0);
+  });
+
+  it('内容正好等于视口时不动', () => {
+    expect(centeredScrollLeft(120, 800, 800)).toBe(120);
+  });
+
+  it('坏尺寸不猜：回落到 0', () => {
+    expect(centeredScrollLeft(100, 0, 800)).toBe(0);
+    expect(centeredScrollLeft(100, 200, 0)).toBe(0);
+    expect(centeredScrollLeft(NaN, 200, 800)).toBe(0);
+  });
+});
+
+/* 真机二次回归（2026-11-29，35%）：只居中当前页时，双页整行仍被宽栅格轨道
+ * 推到右边——左页在内容坐标 284、右页在 568，各宽 284，视口 805，居中当前页
+ * 只能滚 24px，整行左边仍空 260px。要拿同一行所有页的合并边界居中。 */
+describe('pdf layout · 双页整行横向边界', () => {
+  it('同一行两页取合并边界', () => {
+    expect(
+      spreadRowBounds(
+        [
+          { top: 10, left: 284, width: 284 },
+          { top: 10, left: 568, width: 284 },
+          { top: 830, left: 284, width: 284 },
+        ],
+        10,
+      ),
+    ).toEqual({ left: 284, width: 568 });
+  });
+
+  it('一行只有一页时按那一页算', () => {
+    expect(spreadRowBounds([{ top: 0, left: 300, width: 500 }], 0)).toEqual({
+      left: 300,
+      width: 500,
+    });
+  });
+
+  it('页顶差在容差内仍算同一行', () => {
+    expect(
+      spreadRowBounds(
+        [
+          { top: 10, left: 100, width: 200 },
+          { top: 11, left: 300, width: 200 },
+        ],
+        10,
+        2,
+      ),
+    ).toEqual({ left: 100, width: 400 });
+  });
+
+  it('找不到同一行时返回 null', () => {
+    expect(spreadRowBounds([{ top: 100, left: 0, width: 100 }], 0)).toBeNull();
+    expect(spreadRowBounds([], 0)).toBeNull();
+  });
+});
+
+describe('pdf layout · 页面分行容器', () => {
+  it('单页模式每页一行', () => {
+    expect(pdfRowGroups(3, false)).toEqual([[1], [2], [3]]);
+  });
+
+  it('双页模式封面独占一行，后面两页一行', () => {
+    expect(pdfRowGroups(6, true)).toEqual([[1], [2, 3], [4, 5], [6]]);
+  });
+
+  it('页数不足或非法时给出空列表', () => {
+    expect(pdfRowGroups(0, false)).toEqual([]);
+    expect(pdfRowGroups(NaN, true)).toEqual([]);
+  });
+});

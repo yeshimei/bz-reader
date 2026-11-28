@@ -109,3 +109,62 @@ export function offsetsStale(
   return Math.abs(cachedTop - actualTop) > tolerance;
 }
 
+/**
+ * 让一段内容在横向视口里居中所需要的 `scrollLeft`（内容坐标系，非负值）。
+ *
+ * 缩放后 `applyScale` 原本只恢复纵向位置；双页混合页尺寸时，栅格轨道按最宽
+ * 页（封面）算，放大后当前页会落在轨道右侧、被推出视口——真机《烙印战士 27》
+ * 67% 时当前页左边缘 656px、视口 668px、scrollLeft 还是 0，用户看到「往右偏移」。
+ * 拿当前页自己算横向锚点，内容比视口窄时回到 0，不产生负 scrollLeft。
+ */
+export function centeredScrollLeft(left: number, width: number, viewportWidth: number): number {
+  if (![left, width, viewportWidth].every(Number.isFinite)) return 0;
+  if (width <= 0 || viewportWidth <= 0) return 0;
+  return Math.max(0, Math.round(left + width / 2 - viewportWidth / 2));
+}
+
+/** 双页同一行的页框：行内页顶差一两个像素也按同行处理 */
+export interface PdfRowBox {
+  top: number;
+  left: number;
+  width: number;
+}
+
+/**
+ * 取与当前页同一行的所有页的横向合并边界。
+ *
+ * 混合页尺寸的 PDF 在双页模式下栅格轨道按最宽的封面算，窄页被对齐到轨道一侧。
+ * 只居中当前页时，整行仍会偏在一边（真机 35%：左页 284、右页 568，各宽 284，
+ * 视口 805，居中当前页只滚 24px，整行左边仍空 260px）。按整行边界居中才对。
+ */
+export function spreadRowBounds(
+  items: readonly PdfRowBox[],
+  anchorTop: number,
+  tolerance = 2,
+): { left: number; width: number } | null {
+  if (!Number.isFinite(anchorTop) || tolerance < 0) return null;
+  let left = Infinity;
+  let right = -Infinity;
+  for (const item of items) {
+    if (![item.top, item.left, item.width].every(Number.isFinite)) continue;
+    if (item.width <= 0) continue;
+    if (Math.abs(item.top - anchorTop) > tolerance) continue;
+    left = Math.min(left, item.left);
+    right = Math.max(right, item.left + item.width);
+  }
+  if (!Number.isFinite(left) || !Number.isFinite(right) || right <= left) return null;
+  return { left, width: right - left };
+}
+
+/** 页面骨架的行分组：单页每页一行，双页封面独占一行、后面两页一行 */
+export function pdfRowGroups(pageCount: number, spread: boolean): number[][] {
+  if (!Number.isFinite(pageCount) || pageCount < 1) return [];
+  const count = Math.floor(pageCount);
+  if (!spread) return Array.from({ length: count }, (_, index) => [index + 1]);
+  const groups: number[][] = [[1]];
+  for (let page = 2; page <= count; page += 2) {
+    groups.push(page + 1 <= count ? [page, page + 1] : [page]);
+  }
+  return groups;
+}
+

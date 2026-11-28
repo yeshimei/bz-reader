@@ -25,7 +25,7 @@ import { t } from '../../i18n';
 import { fitScaleFor, needsFitWidth, pickFitSize, resolveInitialZoom, type PdfBox, type PdfZoomMode } from './fit';
 import { PDF_BAR_ITEMS, PDF_LAYOUT_ROWS, PDF_ZOOM_MODES, zoomTargetPlan, type PdfZoomTarget } from './panel';
 import { anchoredBelowRightIn } from '../../shell/anchored-style';
-import { offsetsStale, pageAtRow, turnPage } from './layout';
+import { offsetsStale, pageAtRow, pdfRowGroups, turnPage } from './layout';
 import { keepForTrim } from './page-cache';
 import { pageLabelText } from './pagelabels';
 import { mergeRects, nearestHostRow, previewFrameSettled } from './rects';
@@ -505,11 +505,15 @@ export class PdfView {
     if (on === this.spread) return;
     this.spread = on;
     this.pagesBox.classList.toggle('is-spread', on);
+    /* 单页 / 双页的行容器不同，必须重建骨架；否则页还挂在旧行里，
+       居中与页号都会按旧行的位置算。 */
+    this.buildShells();
+    if (this.observer) {
+      this.observer.disconnect();
+      for (const el of this.pageEls) this.observer.observe(el);
+    }
     /* 双页时一屏要放两页：直接切到「适合宽度」，100% 会横向溢出 */
     this.fitMode = 'width';
-    /* 并排时行距交给 grid 的 row-gap，页自己的 marginBottom 必须清零，
-       否则每页都被撑高一截，行与行之间出现一道越来越大的缝 */
-    this.applyPageGap();
     this.applyScale(this.fitScale('width'), true);
     /* 换排之后滚动位置对应的页变了：回到当前页，别停在两页中间 */
     this.goToPage(this.current, false);
@@ -520,10 +524,11 @@ export class PdfView {
     this.opts.onViewState?.({ rotation: this.rotation, spread: this.spread });
   }
 
-  /** 页与页之间的纵向间距：并排时归零，单栏时 20px */
+  /** 行与行之间的纵向间距；页自己的 marginBottom 不再写，避免叠加 */
   private applyPageGap(): void {
-    const gap = this.spread ? 0 : PAGE_GAP;
-    for (const el of this.pageEls) el.style.marginBottom = `${gap}px`;
+    for (const row of Array.from(this.pagesBox.children)) {
+      (row as HTMLElement).style.marginBottom = `${PAGE_GAP}px`;
+    }
   }
 
   get isSpread(): boolean {
@@ -1500,15 +1505,20 @@ export class PdfView {
     this.pagesBox.empty();
     this.pageEls = [];
     const frag = createFragment();
-    for (let page = 1; page <= this.numPages; page += 1) {
-      const size = this.pageSize(page);
-      const el = createDiv();
-      el.className = 'bzr-pdf-page';
-      el.dataset.page = String(page);
-      el.style.width = `${Math.round(size.width * this.scale)}px`;
-      el.style.height = `${Math.round(size.height * this.scale)}px`;
-      frag.appendChild(el);
-      this.pageEls.push(el);
+    for (const group of pdfRowGroups(this.numPages, this.spread)) {
+      const row = createDiv();
+      row.className = 'bzr-pdf-row';
+      for (const page of group) {
+        const size = this.pageSize(page);
+        const el = createDiv();
+        el.className = 'bzr-pdf-page';
+        el.dataset.page = String(page);
+        el.style.width = `${Math.round(size.width * this.scale)}px`;
+        el.style.height = `${Math.round(size.height * this.scale)}px`;
+        row.appendChild(el);
+        this.pageEls.push(el);
+      }
+      frag.appendChild(row);
     }
     this.pagesBox.appendChild(frag);
     this.applyPageGap();
