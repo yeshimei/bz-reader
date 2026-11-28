@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageAtRow, pageLabel, pageStep, rowStartIndex, screenRange, turnPage } from '../src/engine/pdf/layout';
+import { pageAtRow, offsetsStale, pageLabel, pageStep, rowStartIndex, screenRange, turnPage } from '../src/engine/pdf/layout';
 import { boxSizeFor } from '../src/engine/pdf/view';
 
 describe('pdf layout · 行首与页码', () => {
@@ -121,4 +121,32 @@ describe('pdf layout · 旋转后的页框尺寸（问题 #2）', () => {
  * 它不是纯函数，且 mount() 会建 DOM、依赖 PdfDocument / pdf.js，node 环境里不好单测；
  * 按 team-lead 约定此处靠真机冒烟：用一本空 PDF（numPages === 0）在 reader-view 里打开，
  * 应看到「打不开」错误页显示「这本 PDF 没有任何页面」，而不是一片空白。 */
+
+/* 真机白页回归（2026-11-29）：双页并排后行高从一页一行变成两页一行，
+ * 缓存里的 offsetTop 却没跟着变（1003 → 实际 500），滚动按旧行高算页号，
+ * `current` 落后半本书，trim() 把屏上的页当远端页清掉。视图层在每次滚动
+ * 同步前拿「当前页元素的实际 offsetTop」比一格，对不上就重算整份缓存。 */
+describe('pdf layout · offsetTop 缓存是否过期', () => {
+  const cached = [12, 500, 500, 988, 988, 1476];
+
+  it('与当前页的实际位置一致就不重算', () => {
+    expect(offsetsStale(cached, 1, 500)).toBe(false);
+    expect(offsetsStale(cached, 0, 12)).toBe(false);
+  });
+
+  it('差一两个像素（边框取整）仍算没变', () => {
+    expect(offsetsStale(cached, 1, 501)).toBe(false);
+    expect(offsetsStale(cached, 1, 502)).toBe(true);
+  });
+
+  it('双页换排后差出一整行就重算', () => {
+    expect(offsetsStale(cached, 1, 1003)).toBe(true);
+  });
+
+  it('下标越界（页骨架重建过）也算过期', () => {
+    expect(offsetsStale(cached, 99, 0)).toBe(true);
+    expect(offsetsStale([], 0, 0)).toBe(true);
+  });
+});
+
 

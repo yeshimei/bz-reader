@@ -86,3 +86,26 @@ export function pageLabel(page: number, total: number, spread: boolean): string 
   const left = from === to ? String(from) : `${from}–${to}`;
   return `${left} / ${Math.max(1, Math.floor(total))}`;
 }
+
+/**
+ * 缓存的 offsetTop 是否已经过期（只比一格：滚动里不能遍历几百页）。
+ *
+ * 触发场景：双页并排 / 缩放 / 分栏拖动把「一行几页、每行多高」改掉了，
+ * 而 `recomputeOffsets()` 没跑到（`paintPage` 只在页的固有尺寸变了才重算，
+ * 缩放不改固有尺寸）。缓存一旦落后，`pageAtRow` 就会按旧行高把位置换算成
+ * 半本书之前的页号，页码、翻页、`trim()` 全跟着错。
+ *
+ * `tolerance` 给边框/小数取整留 1px 余量；下标越界（页骨架重建过）也算过期。
+ */
+export function offsetsStale(
+  cached: readonly number[],
+  index: number,
+  actualTop: number,
+  tolerance = 1,
+): boolean {
+  if (index < 0 || index >= cached.length) return true;
+  const cachedTop = cached[index];
+  if (!Number.isFinite(cachedTop) || !Number.isFinite(actualTop)) return true;
+  return Math.abs(cachedTop - actualTop) > tolerance;
+}
+

@@ -25,7 +25,8 @@ import { t } from '../../i18n';
 import { fitScaleFor, needsFitWidth, pickFitSize, resolveInitialZoom, type PdfBox, type PdfZoomMode } from './fit';
 import { PDF_BAR_ITEMS, PDF_LAYOUT_ROWS, PDF_ZOOM_MODES, zoomTargetPlan, type PdfZoomTarget } from './panel';
 import { anchoredBelowRightIn } from '../../shell/anchored-style';
-import { pageAtRow, turnPage } from './layout';
+import { offsetsStale, pageAtRow, turnPage } from './layout';
+import { keepForTrim } from './page-cache';
 import { pageLabelText } from './pagelabels';
 import { mergeRects, nearestHostRow, previewFrameSettled } from './rects';
 import { rangesInText } from './search';
@@ -512,6 +513,9 @@ export class PdfView {
     this.applyScale(this.fitScale('width'), true);
     /* 换排之后滚动位置对应的页变了：回到当前页，别停在两页中间 */
     this.goToPage(this.current, false);
+    /* applyScale 里的重算可能发生在容器还没定宽的时候（面板刚挂、分栏在动），
+       这里骨架已经定了再算一次，后面滚动就不会拿旧行高当页号 */
+    this.recomputeOffsets();
     this.updatePageLabel();
     this.opts.onViewState?.({ rotation: this.rotation, spread: this.spread });
   }
@@ -1628,15 +1632,37 @@ export class PdfView {
 
   private syncCurrentFromScroll(): void {
     if (this.destroyed) return;
+    this.refreshOffsetsIfStale();
     /* 双页并排时同一行两页 offsetTop 相同，二分只会落到行尾那页：
        pageAtRow 会回溯到行首，页码和翻页才不会错开一页 */
     const page = pageAtRow(this.offsets, this.scroller.scrollTop + this.scroller.clientHeight * 0.4);
-    if (page === this.current) return;
+    if (page === this.current) {
+      /* 页号没变，但屏上的页可能已经换了一批（比如停在两行之间），
+         淘汰照旧要按最新可见范围算——不然屏上那页会被当成远端页清掉 */
+      this.trim();
+      this.updatePageLabel();
+      return;
+    }
     this.current = page;
     this.ensureAround(page, false);
     this.scheduleRelocate();
     this.trim();
     this.updatePageLabel();
+  }
+
+  /**
+   * 行高缓存过期就重算。
+   *
+   * 只比「当前页那一格」：滚动事件里不能遍历几百页读 offsetTop。缓存整体
+   * 过期时每一格都会错，探一格就够；下标越界（页骨架重建过）同样算过期。
+   */
+  private refreshOffsetsIfStale(): void {
+    const index = Math.min(Math.max(0, this.current - 1), this.pageEls.length - 1);
+    const el = this.pageEls[index];
+    if (!el) return;
+    if (this.offsets.length !== this.pageEls.length || offsetsStale(this.offsets, index, el.offsetTop)) {
+      this.recomputeOffsets();
+    }
   }
 
   private scheduleRelocate(immediate = false): void {
@@ -2140,8 +2166,18 @@ export class PdfView {
 
   /* ── 渲染队列 ── */
 
+  /**
+   * 预加载半径（页）。双页并排时一行两页：只预加载 ±1 页，下一行落进视口时
+   * 还是白底，得等滚动事件把观察者叫醒——真机上就是「往下滑先看到一片白」。
+   * 多预取一行（±2 页）正好补上。
+   */
+  private preloadSpan(): number {
+    return this.spread ? PRELOAD + 1 : PRELOAD;
+  }
+
   private ensureAround(page: number, immediate: boolean): void {
-    for (let i = page - PRELOAD; i <= page + PRELOAD; i += 1) this.enqueue(i);
+    const span = this.preloadSpan();
+    for (let i = page - span; i <= page + span; i += 1) this.enqueue(i);
     if (immediate) this.pump();
   }
 
@@ -2292,8 +2328,10 @@ export class PdfView {
 
   /** 只保留最近用过的几页：滚到 PDF 末尾时前面的 canvas 必须还回去 */
   private trim(): void {
-    const keep = new Set<number>();
-    for (let i = this.current - PRELOAD; i <= this.current + PRELOAD; i += 1) keep.add(i);
+    /* 屏上的页一律进 keep：`current` 只是「视口 40% 处那一行」的估计值，
+       双页并排时一行两页、排版刚变时还会落后，只按它算就会把用户正看着
+       的那页当远端页清掉（真机「左页突然变白」）。判断见 keepForTrim */
+    const keep = keepForTrim(this.current, this.preloadSpan(), this.rendered, (page) => this.isOnScreen(page));
     if (this.rendered.size > KEEP_ALIVE) {
       const candidates = [...this.rendered]
         .filter((page) => !keep.has(page))
@@ -2303,9 +2341,18 @@ export class PdfView {
         this.release(page);
       }
     }
-    /* 还在屏上的页一个都不能清理；剩下的交给文档层按 LRU 淘汰 */
+    /* 还没清的页也要保住页面对象：下一帧就要重画，别让文档层先把它 cleanup 了 */
     for (const page of this.rendered) keep.add(page);
     this.doc.cleanupPages(keep);
+  }
+
+  /** 这一页是否还在滚动视口里（留 4px 余量，边框取整不算出界） */
+  private isOnScreen(page: number): boolean {
+    const el = this.pageEls[page - 1];
+    if (!el || !el.isConnected) return false;
+    const box = this.scroller.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    return rect.bottom > box.top + 4 && rect.top < box.bottom - 4;
   }
 
   /* ── 页内超链接 ── */

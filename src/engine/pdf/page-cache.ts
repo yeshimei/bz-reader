@@ -32,3 +32,31 @@ export function pagesToEvict(
   }
   return out;
 }
+
+/**
+ * 视图层 `trim()` 的保留集合：`current` 前后各 `preload` 页，加上**屏上的页**。
+ *
+ * 为什么不能只按 `current` 算：`current` 是「视口 40% 处那一行」的估计值，
+ * 双页并排时一行两页、排版刚变（缩放 / 换双页 / 分栏拖动）时它还会落后几行。
+ * 只按它算，屏上那页就成了「远端页」，`release()` 一把清掉画布——真机上
+ * 表现就是「翻着翻着左边那页突然变白」（2026-11-29 漫画 198MB 那本）。
+ *
+ * `rendered` 只用来决定哪些页有资格进 keep：没画过的页不该占位。
+ */
+export function keepForTrim(
+  current: number,
+  preload: number,
+  rendered: Iterable<number>,
+  isOnScreen: (page: number) => boolean,
+): Set<number> {
+  const span = Math.max(0, Math.floor(Number.isFinite(preload) ? preload : 0));
+  const base = Math.max(1, Math.floor(Number.isFinite(current) ? current : 1));
+  const keep = new Set<number>();
+  for (let page = base - span; page <= base + span; page += 1) {
+    if (page >= 1) keep.add(page);
+  }
+  for (const page of rendered) {
+    if (!keep.has(page) && isOnScreen(page)) keep.add(page);
+  }
+  return keep;
+}
