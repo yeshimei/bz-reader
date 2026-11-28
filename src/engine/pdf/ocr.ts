@@ -347,7 +347,8 @@ export function ocrLinesToItems(lines: readonly OcrLine[]): PdfTextItemLike[] {
 
 /** 整页文本 + 文字层映射（与文字版同一套结构） */
 export function ocrPageTextLayout(page: OcrPage): PdfPageTextLayout {
-  if (page.lines?.length) return pageTextLayoutOf(ocrLinesToItems(page.lines));
+  /* OCR 层一行一个 span：行间保留一个空格，layerIndex 才能和层内字符位置对上 */
+  if (page.lines?.length) return pageTextLayoutOf(ocrLinesToItems(page.lines), { joinCjkOnEol: false });
   const text = normalizeText(page.text ?? '');
   return { text, layerIndex: [] };
 }

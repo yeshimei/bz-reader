@@ -14,6 +14,7 @@
  * ============================================================ */
 
 import { rotateNormRect, type PdfRectArea } from './locator';
+import { cleanPdfMeta } from './text';
 
 export type PdfFileAnnotKind = 'highlight' | 'underline' | 'strike' | 'squiggly' | 'box' | 'note';
 
@@ -64,8 +65,7 @@ function num(value: unknown): number {
 
 /** `{ str }` 形状的字段取值（pdf.js 的 contentsObj / titleObj） */
 function strOf(obj: { str?: unknown } | null | undefined): string {
-  const raw = obj?.str;
-  return typeof raw === 'string' ? raw.trim() : '';
+  return cleanPdfMeta(obj?.str);
 }
 
 /** 0..1 浮点三元组 → `#rrggbb`；已经是字符串就原样返回（校验过才用） */
@@ -174,8 +174,8 @@ export function mapFileAnnots(
       rects,
       color: toHex(annot.color),
       /* pdf.js 4 的正文/作者在 contentsObj / titleObj.str 上；老版本才是裸字符串 */
-      contents: strOf(annot.contentsObj) || (typeof annot.contents === 'string' ? annot.contents.trim() : ''),
-      author: strOf(annot.titleObj) || (typeof annot.title === 'string' ? annot.title.trim() : ''),
+      contents: strOf(annot.contentsObj) || cleanPdfMeta(annot.contents),
+      author: strOf(annot.titleObj) || cleanPdfMeta(annot.title),
     });
   }
   return out;

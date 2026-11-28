@@ -563,6 +563,7 @@ export const ZH = {
   'pdf.err.password': '这本 PDF 有密码，暂时打不开',
   'pdf.err.broken': '这本 PDF 打不开，文件可能已经损坏',
   'pdf.err.empty': '这本 PDF 没有任何页面',
+  'pdf.err.timeout': '这一页渲染超时，已跳过',
   'side.expand': '展开',
   'side.collapse': '折叠',
   'side.toc.count': '共 {n} 节',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { excerptAt, pageTextOf, pageTextLayoutOf, type PdfTextItemLike } from '../src/engine/pdf/text';
+import { excerptAt, cleanPdfMeta, pageTextOf, pageTextLayoutOf, type PdfTextItemLike } from '../src/engine/pdf/text';
 
 /**
  * 一页真实 PDF 的碎片（第 9 页 12.75pt 那段，"and is roughly at parity today."）。
@@ -51,6 +51,35 @@ describe('pdf page text', () => {
   it('换行归一成空格，连续空白压成一个', () => {
     expect(pageTextOf([{ str: 'a', hasEOL: true }, { str: 'b' }])).toBe('a b');
     expect(pageTextOf([{ str: 'a   b' }, { str: '  c' }])).toBe('a b c');
+  });
+
+  it('中文跨行不补空格（否则「中文阅读」永远搜不到）', () => {
+    expect(pageTextOf([{ str: '中文', hasEOL: true }, { str: '阅读' }])).toBe('中文阅读');
+    expect(pageTextOf([{ str: '句号。', hasEOL: true }, { str: '下一句' }])).toBe('句号。下一句');
+  });
+
+  it('韩文跨行保留空格（空格在韩文里有意义）', () => {
+    expect(pageTextOf([{ str: '안녕', hasEOL: true }, { str: '하세요' }])).toBe('안녕 하세요');
+  });
+
+  it('行尾连字符断词要拼回去', () => {
+    expect(pageTextOf([{ str: 'inter-', hasEOL: true }, { str: 'national' }])).toBe('international');
+    const layout = pageTextLayoutOf([{ str: 'inter-', hasEOL: true }, { str: 'national' }]);
+    expect(layout.text).toBe('international');
+    expect(layout.layerIndex).toHaveLength(layout.text.length);
+  });
+
+  it('清掉 NUL、零宽字符与软连字符', () => {
+    expect(pageTextOf([{ str: 'a\u0000b\u200Bc\u00ADd' }])).toBe('abcd');
+  });
+
+  it('元数据同理：标题尾部的 NUL 不能带进书名', () => {
+    /* 真机《救猫咪 2》info.Title 实测是「救猫咪  2  经典电影剧本探秘\u0000」，
+       不清掉就会原样存进 data.json 的书名，tab 和书架都带着这个空字符 */
+    expect(cleanPdfMeta('救猫咪  2  经典电影剧本探秘\u0000')).toBe('救猫咪  2  经典电影剧本探秘');
+    expect(cleanPdfMeta('  \u0000 padded \u200b')).toBe('padded');
+    expect(cleanPdfMeta(undefined)).toBe('');
+    expect(cleanPdfMeta(42)).toBe('');
   });
 
   it('空页返回空串', () => {

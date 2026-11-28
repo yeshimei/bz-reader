@@ -39,9 +39,29 @@ export interface PdfPageTextLayout {
   layerIndex: number[];
 }
 
+export interface PdfTextLayoutOptions {
+  /**
+   * 换行两侧都是中日文字时直接拼起来。默认 true（中文书跨行搜索要能命中）；
+   * OCR 的文字层是一行一个 span，行间补空格才能和层内偏移对上，传 false。
+   */
+  joinCjkOnEol?: boolean;
+}
+
 /** CJK 统一表意文字、假名、谚文、全角标点。任一侧命中就不补空格 */
 const CJK_RE =
   /[\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/;
+
+/**
+ * 换行时「不补空格」的 CJK：中日文字、假名、全角标点。
+ *
+ * 故意**不含谚文**：韩文空格有语义，行尾直接粘起来会把两个词拼成一个
+ * （PDF++ issue #173 就是这么修的）。
+ */
+const NO_SPACE_EOL_RE =
+  /[\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+
+/** 不可见控制字符：NUL、零宽空格/连接符、BOM、软连字符。搜索索引不留它们 */
+const INVISIBLE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u200b-\u200d\ufeff]/;
 
 /** 词间空白的判定阈值：字号的 0.15（实测同词碎片都在 0.05 字宽以内） */
 const SPACE_GAP_EM = 0.15;
@@ -51,6 +71,38 @@ const LINE_JUMP_EM = 0.5;
 
 function isCjk(ch: string): boolean {
   return ch !== '' && CJK_RE.test(ch);
+}
+
+function isNoSpaceCjk(ch: string): boolean {
+  return ch !== '' && NO_SPACE_EOL_RE.test(ch);
+}
+
+/** 去掉搜索/复制时只会添乱的不可见字符 */
+export function cleanPdfText(value: string): string {
+  return String(value ?? '').replace(new RegExp(INVISIBLE_RE.source, 'g'), '');
+}
+
+/**
+ * 元数据字段的取值：非字符串一律当没有，留下的一律先清不可见字符再 trim。
+ *
+ * 实测《救猫咪 2》的 `info.Title` 尾部挂着一个 `\u0000`（别的软件导出时
+ * 写坏了），不清掉就会跟着落进 data.json 的书名、tab 标题和搜索索引。
+ */
+export function cleanPdfMeta(value: unknown): string {
+  return typeof value === 'string' ? cleanPdfText(value).trim() : '';
+}
+
+/** 清可见字符的同时记下每个字符在原串里的下标（文字层映射要用原坐标） */
+function cleanWithPositions(raw: string): { text: string; at: number[] } {
+  let text = '';
+  const at: number[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw.charAt(i);
+    if (INVISIBLE_RE.test(ch)) continue;
+    text += ch;
+    at.push(i);
+  }
+  return { text, at };
 }
 
 function needsSpace(prev: string, next: string): boolean {
@@ -124,7 +176,7 @@ function normalizeLayout(text: string, map: readonly number[]): PdfPageTextLayou
 }
 
 export function normalizeText(value: string): string {
-  return String(value ?? '')
+  return cleanPdfText(String(value ?? ''))
     .replace(/[\r\n\t\u00a0\u3000]+/g, ' ')
     .replace(/ {2,}/g, ' ')
     .trim();
@@ -137,20 +189,48 @@ export function normalizeText(value: string): string {
  * 补出来的空格指向它后面的真实字符，所以区间末尾要按「最后一个真实字符 + 1」
  * 取，别直接 `layerIndex[end]`。
  */
-export function pageTextLayoutOf(items: readonly PdfTextItemLike[]): PdfPageTextLayout {
+export function pageTextLayoutOf(
+  items: readonly PdfTextItemLike[],
+  opts: PdfTextLayoutOptions = {},
+): PdfPageTextLayout {
+  const joinCjk = opts.joinCjkOnEol !== false;
   const chars: string[] = [];
   const map: number[] = [];
   let layerPos = 0;
   let prevChar = '';
   let prevGeo: GlyphGeometry | null = null;
+  /* hasEOL 只是「这一项之后换行」，补不补空格要等下一项的第一个字才知道 */
+  let pendingEol = false;
 
   for (const item of items ?? []) {
-    const str = typeof item?.str === 'string' ? item.str : '';
-    if (!str) continue;
+    const raw = typeof item?.str === 'string' ? item.str : '';
+    const { text: str, at } = cleanWithPositions(raw);
+    if (!str) {
+      if (item?.hasEOL) pendingEol = true;
+      layerPos += raw.length;
+      continue;
+    }
     const geo = geometryOf(item);
     const first = str.charAt(0);
     let space = false;
-    if (prevChar && !/\s/.test(prevChar) && !/\s/.test(first) && !isCjk(prevChar) && !isCjk(first)) {
+    if (pendingEol) {
+      pendingEol = false;
+      if (prevChar === '-' && /[a-zA-Z]/.test(first)) {
+        /* 行尾连字符是断词，不是标点：inter- / national → international */
+        if (chars[chars.length - 1] === '-') {
+          chars.pop();
+          map.pop();
+        }
+        prevChar = chars.length ? chars[chars.length - 1]! : '';
+      } else if (
+        prevChar !== '' &&
+        !/\s/.test(prevChar) &&
+        !/\s/.test(first) &&
+        !(joinCjk && isNoSpaceCjk(prevChar) && isNoSpaceCjk(first))
+      ) {
+        space = true;
+      }
+    } else if (prevChar && !/\s/.test(prevChar) && !/\s/.test(first) && !isCjk(prevChar) && !isCjk(first)) {
       space = geo && prevGeo ? gapNeedsSpace(prevGeo, geo) : needsSpace(prevChar, first);
     }
     if (space) {
@@ -159,15 +239,11 @@ export function pageTextLayoutOf(items: readonly PdfTextItemLike[]): PdfPageText
     }
     for (let i = 0; i < str.length; i += 1) {
       chars.push(str.charAt(i));
-      map.push(layerPos + i);
+      /* 映射用原串下标：DOM 文字层保留 NUL / 零宽字符，不能按清洗后的长度算 */
+      map.push(layerPos + (at[i] ?? i));
     }
-    /* hasEOL 是「这一项之后换行」。页文本不保留换行，只补一个分隔空格，
-       否则英文跨行会粘成一个词，搜索命中会错位。 */
-    if (item.hasEOL) {
-      chars.push(' ');
-      map.push(layerPos + str.length);
-    }
-    layerPos += str.length;
+    if (item?.hasEOL) pendingEol = true;
+    layerPos += raw.length;
     prevChar = str.charAt(str.length - 1);
     prevGeo = geo;
   }

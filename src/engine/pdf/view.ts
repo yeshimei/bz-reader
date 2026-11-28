@@ -41,6 +41,7 @@ import {
 } from './locator';
 import { beginTwoFinger, endTwoFinger, moveTwoFinger, type FingerPoint, type TwoFingerTapState } from './two-finger-tap';
 import { resetFailedPages } from './retry-failed';
+import { withTimeout } from './render-guard';
 
 export interface PdfViewCallbacks {
   onRelocate?: (info: RelocateInfo) => void;
@@ -123,6 +124,8 @@ const PRELOAD = 1;
 const KEEP_ALIVE = 6;
 /** 同时进行几个渲染任务：主线程解析，2 个已经够快，再多只会互相拖慢 */
 const MAX_PARALLEL = 2;
+/** 单页渲染上限。坏图会让 promise 永不 resolve，不能让它占死渲染槽位 */
+const RENDER_TIMEOUT_MS = 45_000;
 const RELOCATE_MS = 120;
 const SELECTION_MS = 160;
 /** 滚动停下多久之后重新确认一次当前页（scroll-snap 吸附要等它稳定） */
@@ -174,6 +177,8 @@ export class PdfView {
   private readonly rendered = new Set<number>();
   private readonly rendering = new Set<number>();
   private readonly failed = new Set<number>();
+  /** 已经降过像素倍率重试的页：再失败就报错，别无限重试 */
+  private readonly reducedDpr = new Set<number>();
   private readonly queue: number[] = [];
   private active = 0;
   private readonly tasks = new Map<number, PdfRenderTask>();
@@ -1525,6 +1530,7 @@ export class PdfView {
         el.replaceChildren();
       }
     }
+    this.reducedDpr.clear();
     this.clearFrame();
     void refit;
     for (const page of [...this.rendered]) this.release(page);
@@ -2169,82 +2175,103 @@ export class PdfView {
     /* 缩放/重排会让这一轮作废：旧任务回来时不能再往页里写画布，
        否则用户会看到旧尺寸的图和新的文字层叠在一起。 */
     const gen = this.scaleGen;
+    const reduced = this.reducedDpr.has(page);
     try {
-      const size = await this.doc.getPageSize(page);
-      if (gen !== this.scaleGen) return;
-      /* 页面盒子的宽高必须**每次都写**：只有在「固有尺寸变了」时才写的话，
-         换缩放（同一页、固有尺寸不变）这一步会被整段跳过——画布和文字层按
-         新比例重绘了，页面元素还是旧尺寸，于是文字层比页面大一圈，所有按
-         「页面比例」定位的东西（划线、反链框、搜索命中、页内链接热点）整体
-         放大 1.4 倍还往上飘。offset 只在真的变了时才重算，省一次重排。 */
-      const sizeChanged = size.width !== this.sizes[page - 1]?.width || size.height !== this.sizes[page - 1]?.height;
-      this.sizes[page - 1] = size;
-      /* 页框用旋转后的尺寸：画布是按 combined rotation 画的，这里若仍用
-         原始宽高（buildShells 已交换过，renderPage 漏了），页面会被裁一块（#2 修复）。
-         this.sizes[] 继续存原始值（未经额外旋转交换），交换交给 boxSizeFor。 */
-      const box = boxSizeFor(size, this.rotation);
-      el.style.width = `${Math.round(box.width * this.scale)}px`;
-      el.style.height = `${Math.round(box.height * this.scale)}px`;
-      if (sizeChanged) this.recomputeOffsets();
-      const canvas = createEl('canvas');
-      canvas.className = 'bzr-pdf-canvas';
-      const layer = createDiv();
-      layer.className = 'textLayer';
-      layer.dataset.page = String(page);
-      el.replaceChildren(canvas, layer);
-      const task = await this.doc.renderPage(
-        page,
-        canvas,
-        this.scale,
-        Math.min(2, window.devicePixelRatio || 1),
-        this.rotation,
-      );
-      this.tasks.set(page, task);
-      await task.promise;
-      this.tasks.delete(page);
-      if (this.destroyed || gen !== this.scaleGen || !el.isConnected) {
-        try {
-          task.cancel();
-        } catch {
-          /* 已完成 */
-        }
-        el.replaceChildren();
-        return;
-      }
-      try {
-        await this.doc.renderTextLayer(page, layer, this.scale, this.rotation);
-      } catch {
-        /* 文字层失败仍然能看图，不要把整页判成失败 */
-      }
-      if (gen !== this.scaleGen) return;
-      this.rendered.add(page);
-      this.recency.set(page, ++this.recencySeq);
-      this.paintAnnotations(page);
-      this.paintBacklinks(page);
-      this.paintSearch(page);
-      void this.paintFileAnnots(page);
-      void this.paintLinks(page);
-      void this.doc.getText(page).catch(() => undefined);
-      this.trim();
+      await this.paintPage(page, el, gen, reduced ? 1 : Math.min(2, window.devicePixelRatio || 1));
     } catch (err) {
-      const name = (err as { name?: string })?.name;
-      if (name === 'RenderingCancelledException') return;
-      /* 真机白屏时，界面上只有一句「没有完成」；具体原因必须在控制台留一份，
-         否则只能靠猜（字体 / 图片解码 / 画布超限各是一类错）。 */
-      console.error(`[bz-reader] PDF 第 ${page} 页渲染失败：`, err);
-      this.failed.add(page);
-      el.classList.add('is-failed');
-      el.textContent = '';
-      const tip = createDiv();
-      tip.className = 'bzr-pdf-page-error';
-      /* 把引擎给的原因直接写到页上：真机排查时没人愿意为了看一行报错
-         去开控制台，截图就能说明问题。 */
-      const reason = (err as Error)?.message || String(err);
-      tip.textContent = `第 ${page} 页渲染失败：${reason.slice(0, 160)}`;
-      el.appendChild(tip);
-      /* 通知也带上原因摘要：错误提示在页面中部时，视口只露上半页会看不到 */
-      this.opts.onStall?.(`第 ${page} 页（${reason.slice(0, 80)}）`);
+      if ((err as { name?: string })?.name === 'RenderingCancelledException') return;
+      if (!reduced && !this.destroyed && gen === this.scaleGen) {
+        /* 第一次失败先降一档像素倍率重来：大图扫描件在低端 GPU / 移动端
+           常见「canvas 太大直接空白」，降档比直接报错有用得多。 */
+        this.reducedDpr.add(page);
+        el.replaceChildren();
+        try {
+          await this.paintPage(page, el, gen, 1);
+          return;
+        } catch (err2) {
+          if ((err2 as { name?: string })?.name === 'RenderingCancelledException') return;
+          this.failPage(page, el, err2);
+          return;
+        }
+      }
+      this.failPage(page, el, err);
     }
+  }
+
+  /** 真正画一页：建画布、渲染、铺文字层。失败交给 renderPage 决定重试 */
+  private async paintPage(page: number, el: HTMLDivElement, gen: number, dpr: number): Promise<void> {
+    const size = await this.doc.getPageSize(page);
+    if (this.destroyed || gen !== this.scaleGen) return;
+    /* 页面盒子的宽高必须**每次都写**：只有在「固有尺寸变了」时才写的话，
+       换缩放（同一页、固有尺寸不变）这一步会被整段跳过——画布和文字层按
+       新比例重绘了，页面元素还是旧尺寸，于是文字层比页面大一圈，所有按
+       「页面比例」定位的东西（划线、反链框、搜索命中、页内链接热点）整体
+       放大 1.4 倍还往上飘。offset 只在真的变了时才重算，省一次重排。 */
+    const sizeChanged = size.width !== this.sizes[page - 1]?.width || size.height !== this.sizes[page - 1]?.height;
+    this.sizes[page - 1] = size;
+    /* 页框用旋转后的尺寸：画布是按 combined rotation 画的，这里若仍用
+       原始宽高（buildShells 已交换过，renderPage 漏了），页面会被裁一块（#2 修复）。
+       this.sizes[] 继续存原始值（未经额外旋转交换），交换交给 boxSizeFor。 */
+    const box = boxSizeFor(size, this.rotation);
+    el.style.width = `${Math.round(box.width * this.scale)}px`;
+    el.style.height = `${Math.round(box.height * this.scale)}px`;
+    if (sizeChanged) this.recomputeOffsets();
+    const canvas = createEl('canvas');
+    canvas.className = 'bzr-pdf-canvas';
+    const layer = createDiv();
+    layer.className = 'textLayer';
+    layer.dataset.page = String(page);
+    el.replaceChildren(canvas, layer);
+    const task = await this.doc.renderPage(page, canvas, this.scale, dpr, this.rotation);
+    this.tasks.set(page, task);
+    try {
+      await withTimeout(task.promise, RENDER_TIMEOUT_MS, () => task.cancel());
+    } finally {
+      this.tasks.delete(page);
+    }
+    if (this.destroyed || gen !== this.scaleGen || !el.isConnected) {
+      try {
+        task.cancel();
+      } catch {
+        /* 已完成 */
+      }
+      el.replaceChildren();
+      return;
+    }
+    try {
+      await this.doc.renderTextLayer(page, layer, this.scale, this.rotation);
+    } catch {
+      /* 文字层失败仍然能看图，不要把整页判成失败 */
+    }
+    if (gen !== this.scaleGen) return;
+    this.rendered.add(page);
+    this.recency.set(page, ++this.recencySeq);
+    this.paintAnnotations(page);
+    this.paintBacklinks(page);
+    this.paintSearch(page);
+    void this.paintFileAnnots(page);
+    void this.paintLinks(page);
+    void this.doc.getText(page).catch(() => undefined);
+    this.trim();
+  }
+
+  /** 两次都失败：页上直接写原因，控制台留完整栈 */
+  private failPage(page: number, el: HTMLDivElement, err: unknown): void {
+    /* 真机白屏时，界面上只有一句「没有完成」；具体原因必须在控制台留一份，
+       否则只能靠猜（字体 / 图片解码 / 画布超限各是一类错）。 */
+    console.error(`[bz-reader] PDF 第 ${page} 页渲染失败：`, err);
+    this.failed.add(page);
+    el.classList.add('is-failed');
+    el.textContent = '';
+    const tip = createDiv();
+    tip.className = 'bzr-pdf-page-error';
+    /* 把引擎给的原因直接写到页上：真机排查时没人愿意为了看一行报错
+       去开控制台，截图就能说明问题。 */
+    const reason = (err as Error)?.message || String(err);
+    tip.textContent = `第 ${page} 页渲染失败：${reason.slice(0, 160)}`;
+    el.appendChild(tip);
+    /* 通知也带上原因摘要：错误提示在页面中部时，视口只露上半页会看不到 */
+    this.opts.onStall?.(`第 ${page} 页（${reason.slice(0, 80)}）`);
   }
 
   private release(page: number): void {
@@ -2265,16 +2292,20 @@ export class PdfView {
 
   /** 只保留最近用过的几页：滚到 PDF 末尾时前面的 canvas 必须还回去 */
   private trim(): void {
-    if (this.rendered.size <= KEEP_ALIVE) return;
     const keep = new Set<number>();
     for (let i = this.current - PRELOAD; i <= this.current + PRELOAD; i += 1) keep.add(i);
-    const candidates = [...this.rendered]
-      .filter((page) => !keep.has(page))
-      .sort((a, b) => (this.recency.get(a) ?? 0) - (this.recency.get(b) ?? 0));
-    for (const page of candidates) {
-      if (this.rendered.size <= KEEP_ALIVE) break;
-      this.release(page);
+    if (this.rendered.size > KEEP_ALIVE) {
+      const candidates = [...this.rendered]
+        .filter((page) => !keep.has(page))
+        .sort((a, b) => (this.recency.get(a) ?? 0) - (this.recency.get(b) ?? 0));
+      for (const page of candidates) {
+        if (this.rendered.size <= KEEP_ALIVE) break;
+        this.release(page);
+      }
     }
+    /* 还在屏上的页一个都不能清理；剩下的交给文档层按 LRU 淘汰 */
+    for (const page of this.rendered) keep.add(page);
+    this.doc.cleanupPages(keep);
   }
 
   /* ── 页内超链接 ── */

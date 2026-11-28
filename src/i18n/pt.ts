@@ -1875,4 +1875,5 @@ export const PT: Record<MsgKey, string> = {
   'search.range.pick': '[TODO] search.range.pick',
   'search.range.ok': '[TODO] search.range.ok',
   'search.range.clear': '[TODO] search.range.clear',
+  'pdf.err.timeout': '[TODO] pdf.err.timeout',
 };

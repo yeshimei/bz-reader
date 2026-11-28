@@ -119,6 +119,20 @@ describe('PDF 自带标注映射', () => {
     expect(out[0]!.author).toBe('审稿人');
   });
 
+  it('标注正文里的控制字符被清掉（别的软件写进 NUL 时会串进侧栏）', () => {
+    const out = mapFileAnnots(
+      [
+        {
+          subtype: 'Highlight',
+          quadPoints: [0, 800, 300, 800, 0, 400, 300, 400],
+          contentsObj: { str: '审稿意见\u0000' },
+        },
+      ],
+      { box },
+    );
+    expect(out[0]!.contents).toBe('审稿意见');
+  });
+
   it('页面转过 90 度时，标注跟着转', () => {
     const out = mapFileAnnots(
       [{ subtype: 'Highlight', quadPoints: [0, 800, 300, 800, 0, 400, 300, 400] }],

@@ -11,6 +11,8 @@
  * 让目录面板至少能用来跳页，而不是一片空白。
  * ============================================================ */
 
+import { cleanPdfText } from './text';
+
 export interface PdfOutlineNode {
   title?: string;
   dest?: unknown;
@@ -46,7 +48,7 @@ export function mapPdfOutline(
       out.push(...children);
       continue;
     }
-    const title = String(node.title ?? '')
+    const title = cleanPdfText(String(node.title ?? ''))
       .replace(/\s+/g, ' ')
       .trim();
     out.push({

@@ -22,6 +22,11 @@ describe('pdf outline → toc', () => {
     ]);
   });
 
+  it('控制字符不进目录名（书签里带 NUL 的 PDF 不少）', () => {
+    const got = mapPdfOutline([{ title: '第一章\u0000', dest: 0 }], pageOf);
+    expect(got).toEqual([{ label: '第一章', href: 'pdf/1' }]);
+  });
+
   it('保留子项，并把解析不出页码的父节点提升子项', () => {
     const got = mapPdfOutline(
       [

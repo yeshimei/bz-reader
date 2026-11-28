@@ -16,11 +16,13 @@ import { Platform } from 'obsidian';
 import { t } from '../../i18n';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfjs } from './pdfjs';
+import { pdfLoadOptions } from './load-options';
+import { pagesToEvict } from './page-cache';
 import { mapPdfOutline, synthPdfToc, type PdfTocItem } from './outline';
 import { rotateNormRect } from './locator';
 import { mapFileAnnots, type PdfFileAnnot } from './annots';
 import { labelsFromPdf } from './pagelabels';
-import { pageTextLayoutOf, type PdfPageTextLayout, type PdfTextItemLike } from './text';
+import { cleanPdfMeta, pageTextLayoutOf, type PdfPageTextLayout, type PdfTextItemLike } from './text';
 import { ocrPageTextLayout, type OcrPage } from './ocr';
 import { paintOcrTextLayer } from './ocr-layer';
 
@@ -63,13 +65,18 @@ interface PdfAnnotLike {
 }
 
 function textOf(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
+  return cleanPdfMeta(value);
 }
+
+/** 同时保留的 PDFPageProxy 上限。扫描书一页几十 MB，不设上限内存会单调涨 */
+const MAX_PAGE_PROXIES = 12;
 
 export class PdfDocument {
   readonly numPages: number;
 
   private readonly pages = new Map<number, Promise<unknown>>();
+  /** 页面代理的访问顺序（最久未用在前），供 cleanupPages 淘汰 */
+  private pageOrder: number[] = [];
   private readonly texts = new Map<number, PdfPageTextLayout>();
   /** 识别过的页（扫描件）。有它就压过 pdf.js 的空文字层 */
   private readonly ocrPages = new Map<number, OcrPage>();
@@ -94,17 +101,15 @@ export class PdfDocument {
        多占 300 MB，手机端正好卡在内存红线上。 */
     const task = lib.getDocument({
       data,
-      isEvalSupported: false,
-      useSystemFonts: true,
+      ...pdfLoadOptions(),
       /* Obsidian 的 Electron 里 OffscreenCanvas 与 WebCodecs 的 ImageDecoder
          都存在但行为不保证（CSP / GPU 黑名单 / 权限域）。pdf.js 默认会优先
          走它们，失败时整页 render 直接 reject。这里强制退回普通 canvas +
-         createImageBitmap，这是 Chromium 里最老、最稳的一条路。 */
-      isOffscreenCanvasSupported: false,
-      isImageDecoderSupported: false,
-      /* 不指定 cMapUrl / standardFontDataUrl：插件发布只有三件套，
-         没有地方放 PDF 的 CMap 与标准字体文件。现代 PDF 带 ToUnicode，
-         中文能出字；缺字体时 pdf.js 会退回系统字体并 warn。 */
+         createImageBitmap，这是 Chromium 里最老、最稳的一条路。
+         （两个开关在 pdfLoadOptions() 里统一给，单测可直接断言。） */
+      /* 字体 / CMap / wasm / ICC 都走宿主资源路径（见 load-options.ts）：
+         商城安装只下发三件套，插件目录放不下这几 MB 的映射与解码器；
+         Obsidian 自己 viewer 用的就是同一组 /lib/pdfjs/ 路径。 */
     });
     const pdf = await task.promise.catch((err: unknown) => {
       /* 加密 PDF 与坏文件在这里各给一句人话：pdf.js 抛的是 PasswordException /
@@ -120,12 +125,46 @@ export class PdfDocument {
 
   private async page(page: number): Promise<import('pdfjs-dist').PDFPageProxy> {
     const n = Math.min(Math.max(1, Math.floor(page)), this.numPages);
+    /* 访问顺序：淘汰时按「最久未用」清，当前屏由调用方 keep 住 */
+    const at = this.pageOrder.indexOf(n);
+    if (at >= 0) this.pageOrder.splice(at, 1);
+    this.pageOrder.push(n);
     let hit = this.pages.get(n);
     if (!hit) {
       hit = this.pdf.getPage(n);
       this.pages.set(n, hit);
     }
     return (await hit) as import('pdfjs-dist').PDFPageProxy;
+  }
+
+  /**
+   * 清掉当前屏之外的页面代理。
+   *
+   * 视图层滚出屏幕后调用；`PDFPageProxy.cleanup()` 会把解析结果和图片
+   * 还给 GC。文字、尺寸、链接缓存保留——那些很小，搜索还要用。
+   */
+  cleanupPages(keep: ReadonlySet<number>): void {
+    if (this.destroyed) return;
+    const evict = pagesToEvict(this.pageOrder, keep, MAX_PAGE_PROXIES);
+    if (!evict.length) return;
+    for (const n of evict) {
+      const hit = this.pages.get(n);
+      this.pages.delete(n);
+      if (hit) {
+        void hit
+          .then((p) => (p as { cleanup?: () => Promise<unknown> }).cleanup?.())
+          .catch(() => {
+            /* 已经销毁 / 正在渲染：cleanup 失败不影响看图 */
+          });
+      }
+      for (const key of [...this.links.keys()]) {
+        if (key.startsWith(`${n}@`)) this.links.delete(key);
+      }
+      for (const key of [...this.fileAnnots.keys()]) {
+        if (key.startsWith(`${n}@`)) this.fileAnnots.delete(key);
+      }
+    }
+    this.pageOrder = this.pageOrder.filter((n) => this.pages.has(n));
   }
 
   async getPageSize(page: number): Promise<PdfPageSize> {
@@ -589,6 +628,7 @@ export class PdfDocument {
     if (this.destroyed) return;
     this.destroyed = true;
     this.pages.clear();
+    this.pageOrder = [];
     this.texts.clear();
     this.ocrPages.clear();
     this.ocrTexts.clear();
