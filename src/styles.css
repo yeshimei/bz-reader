@@ -1338,6 +1338,18 @@ body .view-header .clickable-icon.bzs-host-hidden {
   grid-column: 1 / -1;
 }
 
+/* 混合页尺寸的扫描书：栅格轨道按整本最宽的页算，窄页被 justify-items:center
+   居中在宽轨道里，左右两页之间会空出大半页（真机《烙印战士 27》199 页
+   392px、19 页 196px，视觉间距接近一整页）。让左列页贴轨道右缘、右列页贴
+   轨道左缘，成对靠拢，间距只剩 gap 的 4px；轨道本身仍按最宽页算，放大后
+   的横向滚动与居中都不变。 */
+.bzr-pdf-pages.is-spread .bzr-pdf-page:nth-child(even) {
+  justify-self: end;
+}
+.bzr-pdf-pages.is-spread .bzr-pdf-page:nth-child(odd):not(:first-child) {
+  justify-self: start;
+}
+
 /* 一屏一页：手动滚也停在页边界。
    用 proximity 不用 mandatory——页面比屏幕高时（放大到 300% 看小字），
    mandatory 会把滚动锁死在同一页里，怎么滚都翻不过去 */
