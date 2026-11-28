@@ -1865,4 +1865,13 @@ export const ZH_TW: Record<MsgKey, string> = {
   'search.range.ok': '[TODO] search.range.ok',
   'search.range.clear': '[TODO] search.range.clear',
   'pdf.err.timeout': '[TODO] pdf.err.timeout',
+  'notice.license.recheckOffline': '[TODO] notice.license.recheckOffline',
+  'notice.license.recheckSource': '[TODO] notice.license.recheckSource',
+  'license.sourceUnreachable': '[TODO] license.sourceUnreachable',
+  'settings.lic.lastCheck': '[TODO] settings.lic.lastCheck',
+  'settings.lic.checkedAt': '[TODO] settings.lic.checkedAt {time}',
+  'settings.lic.checkedNever': '[TODO] settings.lic.checkedNever',
+  'settings.lic.fail.offline': '[TODO] settings.lic.fail.offline',
+  'settings.lic.fail.source': '[TODO] settings.lic.fail.source',
+  'settings.lic.retry': '[TODO] settings.lic.retry',
 };

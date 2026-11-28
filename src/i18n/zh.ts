@@ -104,6 +104,8 @@ export const ZH = {
   /* 手动核对（2026-11-22）：设置页那枚「核对」按钮的另外两种结果。 */
   'notice.license.rechecked': '核对完成，授权正常。',
   'notice.license.recheckFailed': '核对失败：网络没通，稍后再试。',
+  'notice.license.recheckOffline': '核对失败：这台设备没连上网，检查网络后重试。',
+  'notice.license.recheckSource': '核对失败：下载源暂时不可达，稍后重试。',
   /* 试用到期提醒（2026-11-22）：只在剩余 1 天时提示一次，不弹窗、不打断阅读。 */
   'notice.trial.warn': '试用还剩 {days} 天，到期后高级功能将关闭。',
 
@@ -975,6 +977,7 @@ export const ZH = {
   'tier.trialNeedLatest': '这枚试用码需要联网确认最新版，网络没通 · 请连网后重启。',
   'license.revoked': '这枚激活码已被停用，不能再激活。',
   'license.needOnline': '首次激活需要联网核对一次；网络没通，请检查网络后重试。',
+  'license.sourceUnreachable': '首次激活需要联网核对一次；下载源暂时不可达，请稍后重试。',
   'license.empty': '还没有填激活码。',
   'license.noPubkey': '发行方还没配置公钥（开发阶段先用签发脚本自测）。',
   'license.format': '激活码格式不对：应为 BZR1 / BZR2 开头的三段式。',
@@ -1257,6 +1260,12 @@ export const ZH = {
   'settings.lic.code': '激活码',
   'settings.lic.relicense': '重新激活',
   'settings.lic.recheck': '核对',
+  'settings.lic.lastCheck': '上次核对',
+  'settings.lic.checkedAt': '成功于 {time}',
+  'settings.lic.checkedNever': '还没成功核对过',
+  'settings.lic.fail.offline': '这次没连上网',
+  'settings.lic.fail.source': '下载源暂时不可达',
+  'settings.lic.retry': '重试',
   'settings.lic.update': '下载新版',
   'settings.lic.activate': '激活',
   'settings.lic.paid': '高级版',

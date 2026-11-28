@@ -137,6 +137,27 @@ describe('服务器时间锚点', () => {
     // 用户又把时间调回正常：高水位仍停在 future，过期码照样按过期算
     expect(trustedNow(T0)).toBe(future);
   });
+
+  it('调到未来后改回来并重启：脏锚点作废，不会永久锁死', () => {
+    const future = T0 + 5 * 365 * 86_400_000;
+    storage.setItem(
+      CLOCK_STORAGE_KEY,
+      JSON.stringify({ seenAt: future, serverAt: 0, serverLocalAt: 0, suspectAt: 0 }),
+    );
+    setClockStorage(storage); // 模拟重启：重新从 localStorage 读
+    expect(clockSeenAt()).toBeLessThan(future);
+    expect(trustedNow(T0)).toBeLessThan(future);
+  });
+
+  it('服务器锚点作证的「领先本地」不当脏数据丢掉', () => {
+    const server = T0 + 200 * 86_400_000; // 本地时钟慢了大半年，服务器时间才是真的
+    storage.setItem(
+      CLOCK_STORAGE_KEY,
+      JSON.stringify({ seenAt: server, serverAt: server, serverLocalAt: T0, suspectAt: 0 }),
+    );
+    setClockStorage(storage);
+    expect(clockSeenAt()).toBe(server);
+  });
 });
 
 describe('存储', () => {

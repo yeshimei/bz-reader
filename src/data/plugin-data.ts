@@ -27,6 +27,8 @@ export interface PluginDataFile {
   settings: ReaderSettings;
   /** entitlement 的原始快照。这里不解释形状，免得和 entitlement.ts 互相依赖 */
   entitlement: unknown;
+  /** 停用名单的本地标记（码 / 版本 / 核对时刻）；形状由 revoked.ts 解释 */
+  revoked: unknown;
   /** 业务数据目录（vault 相对路径，无首尾斜杠） */
   dataDir: string;
   /**
@@ -46,6 +48,7 @@ export const EMPTY_PLUGIN_DATA: PluginDataFile = {
   version: 1,
   settings: DEFAULT_SETTINGS,
   entitlement: null,
+  revoked: null,
   dataDir: DEFAULT_DATA_DIR,
   changelogSeenVersion: '',
 };
@@ -63,6 +66,7 @@ export function normalizePluginData(raw: unknown): PluginDataFile {
     version: 1,
     settings: normalizeSettings(d.settings),
     entitlement: d.entitlement ?? null,
+    revoked: d.revoked ?? null,
     dataDir: normalizeDataDir(typeof d.dataDir === 'string' ? d.dataDir : ''),
     changelogSeenVersion: typeof d.changelogSeenVersion === 'string' ? d.changelogSeenVersion : '',
   };

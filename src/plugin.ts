@@ -51,7 +51,7 @@ import { setShelfSource, setShelfProActions, notifyShelf } from './view/shelf-st
 import { mountImport } from './ui/import-panel';
 import { releaseCovers } from './data/cover';
 import { activateLicense as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
-import { refreshRevoked } from './data/revoked';
+import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -414,6 +414,14 @@ export function createPlugin(cfg: PluginConfig) {
         read: () => this.cfg.entitlement,
         write: (raw) => {
           this.cfg.entitlement = raw;
+          this.persistCfg();
+        },
+      });
+      /* 停用标记也落正式数据：只清 localStorage 不该让「已判死」消失 */
+      setRevokedBackend({
+        read: () => this.cfg.revoked,
+        write: (raw) => {
+          this.cfg.revoked = raw;
           this.persistCfg();
         },
       });
@@ -1585,7 +1593,14 @@ export function createPlugin(cfg: PluginConfig) {
         clearRevokedMark();
         notify(t('notice.license.rechecked'));
       } else {
-        notify(t('notice.license.recheckFailed'), 'error');
+        notify(
+          t(
+            revokedLastFailure() === 'offline'
+              ? 'notice.license.recheckOffline'
+              : 'notice.license.recheckSource',
+          ),
+          'error',
+        );
       }
       notifyShell();
       return verdict;

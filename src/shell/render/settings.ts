@@ -41,6 +41,7 @@ import {
   thinkingLevelsOf,
 } from '../../data/ai-providers';
 import { can, entitlement, GROUP_ID, tierText } from '../../data/entitlement';
+import { revokedCheckedAt, revokedLastFailure } from '../../data/revoked';
 import { dataDirOf } from '../../core/plugin-path';
 import { isMobileShell } from '../../core/mobile';
 import type { HotkeyRow } from '../../core/hotkeys';
@@ -280,6 +281,13 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
         ${ico('history')}<b>${t('settings.about.changelog')}</b>
       </button>
     </div>`;
+}
+
+/** 核对时刻：本地时区的「YYYY-MM-DD HH:mm」，不显示秒 */
+function checkedAtText(ms: number): string {
+  const d = new Date(ms);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function viewSettings(v: SettingsView): string {
@@ -1208,11 +1216,26 @@ export function viewSettings(v: SettingsView): string {
   const editingLicense = paid && !!v.relicense;
   /* 赞助人码在状态行也画一枚小铜印（2026-11-10）：这一句本来只有文字，
      和关于条的身份标记呼应不上。普通码不加，免得人人都有印。 */
+  /* 上次核对（2026-11-28）：封 / 解封不是立刻可见，用户需要知道最后一次
+     成功拉到名单是什么时候；失败时把「本机没网」和「源不可达」分开写。 */
+  const lastCheckFailure = revokedLastFailure();
+  const checkFailText =
+    lastCheckFailure === 'offline'
+      ? t('settings.lic.fail.offline')
+      : lastCheckFailure === 'source'
+        ? t('settings.lic.fail.source')
+        : '';
+  const checkedAt = revokedCheckedAt();
+  const checkTimeText = checkedAt
+    ? t('settings.lic.checkedAt', { time: checkedAtText(checkedAt) })
+    : t('settings.lic.checkedNever');
   /* 「核对」按钮（2026-11-22）：自动核对每天只跑一次，想立刻看到封 / 解封
-     结果就点它。没有码时不显示——没东西可核对。 */
-  const recheckBtn = ent.license
-    ? `<button class="bzs-btn sm" data-act="recheck">${t('settings.lic.recheck')}</button>`
-    : '';
+     结果就点它。没有码时不显示——没东西可核对。失败时让位给下面那枚「重试」，
+     两枚按钮不做同一件事的重复入口。 */
+  const recheckBtn =
+    ent.license && !checkFailText
+      ? `<button class="bzs-btn sm" data-act="recheck">${t('settings.lic.recheck')}</button>`
+      : '';
   /* 试用码不适用于当前版本（2026-11-22）：状态行已经说明了原因，
      这里给下一步。不再新做一个「检查更新」接口——直接打开 Releases 页。 */
   const trialVerBtn = ent.trialBlock === 'outdated'
@@ -1223,10 +1246,21 @@ export function viewSettings(v: SettingsView): string {
       ? `<span class="bzs-mini bzs-licstat" style="flex:1">${ico('seal', 'bzs-lic-seal')}${esc(tierText(ent))}</span>`
       : `<span class="bzs-mini" style="flex:1">${esc(tierText(ent))}</span>`
   }${trialVerBtn}${recheckBtn}`;
+  const checkRow = ent.license
+    ? `<div class="bzs-setrow"><label>${t('settings.lic.lastCheck')}</label>
+        <span class="bzs-mini" style="flex:1">${esc(checkTimeText)}${
+          checkFailText ? ` · ${esc(checkFailText)}` : ''
+        }</span>${
+          checkFailText
+            ? `<button class="bzs-btn sm" data-act="recheck">${t('settings.lic.retry')}</button>`
+            : ''
+        }</div>`
+    : '';
   const licGrp = grp(
     'lic',
     t('settings.grp.lic'),
     `<div class="bzs-setrow"><label>${t('settings.lic.status')}</label>${licStatus}</div>
+      ${checkRow}
       <div class="bzs-setrow"><label>${t('settings.lic.code')}</label>
         <input data-role="license" placeholder="BZR2.… 或 BZR1.…" value="${esc(ent.license)}" spellcheck="false" style="flex:1"${
           paid && !editingLicense ? ' readonly' : ''

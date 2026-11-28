@@ -40,7 +40,7 @@ import {
   type LicensePayload,
 } from './license';
 import { ensureLatestVersion } from './plugin-update';
-import { builtinRevokedHit, checkRevoked, clearRevoked, revokedCode } from './revoked';
+import { builtinRevokedHit, checkRevoked, clearRevoked, revokedCode, revokedLastFailure } from './revoked';
 import { noteSeen, seedClock, trustedNow, clockSeenAt } from './trusted-clock';
 import type { BookFormat } from './schema';
 
@@ -679,6 +679,13 @@ export function noteActivateFail(fail: string): void {
 export async function activateLicense(
   code: string,
 ): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+  const clean = code.trim();
+  /* 本地已判死的码：断网也贴不回来，不必再等一次验签 / 网络（与 Review / Bill 同序） */
+  if (revokedCode() === clean) {
+    noteActivateFail('revoked');
+    return { ok: false, message: t('license.revoked'), revoked: true };
+  }
+
   /* 激活也走可信时间：先把系统时间调回到期日之前再贴码，
      高水位会让他过不了「到期」这一关；联网时还会用服务器时间把锚点顶正。 */
   const res = await verifyLicense(code, trustedNow());
@@ -686,13 +693,6 @@ export async function activateLicense(
     /* 只记分类给探针看：格式不对让他检查粘贴，其余都算「码不认」 */
     noteActivateFail(res.reason === 'expired' ? 'expired' : res.reason === 'format' ? 'format' : 'invalid');
     return { ok: false, message: res.message };
-  }
-
-  const clean = code.trim();
-  /* 本地已判死的码：断网也贴不回来，不必再等一次网络 */
-  if (revokedCode() === clean) {
-    noteActivateFail('revoked');
-    return { ok: false, message: t('license.revoked'), revoked: true };
   }
 
   const verdict = await checkRevoked(clean);
@@ -703,7 +703,13 @@ export async function activateLicense(
   }
   if (verdict === 'unknown') {
     noteActivateFail('offline');
-    return { ok: false, message: t('license.needOnline') };
+    return {
+      ok: false,
+      message:
+        revokedLastFailure() === 'offline'
+          ? t('license.needOnline')
+          : t('license.sourceUnreachable'),
+    };
   }
 
   /* 试用码必须是最新版。跟停用名单分开报：一个是「这码被叫停」，

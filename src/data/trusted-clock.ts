@@ -29,6 +29,18 @@ export const CLOCK_STORAGE_KEY = 'bz-reader:clock:v1';
  */
 export const CLOCK_TOLERANCE_MS = 30 * 60 * 1000;
 
+/**
+ * 高水位允许领先「当前系统时间」的上限（2026-11-28）。
+ *
+ * 为什么要有这条：高水位只增不减，用户把系统时间调到未来一次，锚点就永远
+ * 停在那里——改回来以后，所有带到期日的码仍然被判过期，而且没有重置入口。
+ * 90 天足够容纳时区/NTP 的正常偏差，又远小于「调到明年」。
+ *
+ * 有服务器时间作证时例外：用户本来就把时钟调慢了，服务器锚点领先本地是
+ * 正常现象，不能当成脏数据丢掉。
+ */
+export const CLOCK_MAX_AHEAD_MS = 90 * 24 * 60 * 60 * 1000;
+
 export interface ClockState {
   /** 见过的最大可信时间（毫秒）。只增不减 */
   seenAt: number;
@@ -101,6 +113,19 @@ function load(): ClockState {
   } catch {
     /* 坏 JSON 当没记录：宁可少一层防护，也不能让授权判定抛错 */
   }
+  /* 脏锚点自愈（2026-11-28）：上次把系统时间调到未来留下的高水位，
+     在时钟改回来之后必须作废，否则用户永久被锁在「已过期」。
+     判据是「领先当前时间超过上限」且「没有可信的服务器锚点作证」。 */
+  const now = Date.now();
+  const maxAhead = now + CLOCK_MAX_AHEAD_MS;
+  if (state.seenAt > maxAhead) {
+    const witnessed = state.serverAt > 0 && state.seenAt <= state.serverAt + CLOCK_MAX_AHEAD_MS;
+    if (!witnessed) {
+      state.seenAt =
+        state.serverAt > 0 && state.serverAt <= maxAhead ? Math.max(state.serverAt, now) : now;
+    }
+  }
+  if (state.serverAt > maxAhead) state.serverAt = 0;
   cache = state;
   return cache;
 }

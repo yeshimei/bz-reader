@@ -178,3 +178,13 @@ describe.runIf(hasKey)('判定与恢复', () => {
     expect(tierText(v)).not.toContain('（');
   });
 });
+
+describe('激活顺序', () => {
+  it('本地已判死的码：不验签也直接报停用（与 Review / Bill 同序）', async () => {
+    markRevoked('BZR2.not-a-valid-code', 1_800_000_000_000);
+    const res = await activateLicense('BZR2.not-a-valid-code');
+    expect(res.ok).toBe(false);
+    expect(res.revoked).toBe(true);
+    expect(res.message).toContain('停用');
+  });
+});
