@@ -52,6 +52,7 @@ import { DEFAULT_PREFS, gatedPrefs, type ReaderPrefs } from '../data/prefs';
 import { bookPageInfo, chapterPageInfo } from './page-info';
 import { safeFraction } from './progress-fraction';
 import { COLUMN_APPLY_DELAY, columnMaxInlineSize } from './column-width';
+import { isImagePage } from './image-page';
 import { can } from '../data/entitlement';
 import { engineMetaFromBook, type EngineMeta } from '../data/book-meta';
 import { NavHistory } from '../core/nav-history';
@@ -759,6 +760,7 @@ export class EngineHost {
       const { doc, index } = (e as CustomEvent).detail as { doc: Document; index: number };
       this.sectionIndex = index;
       this.bindDocGestures(doc);
+      this.markImagePage(doc);
     });
 
     // 记录最近一次定位（relocate 的 CFI）：竖排切换重载章节时靠它回到原处
@@ -1696,6 +1698,35 @@ export class EngineHost {
   private unbindDocGestures(): void {
     for (const off of this.docDetachers.splice(0)) off();
     this.gestureDoc = null;
+  }
+
+  /**
+   * 整页图片的章节：让图片跨栏居中。
+   *
+   * 漫画类 MOBI（KF8 转来的那批）每一「页」就是一张整页图，全文没有一个字。
+   * 双栏时它只能落在第一栏，第二栏空着——用户看到的就是「右边那页没显示」
+   * （2026-11-29，《人类简史（知识漫画）》）。`column-span: all` 让它占满
+   * 整行宽度、再由 margin:auto 居中，一栏一图变成「一页一图、居中」。
+   *
+   * 只认「没有正文 + 正好一张图」的章节（见 engine/image-page.ts）：
+   * 带图注的图文页、一个章节好几张图的图册都不碰，免得把分页算歪。
+   */
+  private markImagePage(doc: Document): void {
+    try {
+      const imgs = Array.from(doc.getElementsByTagName('img'));
+      const body = doc.body;
+      if (!body || !isImagePage({ text: body.textContent ?? '', images: imgs.length })) return;
+      for (const img of imgs) {
+        /* 书自带的样式是内联的（width/height/max-height 全带 !important），
+           这里必须同 weight 才盖得住 */
+        img.style.setProperty('column-span', 'all', 'important');
+        img.style.setProperty('display', 'block', 'important');
+        img.style.setProperty('margin-left', 'auto', 'important');
+        img.style.setProperty('margin-right', 'auto', 'important');
+      }
+    } catch {
+      /* 读不到文档就按普通章节排，不值得为排版打断打开 */
+    }
   }
 
   /**
