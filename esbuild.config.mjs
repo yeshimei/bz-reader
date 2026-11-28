@@ -21,12 +21,11 @@ const TARGETS = ["pro"];
  * 部署（而不是 once）要三处齐全，用 `all`；worktree 里验产物就指一个不存在的目录。
  *
  * 2026-11-09：测试库从 `E:/Obsidian/测试` 换成 `E:/Obsidian/bz reader`。
- * 2026-11-17：测试库换成 `E:/Obsidian/bz review`——bz-reader 与 bz-review
- * 同库配合测试（复习桥接三选一制卡要用到两个插件），书和测试笔记也在
- * 这个库里备齐。旧测试库 `bz reader` 不再部署。
+ * 2026-11-29：作者更正——bz-reader 测试库仍是 `E:/Obsidian/bz reader`；此前
+ * 误写成 `E:/Obsidian/bz review`（那是 bz-review 插件的测试库），现已改回。
  */
 const VAULTS = {
-  test: "E:/Obsidian/bz review/.obsidian/plugins/bz-reader",
+  test: "E:/Obsidian/bz reader/.obsidian/plugins/bz-reader",
   main: "E:/Obsidian/叫我包仔/.obsidian/plugins/bz-reader",
 };
 const VAULT_PLUGIN_DIRS = (() => {
