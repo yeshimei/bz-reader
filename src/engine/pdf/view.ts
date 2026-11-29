@@ -46,7 +46,7 @@ import { withTimeout } from './render-guard';
 
 export interface PdfViewCallbacks {
   onRelocate?: (info: RelocateInfo) => void;
-  onSelect?: (info: SelectionInfo | null) => void;
+  onSelect?: (info: SelectionInfo | null, opts?: { release?: boolean }) => void;
   onAnnotTap?: (info: { locator: string; anchor: Rect }) => void;
   onTwoFingerTap?: () => void;
   onStall?: (what: string) => void;
@@ -1781,11 +1781,12 @@ export class PdfView {
   }
 
   private onPointerUp = (): void => {
-    /* 移动端 selectionchange 有时晚于 pointerup；这里再补一次 */
-    window.setTimeout(() => this.emitSelection(), 30);
+    /* 移动端 selectionchange 有时晚于 pointerup；这里再补一次。
+       带上 release：这一次是「松开」上报的，选中自动划线据此落线。 */
+    window.setTimeout(() => this.emitSelection(true), 30);
   };
 
-  private emitSelection(): void {
+  private emitSelection(release = false): void {
     if (this.destroyed) return;
     /* 重渲 / 转角度会把页元素整个换掉，自己画的那层要跟着重建 */
     this.paintLiveSelection();
@@ -1834,14 +1835,17 @@ export class PdfView {
             endOffset: endRef.offset,
           }
         : undefined;
-    this.opts.onSelect?.({
-      text,
-      cfiRange: locator,
-      chapterIndex: page - 1,
-      anchor: bounds,
-      bounds,
-      pdfSelection,
-    });
+    this.opts.onSelect?.(
+      {
+        text,
+        cfiRange: locator,
+        chapterIndex: page - 1,
+        anchor: bounds,
+        bounds,
+        pdfSelection,
+      },
+      { release },
+    );
   }
 
   /**
@@ -1992,20 +1996,24 @@ export class PdfView {
     this.selectionRects.set(locator, { rot: this.rotation, rects: [norm] });
     /* PDF++ 的 rect= 用页面坐标（pt），不是比例；这里顺手换算一份 */
     const size = this.pageSize(start.page);
-    this.opts.onSelect?.({
-      text: '',
-      cfiRange: locator,
-      chapterIndex: start.page - 1,
-      anchor: rectOfBox(rect),
-      bounds: rectOfBox(rect),
-      region: { page: start.page, ...norm },
-      pdfRect: {
-        left: norm.left * size.width,
-        top: norm.top * size.height,
-        width: norm.width * size.width,
-        height: norm.height * size.height,
+    this.opts.onSelect?.(
+      {
+        text: '',
+        cfiRange: locator,
+        chapterIndex: start.page - 1,
+        anchor: rectOfBox(rect),
+        bounds: rectOfBox(rect),
+        region: { page: start.page, ...norm },
+        pdfRect: {
+          left: norm.left * size.width,
+          top: norm.top * size.height,
+          width: norm.width * size.width,
+          height: norm.height * size.height,
+        },
       },
-    });
+      /* 框选是拖完松手才成立的，按「松开」上报：自动划线据此落矩形线 */
+      { release: true },
+    );
   };
 
   /** 收掉正在画或已画好的框（缩放、换页、关书都要） */

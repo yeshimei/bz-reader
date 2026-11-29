@@ -98,7 +98,7 @@ export class PdfEngineHost implements ReaderEngine {
         if (this.phase !== 'ready') this.phase = 'ready';
         opts.onRelocate?.(info);
       },
-      onSelect: (info) => opts.onSelect?.(info),
+      onSelect: (info, selOpts) => opts.onSelect?.(info, selOpts),
       onAnnotTap: (info) => opts.onAnnotTap?.({ cfiRange: info.locator, anchor: info.anchor }),
       onTwoFingerTap: () => opts.onTwoFingerTap?.(),
       onStall: (what) => opts.onStall?.(what),

@@ -1894,4 +1894,5 @@ export const EN: Record<MsgKey, string> = {
   'settings.toolbar.reset': '[TODO] settings.toolbar.reset',
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
+  'settings.autoMark': '[TODO] settings.autoMark',
 };
