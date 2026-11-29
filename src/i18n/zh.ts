@@ -1157,7 +1157,6 @@ export const ZH = {
   'settings.toolbar.slot.bar': '条上',
   'settings.toolbar.slot.more': '⋯',
   'settings.toolbar.slot.off': '关闭',
-  'settings.toolbar.max': '条上最多几颗',
   'settings.toolbar.reset': '恢复默认',
   'settings.toolbar.up': '上移',
   'settings.toolbar.down': '下移',

@@ -2731,15 +2731,6 @@ export function dispatchAction(
       repaint();
       break;
     }
-    case 'tbmax': {
-      const src = getShellSource();
-      if (!src) break;
-      const n = Math.min(5, Math.max(1, Math.round(Number(d.v) || 3)));
-      const cur = shellPrefs().toolbar;
-      src.setPrefs({ toolbar: { ...cur, maxBar: n } });
-      repaint();
-      break;
-    }
     case 'tbreset': {
       const src = getShellSource();
       if (!src) break;

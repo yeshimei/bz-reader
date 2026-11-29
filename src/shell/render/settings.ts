@@ -454,14 +454,6 @@ export function viewSettings(v: SettingsView): string {
       </div>`;
     })
     .join('');
-  const tbMaxRow = mobile
-    ? `<div class="bzs-setrow is-stack"><label>${t('settings.toolbar.max')}</label><div class="bzs-seg">${[1, 2, 3, 4, 5]
-        .map(
-          (n) =>
-            `<button class="${tb.maxBar === n ? 'on' : ''}" data-act="tbmax" data-v="${n}">${n}</button>`,
-        )
-        .join('')}</div></div>`
-    : '';
   const tbBlock = sub(
     t('settings.toolbar.title'),
     `<div class="bzs-tbprev" data-role="tbprev">${toolbarHtml({
@@ -473,7 +465,6 @@ export function viewSettings(v: SettingsView): string {
       icon: p.toolbarStyle === 'icon',
     })}</div>
       <div class="bzs-tbrows">${tbRows}</div>
-      ${tbMaxRow}
       <div class="bzs-tbreset"><button class="bzs-btn sm" data-act="tbreset">${t('settings.toolbar.reset')}</button></div>`,
   );
 

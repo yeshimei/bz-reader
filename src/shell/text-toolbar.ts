@@ -15,7 +15,7 @@
 import { t, type MsgKey } from '../i18n';
 import { HIGHLIGHT_COLORS, colorLabel } from '../data/notes';
 import {
-  MOBILE_MAX_BAR,
+  MOBILE_BAR_COUNT,
   defaultToolbarLayout,
   type ToolbarActId,
   type ToolbarLayoutPrefs,
@@ -148,7 +148,7 @@ const KB_VIEW_KEYS: Partial<Record<ToolbarAct, MsgKey>> = {
 export interface ToolbarLayoutInput {
   /** 已有划线：多一颗删除 */
   marked: boolean;
-  /** 手机：按手机那份布局排，「条上」超过 maxBar 的自动进「⋯」 */
+  /** 手机：按手机那份布局排，条上固定露三颗，其余进「⋯」 */
   compact?: boolean;
   /** AI 知识库开着：多出「存为名词 / 存为段落」两颗 */
   kb?: boolean;
@@ -196,18 +196,12 @@ export function toolbarItemOf(act: ToolbarActId, kb: boolean): ToolbarItem | nul
   return TOOLBAR_ITEMS.find((i) => i.act === act) ?? KB_ITEMS.find((i) => i.act === act) ?? null;
 }
 
-/** 手机端「条上最多几颗」：脏值回默认、越界夹住（归一化之外再兜一层） */
-function barLimit(layout: ToolbarLayoutPrefs): number {
-  const n = Math.round(Number(layout.maxBar));
-  if (!Number.isFinite(n)) return MOBILE_MAX_BAR.default;
-  return Math.min(MOBILE_MAX_BAR.max, Math.max(MOBILE_MAX_BAR.min, n));
-}
-
 /**
  * 两端各自的排布（2026-11-29 起由用户那份布局决定）。
  *
- * 顺序、三态、手机颗数全部读 `layout`；没传就退回老默认，行为与自定义
- * 上线前逐字一致。三件事不参与自定义：
+ * 顺序与三态读 `layout`；手机端固定露前三颗（`MOBILE_BAR_COUNT`），不提供
+ * 颗数设置——手机宽度只够三颗，放宽只会挤成一团。没传布局就退回老默认，
+ * 行为与自定义上线前逐字一致。三件事不参与自定义：
  *   · 色点固定最左（划线的核心交互，移走就不知道怎么划线了）；
  *   · 删除固定最后（破坏性动作只有一个位置，肌肉记忆才不会点错）；
  *   · 识别固定最左（只在一刻出现，排它没有意义）。
@@ -227,7 +221,7 @@ export function toolbarLayout(input: ToolbarLayoutInput): ToolbarLayout {
   const overflow: ToolbarItem[] = [];
   /* 窄窗里知识盒两颗按「⋯」处理：顺序仍跟用户排，只是不占胶囊 */
   const narrowKb = input.narrow && !input.compact ? new Set<string>(KB_ITEMS.map((i) => i.act)) : null;
-  const limit = input.compact ? barLimit(layout) : Number.POSITIVE_INFINITY;
+  const limit = input.compact ? MOBILE_BAR_COUNT : Number.POSITIVE_INFINITY;
   let onBar = 0;
 
   /* 扫描页框选：识别固定最左，也占一个「条上」名额 */

@@ -56,16 +56,19 @@ export const TOOLBAR_ACT_IDS: readonly ToolbarActId[] = [
 
 export const DEFAULT_TOOLBAR_ORDER: readonly ToolbarActId[] = [...TOOLBAR_ACT_IDS];
 
-/** 手机端「条上最多几颗」的可选范围与默认值 */
-export const MOBILE_MAX_BAR = { min: 1, max: 5, default: 3 } as const;
+/**
+ * 手机端胶囊上固定露出的颗数（2026-11-29 定稿：用户不可调）。
+ *
+ * 手机宽度只够三颗主路径 + 一个「⋯」；再放宽就会挤成一团，设置页的
+ * 预览条也会溢出虚线框。要换哪三颗，用顺序 + 三态解决。
+ */
+export const MOBILE_BAR_COUNT = 3;
 
 export interface ToolbarLayoutPrefs {
   /** 用户顺序（只含已知动作；每次归一化都会补齐缺项） */
   order: ToolbarActId[];
   /** 每颗的三态；缺省 = `bar`，所以默认是一张空表 */
   slots: Partial<Record<ToolbarActId, ToolbarSlot>>;
-  /** 手机端胶囊上最多露几颗；桌面不读这一项 */
-  maxBar: number;
 }
 
 function isAct(value: unknown): value is ToolbarActId {
@@ -75,15 +78,10 @@ function isAct(value: unknown): value is ToolbarActId {
 /**
  * 一套默认布局，桌面与手机一致。
  *
- * 桌面不读 `maxBar`（窗口窄到放不下时，由布局层自己把知识盒两颗收进
- * 「⋯」）；手机默认三颗，与自定义功能上线前完全一样。
+ * 手机端固定露前三颗（见 `MOBILE_BAR_COUNT`），不需要额外的颗数字段。
  */
 export function defaultToolbarLayout(): ToolbarLayoutPrefs {
-  return {
-    order: [...DEFAULT_TOOLBAR_ORDER],
-    slots: {},
-    maxBar: MOBILE_MAX_BAR.default,
-  };
+  return { order: [...DEFAULT_TOOLBAR_ORDER], slots: {} };
 }
 
 /**
@@ -94,8 +92,7 @@ export function defaultToolbarLayout(): ToolbarLayoutPrefs {
  *   · 未知动作、重复动作丢掉；
  *   · 顺序表里缺的已知动作按默认顺序补在末尾——以后加新按钮，
  *     老用户的顺序不会把它挤掉；
- *   · 三态只认 `more` / `off`，`bar` 不落盘（缺省就是它）；
- *   · 手机颗数夹在 1–5，脏值回默认 3。
+ *   · 三态只认 `more` / `off`，`bar` 不落盘（缺省就是它）。
  */
 export function normalizeToolbarLayout(raw: unknown): ToolbarLayoutPrefs {
   const base = defaultToolbarLayout();
@@ -117,10 +114,5 @@ export function normalizeToolbarLayout(raw: unknown): ToolbarLayoutPrefs {
     if (v === 'more' || v === 'off') slots[act] = v;
   }
 
-  const n = Number(p.maxBar);
-  const maxBar = Number.isFinite(n)
-    ? Math.min(MOBILE_MAX_BAR.max, Math.max(MOBILE_MAX_BAR.min, Math.round(n)))
-    : base.maxBar;
-
-  return { order, slots, maxBar };
+  return { order, slots };
 }

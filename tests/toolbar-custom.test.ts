@@ -24,11 +24,10 @@ describe('toolbar-prefs · 默认值', () => {
     expect([...DEFAULT_TOOLBAR_ORDER]).toEqual([...TOOLBAR_ACT_IDS]);
   });
 
-  it('默认全部「条上」，手机颗数默认 3', () => {
+  it('默认全部「条上」', () => {
     const d = defaultToolbarLayout();
     expect(d.slots).toEqual({});
     expect(d.order).toEqual([...DEFAULT_TOOLBAR_ORDER]);
-    expect(d.maxBar).toBe(3);
   });
 });
 
@@ -62,10 +61,8 @@ describe('normalizeToolbarLayout · 老数据与脏数据', () => {
     expect(n.slots.ai).toBeUndefined();
   });
 
-  it('手机颗数夹在 1–5；脏值回默认 3', () => {
-    expect(normalizeToolbarLayout({ maxBar: 0 }).maxBar).toBe(1);
-    expect(normalizeToolbarLayout({ maxBar: 99 }).maxBar).toBe(5);
-    expect(normalizeToolbarLayout({ maxBar: 'x' }).maxBar).toBe(3);
+  it('旧数据里遗留的 maxBar 直接忽略（手机端已固定三颗）', () => {
+    expect(normalizeToolbarLayout({ maxBar: 5 })).toEqual(defaultToolbarLayout());
   });
 });
 
@@ -105,7 +102,7 @@ describe('toolbarLayout · 顺序与两套独立', () => {
 
   it('一份布局只影响自己那次调用（桌面与手机各取各的 prefs 槽）', () => {
     const desktop = { ...defaultToolbarLayout(), order: ['copy', 'idea'] as never };
-    const mobile = { ...defaultToolbarLayout(), order: ['ai', 'idea', 'copy'] as never, maxBar: 3 };
+    const mobile = { ...defaultToolbarLayout(), order: ['ai', 'idea', 'copy'] as never };
     expect(labels(toolbarLayout({ marked: false, layout: desktop }).visible).slice(0, 2)).toEqual(['复制', '想法']);
     expect(labels(toolbarLayout({ marked: false, compact: true, layout: mobile }).visible).slice(0, 2)).toEqual([
       'AI',
@@ -113,17 +110,15 @@ describe('toolbarLayout · 顺序与两套独立', () => {
     ]);
   });
 
-  it('手机颗数可调：1 颗与 5 颗', () => {
-    const one = { ...defaultToolbarLayout(), maxBar: 1 };
-    expect(labels(toolbarLayout({ marked: false, compact: true, layout: one }).visible)).toEqual(['想法']);
-    const five = { ...defaultToolbarLayout(), maxBar: 5 };
-    expect(labels(toolbarLayout({ marked: false, compact: true, layout: five }).visible)).toEqual([
-      '想法',
-      '书摘',
-      '复习',
-      'AI',
-      '双链',
-    ]);
+  it('手机固定前三颗，颗数不可调；顺序仍由用户决定', () => {
+    const l = toolbarLayout({ marked: false, compact: true, layout: defaultToolbarLayout() });
+    expect(labels(l.visible)).toEqual(['想法', '书摘', '复习']);
+    expect(labels(l.overflow).slice(0, 2)).toEqual(['AI', '双链']);
+    /* 用户把「复制」排到第一：手机上也只看前三颗，第四颗起进 ⋯ */
+    const copyFirst = { ...defaultToolbarLayout(), order: ['copy', 'idea', 'quote', 'review'] as never };
+    const m = toolbarLayout({ marked: false, compact: true, layout: copyFirst });
+    expect(labels(m.visible)).toEqual(['复制', '想法', '书摘']);
+    expect(labels(m.overflow).slice(0, 1)).toEqual(['复习']);
   });
 
   it('删除永远最后：桌面在胶囊末尾，手机在 ⋯ 末尾', () => {

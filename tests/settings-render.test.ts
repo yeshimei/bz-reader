@@ -1326,7 +1326,7 @@ describe('划线排序设置项', () => {
 /**
  * 划词工具条自定义（2026-11-29，QQ 群反馈）。
  *
- * 设置页只画当前设备那一份：桌面不出现「条上最多几颗」，手机才出现。
+ * 设置页只画当前设备那一份：两端都没有「颗数」设置，手机固定露三颗。
  * 预览直接用生产渲染函数，所以「关闭」的项在设置里也看不见——所见即所得。
  */
 describe('划词工具条自定义设置项', () => {
@@ -1351,9 +1351,9 @@ describe('划词工具条自定义设置项', () => {
     expect(out).toContain('data-act="tbreset"');
   });
 
-  it('桌面不出现「条上最多几颗」，手机端出现', () => {
+  it('两端都没有「条上最多几颗」（手机固定三颗，2026-11-29 定稿）', () => {
     expect(view(DEFAULT_PREFS, false)).not.toContain('data-act="tbmax"');
-    expect(view(DEFAULT_PREFS, true)).toContain('data-act="tbmax"');
+    expect(view(DEFAULT_PREFS, true)).not.toContain('data-act="tbmax"');
   });
 
   it('预览条读的是这份布局：换顺序、关复习都反映出来', () => {
