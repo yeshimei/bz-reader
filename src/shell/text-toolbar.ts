@@ -234,8 +234,10 @@ export function toolbarLayout(input: ToolbarLayoutInput): ToolbarLayout {
     /* `only` 过一遍：不在这几颗里的动作连按钮都不出现，免得点了没反应 */
     if (input.only && !input.only.includes(item.act)) continue;
     const slot = layout.slots[item.act as ToolbarActId] ?? 'bar';
-    if (slot === 'off') continue;
-    if (slot === 'more' || narrowKb?.has(item.act) || onBar >= limit) {
+    /* 手机没有「⋯」这一档：旧数据残留的 more 按「条上」排，前 3 颗之外自动进菜单 */
+    const effective = input.compact && slot === 'more' ? 'bar' : slot;
+    if (effective === 'off') continue;
+    if (effective === 'more' || narrowKb?.has(item.act) || onBar >= limit) {
       overflow.push(item);
       continue;
     }

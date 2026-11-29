@@ -49,7 +49,7 @@ import { headerActionSpec, isMobileHiddenAction, userFacingActionIds, type Heade
 import { rangeFill } from '../range-fill';
 import { esc, githubIcon, ico } from './html';
 import { segHtml } from './seg';
-import { SELECTION_ACTS, toolbarHtml, toolbarItemOf, toolbarLayout } from '../text-toolbar';
+import { SELECTION_ACTS, toolbarHtml, toolbarItemOf } from '../text-toolbar';
 import type { ToolbarSlot } from '../../data/toolbar-prefs';
 
 export interface SettingsView {
@@ -425,32 +425,32 @@ export function viewSettings(v: SettingsView): string {
    * 划词工具条（2026-11-29，QQ 群反馈）：用户自己排顺序、决定每颗去哪儿。
    *
    * 预览直接用生产环境的 `toolbarHtml`——设置里长什么样，书里就长什么样。
-   * 每行三态：条上 / ⋯（收进菜单）/ 关闭（连菜单都不出现）；手机端多一档
-   * 「条上最多几颗」。桌面拖动排序，手机只用箭头（长按拖动会跟设置页滚动打架）。
+   * 桌面三态：条上 / ⋯（收进菜单）/ 关闭；手机两态：条上 / 关闭——手机固定
+   * 只露前三颗，「⋯」这一档不存在，两态和上下箭头就能排在同一行。
+   * 桌面拖动排序，手机只用箭头（长按拖动会跟设置页滚动打架）。
    */
   const tb = p.toolbar;
-  const tbLayout = toolbarLayout({ marked: false, compact: mobile, kb: true, layout: tb });
-  const tbVisible = new Set(tbLayout.visible.map((i) => i.act));
-  const tbOverflow = new Set(tbLayout.overflow.map((i) => i.act));
   const tbRows = tb.order
     .map((act, i) => {
       const item = toolbarItemOf(act, true);
       if (!item) return '';
       const slot: ToolbarSlot = tb.slots[act] ?? 'bar';
-      /* 手机端：设了「条上」却超出颗数的，行尾给一枚 ⋯ 记号——预览里也确实在菜单 */
-      const over = mobile && slot === 'bar' && !tbVisible.has(act) && tbOverflow.has(act);
+      /* 手机端没有「⋯」：旧数据里残留的 more 按「条上」显示（布局层也按条上排） */
+      const onBar = mobile ? slot !== 'off' : slot === 'bar';
+      const moreBtn = mobile
+        ? ''
+        : `<button class="${slot === 'more' ? 'on' : ''}" data-act="tbslot" data-k="${act}" data-v="more">${t('settings.toolbar.slot.more')}</button>`;
       return `<div class="bzs-tbrow" data-k="${act}"${mobile ? '' : ' draggable="true"'}>
         ${mobile ? '' : '<span class="bzs-tbhandle" data-icon="grip-vertical" aria-hidden="true"></span>'}
         <span class="bzs-hicon" data-icon="${esc(item.icon)}"></span>
         <span class="bzs-tbname">${esc(t(item.key))}</span>
-        <div class="bzs-seg bzs-tbseg">
-          <button class="${slot === 'bar' ? 'on' : ''}" data-act="tbslot" data-k="${act}" data-v="bar">${t('settings.toolbar.slot.bar')}</button>
-          <button class="${slot === 'more' ? 'on' : ''}" data-act="tbslot" data-k="${act}" data-v="more">${t('settings.toolbar.slot.more')}</button>
+        <div class="bzs-seg bzs-tbseg${mobile ? ' is-two' : ''}">
+          <button class="${onBar ? 'on' : ''}" data-act="tbslot" data-k="${act}" data-v="bar">${t('settings.toolbar.slot.bar')}</button>
+          ${moreBtn}
           <button class="${slot === 'off' ? 'on' : ''}" data-act="tbslot" data-k="${act}" data-v="off">${t('settings.toolbar.slot.off')}</button>
         </div>
         <button class="bzs-btn sm bzs-tbmove" data-act="tbmove" data-k="${act}" data-v="-1" ${i === 0 ? 'disabled' : ''}><span class="bzs-sr-only">${t('settings.toolbar.up')}</span>↑</button>
         <button class="bzs-btn sm bzs-tbmove" data-act="tbmove" data-k="${act}" data-v="1" ${i === tb.order.length - 1 ? 'disabled' : ''}><span class="bzs-sr-only">${t('settings.toolbar.down')}</span>↓</button>
-        ${over ? `<span class="bzs-tbover" data-icon="more-horizontal" aria-hidden="true"></span>` : ''}
       </div>`;
     })
     .join('');

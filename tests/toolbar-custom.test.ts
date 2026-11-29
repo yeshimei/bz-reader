@@ -121,6 +121,14 @@ describe('toolbarLayout · 顺序与两套独立', () => {
     expect(labels(m.overflow).slice(0, 1)).toEqual(['复习']);
   });
 
+  it('手机端没有「⋯」这一档：旧数据里的 more 按「条上」排', () => {
+    const layout = { ...defaultToolbarLayout(), slots: { quote: 'more' } };
+    const l = toolbarLayout({ marked: false, compact: true, layout });
+    /* 「书摘」是第二颗：手机上仍占条上，不被「⋯」吞掉 */
+    expect(labels(l.visible)).toEqual(['想法', '书摘', '复习']);
+    expect(labels(l.overflow)).not.toContain('书摘');
+  });
+
   it('删除永远最后：桌面在胶囊末尾，手机在 ⋯ 末尾', () => {
     const desktop = toolbarLayout({ marked: true, layout: defaultToolbarLayout() });
     expect(desktop.visible.at(-1)?.act).toBe('del');

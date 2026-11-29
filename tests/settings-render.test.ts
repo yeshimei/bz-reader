@@ -1356,6 +1356,15 @@ describe('划词工具条自定义设置项', () => {
     expect(view(DEFAULT_PREFS, true)).not.toContain('data-act="tbmax"');
   });
 
+  it('手机端每行只有「条上 / 关闭」两态，不显示「⋯」', () => {
+    const mobileOut = view(DEFAULT_PREFS, true);
+    expect(mobileOut).toContain('data-v="bar"');
+    expect(mobileOut).toContain('data-v="off"');
+    expect(mobileOut).not.toContain('data-v="more"');
+    /* 桌面三态照旧 */
+    expect(view(DEFAULT_PREFS, false)).toContain('data-v="more"');
+  });
+
   it('预览条读的是这份布局：换顺序、关复习都反映出来', () => {
     const prefs = {
       ...DEFAULT_PREFS,
