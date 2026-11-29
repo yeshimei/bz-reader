@@ -52,6 +52,9 @@ import { mountImport } from './ui/import-panel';
 import { releaseCovers } from './data/cover';
 import { activateLicense as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
+import { BUDGET_MS, probeSources } from './data/remote-source';
+import { refreshPatrons } from './data/patrons';
+import { refreshBzrData } from './data/bzr-data';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -482,6 +485,13 @@ export function createPlugin(cfg: PluginConfig) {
       /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
          不 await——网络慢时不能拖住首帧。 */
       void this.checkUpdateInBackground();
+      /* 三源探活（2026-11-29）：GitHub / 反代 / 码云各打一次，结果缓存
+         十分钟，后面的取数先跳过不通的那条。不 await。 */
+      void probeSources();
+      /* 支持者与在线配置（2026-11-29）：**只有成功拉到才缓存 24 小时**，
+         失败不写时间戳，所以上次没拉到的用户下次启动会自动再试。不 await。 */
+      void refreshPatrons();
+      void refreshBzrData();
       /* 试用到期提醒（2026-11-22）：剩 1 天时提一次，按到期时间记账，
          换一枚新试用码会重新提示。没解锁（过期 / 版本不符）不提示——
          那时设置页的状态行已经把话说清楚了。 */
@@ -1509,8 +1519,10 @@ export function createPlugin(cfg: PluginConfig) {
          被误判成「刚查过」而永远不出现。 */
       await new Promise<void>((done) => window.setTimeout(done, 4_000));
       if (this.closed) return;
-      /* 与试用码判定共用同一次请求（24 小时内复用缓存） */
-      const latest = await ensureLatestVersion();
+      /* 与试用码判定共用同一次请求（24 小时内复用缓存）。后台这条路要给足
+         预算：三条源依次试，GitHub 直连不通时只有 45 秒档才轮到反代与码云；
+         判定路径那 3 秒是「别让用户等」，这里才是「一定要拿到」。 */
+      const latest = await ensureLatestVersion(Date.now(), BUDGET_MS);
       if (!latest) return;
       /* 启动早期网络未必就绪，revalidateLicense 那次可能没拿到；这里拿到后
          同步给授权判定，并重绘一次让「需要联网」的试用状态及时恢复。 */

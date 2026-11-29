@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  UPDATE_SOURCES,
   _setUpdateHttpForTests,
   ensureLatestVersion,
   fetchLatestVersion,
@@ -12,6 +13,35 @@ import {
   versionFromManifest,
   writeUpdateState,
 } from '../src/data/plugin-update';
+import { _resetRemoteSourceForTests } from '../src/data/remote-source';
+
+beforeEach(() => {
+  _resetRemoteSourceForTests();
+  _setUpdateHttpForTests(null);
+});
+
+describe('三源地址', () => {
+  it('GitHub 直链、反代同一条、码云 API', () => {
+    expect(UPDATE_SOURCES.githubManifest).toContain(
+      'github.com/yeshimei/bz-reader/releases/latest/download/manifest.json',
+    );
+    expect(UPDATE_SOURCES.proxyManifest).toBe(
+      `https://gh-proxy.com/${UPDATE_SOURCES.githubManifest}`,
+    );
+    expect(UPDATE_SOURCES.giteeApi).toContain('gitee.com/api/v5/repos/ntbl/bz-reader');
+  });
+
+  it('GitHub 能用就不走后面的源', async () => {
+    const calls: string[] = [];
+    _setUpdateHttpForTests(async (url) => {
+      calls.push(url);
+      return JSON.stringify({ id: 'bz-reader', version: '1.7.0' });
+    });
+    await expect(fetchLatestVersion()).resolves.toBe('1.7.0');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).not.toContain('gh-proxy.com');
+  });
+});
 
 describe('版本判定', () => {
   it('线上比当前新才算有更新', () => {
@@ -91,7 +121,8 @@ describe('拉线上版本（注入 HTTP，不联网）', () => {
       return JSON.stringify({ id: 'bz-reader', version: '1.7.2' });
     });
     await expect(fetchLatestVersion()).resolves.toBe('1.7.2');
-    expect(calls).toHaveLength(3);
+    /* GitHub → 反代 → 码云 API → 码云清单 */
+    expect(calls).toHaveLength(4);
     _setUpdateHttpForTests(null);
   });
 
@@ -207,6 +238,36 @@ describe('ensureLatestVersion（试用判定与更新提醒共用）', () => {
     mountStorage();
     _setUpdateHttpForTests(async () => null);
     expect(await ensureLatestVersion()).toBeNull();
+    _setUpdateHttpForTests(null);
+  });
+
+  /* 2026-11-29：三源之后预算的含义变了。判定路径那 3 秒是「别让用户等」，
+     后台那条必须给足——否则 GitHub 直连一超时就把反代和码云的机会全挤掉，
+     版本号永远拉不到，试用码永远显示「需要联网确认」。 */
+  it('预算参数生效：给 0 一个请求都不发，给足才轮到第三条源', async () => {
+    mountStorage();
+    const seen: string[] = [];
+    _setUpdateHttpForTests(async (url) => {
+      seen.push(url);
+      if (url.includes('api/v5')) {
+        return JSON.stringify({
+          assets: [{ name: 'manifest.json', browser_download_url: 'https://gitee.example/m.json' }],
+        });
+      }
+      if (url === 'https://gitee.example/m.json') {
+        return JSON.stringify({ id: 'bz-reader', version: '1.8.0' });
+      }
+      return null;
+    });
+
+    _resetRemoteSourceForTests();
+    expect(await ensureLatestVersion(Date.now(), 0)).toBeNull();
+    expect(seen).toHaveLength(0);
+
+    _resetRemoteSourceForTests();
+    expect(await ensureLatestVersion(Date.now(), 45_000)).toBe('1.8.0');
+    /* github 与反代都拿不到，最后是靠码云（先取 release 再取清单）成的 */
+    expect(seen.filter((u) => u.includes('gitee')).length).toBe(2);
     _setUpdateHttpForTests(null);
   });
 });

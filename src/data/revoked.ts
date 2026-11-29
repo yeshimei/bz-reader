@@ -12,7 +12,7 @@
  *   2. **必须验签**：否则代理 / 机场 / 公共 WiFi 能塞一份假名单，把所有
  *      付费用户打回基础版——那是比盗版更糟的事故。验签不过一律当「没拉到」。
  *   3. **拉不到就放行**：离线用户本来就不该被这道门卡住。代价是「屏蔽
- *      两个域名」就能绕过，这是离线授权的天花板，不假装能补。
+ *      三条源」就能绕过，这是离线授权的天花板，不假装能补。
  *
  * 本地只存两样东西：
  *   · `code`——当前已被判死的那枚码原文。断网重启也能立刻降级，并且
@@ -22,24 +22,25 @@
  * 名单内容本身不落盘：每次启动重拉。
  * ============================================================ */
 import { requestUrl } from 'obsidian';
-import { locale } from '../i18n';
 import { parseLicense, verifySignedBytes } from './license';
+import { TIMEOUT_JSON_MS, proxyUrl, withBust } from './remote-source';
 import { BUILTIN_REVOKED_IDS, BUILTIN_REVOKED_UPDATED_AT } from './revoked-builtin';
 import { noteServerDateHeader } from './trusted-clock';
 
 const GITHUB_RAW = 'https://raw.githubusercontent.com/yeshimei/bz-reader/master/docs/revoked.json';
 const GITEE_RAW = 'https://gitee.com/ntbl/bz-reader/raw/master/docs/revoked.json';
 
-/** 两条下载通道，顺序固定只为对外可见；实际拉取顺序看 revokedOrder() */
-export const REVOKED_URLS: readonly string[] = [GITHUB_RAW, GITEE_RAW];
-
 /**
- * 两源一起抓、谁先回用谁（2026-11-23）：这里只决定**谁先发起请求**——
- * 简中先码云（国内直连快），其余语言先 GitHub。发完就竞速，不比较两份
- * 名单的新旧（作者保证两处内容一致），先回且验签通过的那份立刻生效。
+ * 三条源：GitHub、反代、码云（2026-11-29）。
+ *
+ * 顺序固定，不再按语言分支——名单是三源**并发**取、取回后比 `updatedAt`，
+ * 谁先发不影响结果，也不影响总耗时。
  */
+export const REVOKED_URLS: readonly string[] = [GITHUB_RAW, proxyUrl(GITHUB_RAW), GITEE_RAW];
+
+/** 三条下载通道，顺序固定；实际拉取就是并发全发 */
 export function revokedOrder(): readonly string[] {
-  return locale() === 'zh' ? [GITEE_RAW, GITHUB_RAW] : [GITHUB_RAW, GITEE_RAW];
+  return REVOKED_URLS;
 }
 
 /** 本地状态键。带版本号：将来换结构时老状态自动作废 */
@@ -53,11 +54,11 @@ export const REVOKED_STATE_KEY = 'bz-reader:revoked:v1';
  */
 export const REVOKED_CHECK_GAP_MS = 24 * 60 * 60 * 1000;
 
-/** 激活时等名单的上限。激活是用户主动等待，可以比后台宽 */
-export const REVOKED_ACTIVATE_TIMEOUT_MS = 8_000;
+/** 激活与后台共用同一个上限（2026-11-29）：小 JSON 统一 15 秒 */
+export const REVOKED_ACTIVATE_TIMEOUT_MS = TIMEOUT_JSON_MS;
 
-/** 后台拉取的超时。拉不到不打扰任何人 */
-const FETCH_TIMEOUT_MS = 4_000;
+/** 后台拉取沿用同一个值；拉不到不打扰任何人 */
+const FETCH_TIMEOUT_MS = TIMEOUT_JSON_MS;
 
 /** 老码摘要长度（sha256 十六进制前 16 位 = 64 bit，够防撞） */
 const HASH_LEN = 16;
@@ -357,9 +358,9 @@ export function builtinRevokedHit(code: string): boolean {
 
 /* ── 拉取 ─────────────────────────────────────────────────── */
 
-/** `?t=` 破缓存：两个域名各自会缓存一份，旧名单会把已封的码救活 */
+/** `?t=` 破缓存：三条源各自会缓存一份，旧名单会把已封的码救活 */
 function bust(url: string): string {
-  return `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+  return withBust(url);
 }
 
 /** 本机是否明确处于断网状态（拿不到浏览器 API 就当没断） */
@@ -422,14 +423,13 @@ async function requestText(
 let http: RevokedHttp = requestText;
 
 /**
- * 两个源并发，**都拿回来再挑**（2026-11-28 改回等齐）。
+ * 三条源并发，**都拿回来再挑**（2026-11-28 定，2026-11-29 扩到三源）。
  *
- * 2026-11-23 曾为了加速改成「谁先回用谁」，代价是：只要本地没封过码，
- * 先回的那份旧名单就会被采信——作者只推了一边、或两个 CDN 有同步延迟时，
- * 已封的码会被判 clear，而且 checkedAt 被写成当下，24 小时内不会再查。
+ * 不按优先级「取第一个」：名单的正确性比这几百毫秒重要——作者可能只推了
+ * 一条源，或两条 CDN 之间有同步延迟，先回的那份旧名单会把已封的码判 clear。
+ * 三条都验签通过后取 `updatedAt` 最大的那份。
  *
- * 名单正确性比这几百毫秒重要：两份都验签通过后取 `updatedAt` 最大的那份。
- * 超时仍是单个请求的 timeoutMs，最坏等一个超时，不会叠加。
+ * 超时仍是单个请求的 timeoutMs（三源并发，最坏等一个超时，不叠加）。
  *
  * 「合法」仍卡两道，和速度无关：
  *   · 验签不过 → 当没拉到（防代理 / 公共 WiFi 塞假名单）；

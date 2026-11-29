@@ -9,6 +9,7 @@ import {
   refreshBzrData,
   safeFeedbackUrl,
 } from '../src/data/bzr-data';
+import { _resetRemoteSourceForTests } from '../src/data/remote-source';
 
 /* ============================================================
  * 在线配置（更新日志 / 路线图 / 统计 / 跳转地址）的数据层
@@ -58,6 +59,7 @@ beforeEach(() => {
   g.localStorage = new MemoryStorage();
   g.window = g;
   _resetBzrDataForTests();
+  _resetRemoteSourceForTests();
   _setBzrHttpForTests(null);
   calls = [];
 });
@@ -309,12 +311,13 @@ describe('缓存与拉取', () => {
     expect(d.links.support).toContain('wzyp.cn/shop/IFCEI5I3');
   });
 
-  it('拉取成功 → 覆盖内存并写缓存；第二个源胜出也能用', async () => {
+  it('拉取成功 → 覆盖内存并写缓存；第三条源胜出也能用', async () => {
     setHttp((u) => u.includes('github') ? 'bad json' : doc());
     expect(await refreshBzrData({ force: true })).toBe(true);
     expect(currentBzrData().stats.pro).toBe(1286);
     expect(g.localStorage!.getItem(BZR_CACHE_KEY)).toContain('1286');
-    expect(calls).toHaveLength(2);
+    /* GitHub 与反代都返回坏内容，最后落到码云 */
+    expect(calls).toHaveLength(3);
   });
 
   it('两个源都挂 → 不覆盖已有好数据', async () => {

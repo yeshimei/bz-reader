@@ -59,7 +59,8 @@ function browseButton(): HTMLElement | null {
  * 市场那层没有；从后往前找第一个没有导航的。
  */
 function marketSearchInput(): HTMLInputElement | null {
-  const modals = Array.from(document.querySelectorAll<HTMLElement>('.modal-container'));
+  /* findAll 是宿主的 DOM 扩展（社区目录把 querySelectorAll 标成弃用） */
+  const modals = document.body.findAll('.modal-container');
   for (let i = modals.length - 1; i >= 0; i -= 1) {
     if (modals[i].querySelector('.vertical-tab-content')) continue;
     const input = modals[i].querySelector<HTMLInputElement>('input[type="search"]');
