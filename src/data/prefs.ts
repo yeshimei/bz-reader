@@ -181,6 +181,14 @@ export interface ReaderPrefs {
    */
   imageZoom: boolean;
   /**
+   * 选中文字就自动划线（2026-11-29，QQ 群 fb-20261129-qqg-01）。
+   *
+   * 默认**关**：选中在阅读器里还兼着复制、查词、问 AI，自动落线会打断
+   * 这些事；要的人自己在设置里打开。打开后不是「一选中就落」——选区
+   * 停稳才落，移动端要留给拖两端手柄扩选的时间（见 shell/auto-mark.ts）。
+   */
+  autoMark: boolean;
+  /**
    * 侧栏「划线」列表怎么排（2026-11-26）。
    *
    * 默认 `time` 按添加时间——等于升级前的行为，老用户看不出变化；
@@ -288,6 +296,8 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   chapterLabel: true,
   desktopTapTurn: false,
   imageZoom: false,
+  /* 选中自动划线默认关：老库升级后「选中只出工具条」的行为不变 */
+  autoMark: false,
   markSort: 'time',
   toolbarStyle: 'text',
   toolbar: defaultToolbarLayout(),
@@ -545,6 +555,8 @@ export function normalizePrefs(raw: unknown): ReaderPrefs {
     /* 桌面点按翻页：只认显式 true——新默认是关，老数据里没有这一项自然也是关 */
     desktopTapTurn: p.desktopTapTurn === true,
     imageZoom: p.imageZoom === true,
+    /* 选中自动划线：只认显式 true——新默认是关，老数据里没有这一项也是关 */
+    autoMark: p.autoMark === true,
     /* 划线排序：只认 text，其余（含老数据没有这一项）按时间 */
     markSort: p.markSort === 'text' ? 'text' : 'time',
     toolbarStyle: p.toolbarStyle === 'icon' ? 'icon' : 'text',

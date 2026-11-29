@@ -935,6 +935,20 @@ function markSelection(allowRegion = false): string | null {
 }
 
 /**
+ * 选中自动划线（2026-11-29，QQ 群 fb-20261129-qqg-01）。
+ *
+ * 视图层在「选区停稳」之后调它（计时与判据在 shell/auto-mark.ts 和
+ * reader-view 里），到这里只做一件事：静默落一条线。
+ * 走的是和「双链 / 存为名词」同一条路（markSelection）——同位置已有线
+ * 就复用，不叠第二条，也就不必先查一遍。
+ */
+export function autoMarkCurrentSelection(): string | null {
+  /* allowRegion：PDF 框选（拖一块矩形）没有文字，靠 cfiRange 里的定位串
+     落线；EPUB 的文字选区照旧按文字走，不受影响。 */
+  return markSelection(true);
+}
+
+/**
  * 点完先给这段文字落一条线（双链 / 存为名词 / 存为段落共用）。
  *
  * 2026-11-10 起与「想法」同款：点下去就留痕，用户回原文找得到。这三颗以前
@@ -2897,6 +2911,8 @@ export function dispatchAction(
       if (d.k === 'desktopTapTurn') src.setPrefs({ desktopTapTurn: !el.classList.contains('on') });
       /* 点书里的图片放大查看（2026-11-17）：默认关，要用的人自己开 */
       if (d.k === 'imageZoom') src.setPrefs({ imageZoom: !el.classList.contains('on') });
+      /* 选中自动划线（2026-11-29，QQ 群）：默认关，开了才在选区停稳后落线 */
+      if (d.k === 'autoMark') src.setPrefs({ autoMark: !el.classList.contains('on') });
       /* 阅读时屏幕常亮（2026-11-24）：所有书共用，默认关 */
       if (d.k === 'keepAwake') src.setPrefs({ keepAwake: !el.classList.contains('on') });
       /* 预生成时顺手写离线包（2026-11-14）：默认开，关掉就只填本机缓存 */

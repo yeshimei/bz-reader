@@ -195,8 +195,14 @@ export interface MountOptions {
   ) => void;
   /** 任何手势要求翻页（滚轮 / 双指横滑 / 按钮） */
   onTurn?: (dir: 'prev' | 'next') => void;
-  /** 划词（选区消失时回调 null）。移动端也一样，只是浮层位置不同 */
-  onSelect?: (info: SelectionInfo | null) => void;
+  /**
+   * 划词（选区消失时回调 null）。移动端也一样，只是浮层位置不同。
+   *
+   * 第二个参数 `release` = 这一下是「松开鼠标」那一刻上报的（pointerup /
+   * 键盘选完），不是拖动途中停了一下。选中自动划线只在 release 时落线，
+   * 免得鼠标拖到一半手抖停 140ms 就先标了一条中间态的线。
+   */
+  onSelect?: (info: SelectionInfo | null, opts?: { release?: boolean }) => void;
   /** 点中一条已画好的标注 */
   onAnnotTap?: (info: { cfiRange: string; anchor: Rect }) => void;
   /**
@@ -1457,7 +1463,7 @@ export class EngineHost {
     //    这里防抖 140ms —— 拖动过程中每动一下都是新选区，实时上报会让浮层
     //    跟着手指抖，还会把一次划词记成几十条
     const onSelectionChange = (): void => this.scheduleSelection(doc, 140);
-    const onPointerUpAny = (): void => this.scheduleSelection(doc, 0);
+    const onPointerUpAny = (): void => this.scheduleSelection(doc, 0, true);
     const onKeyUp = (ev: KeyboardEvent): void => {
       // Shift + 方向键 / Ctrl+A 也算划词
       if (ev.shiftKey || ev.key === 'a' || ev.key === 'A') this.scheduleSelection(doc, 0);
@@ -1501,7 +1507,8 @@ export class EngineHost {
     });
   }
 
-  /** 选区检查（防抖）。同一段选区只上报一次，避免浮层被重复 show 打断输入 */  private scheduleSelection(doc: Document, delay: number): void {
+  /** 选区检查（防抖）。同一段选区只上报一次，避免浮层被重复 show 打断输入 */
+  private scheduleSelection(doc: Document, delay: number, release = false): void {
     if (!this.opts.onSelect) return;
     if (this.selTimer !== null) window.clearTimeout(this.selTimer);
     this.selTimer = window.setTimeout(() => {
@@ -1515,7 +1522,7 @@ export class EngineHost {
       });
       if (key === this.lastSelKey) return;
       this.lastSelKey = key;
-      this.opts.onSelect?.(info);
+      this.opts.onSelect?.(info, { release });
     }, delay);
   }
 

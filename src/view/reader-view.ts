@@ -174,7 +174,8 @@ import { pdfOcrEngineOf } from '../data/settings';
 import { copyRegionCard } from '../shell/region-card';
 import { collectPdfBacklinks, invalidatePdfBacklinks } from '../data/pdf-backlink';
 import { epubBacklinkHits } from '../data/epub-backlink';
-import { dispatchAction, requireCap } from '../shell/actions';
+import { dispatchAction, requireCap, autoMarkCurrentSelection } from '../shell/actions';
+import { shouldAutoMarkOnSelect, shouldAutoMarkRegion, type AutoMarkGate } from '../shell/auto-mark';
 import type { AiShotCapture } from '../shell/ai-context';
 
 export const VIEW_TYPE_READER = 'bzr-reader-view';
@@ -631,6 +632,14 @@ export class ReaderView extends ItemView {
   private selectionAt = 0;
   /** PDF 划词自动复制的防抖定时器（拖动选区时只落最后一次） */
   private pdfCopyTimer: number | null = null;
+  /**
+   * 最近一次「选中自动划线」落线的时刻（2026-11-29）。
+   *
+   * 落线要重绘书页，重绘会把正文选区清掉、触发一次 onSelect(null)——
+   * 那一下不是用户离开，工具条不能跟着收。这里记一个短窗口（900ms），
+   * 窗口内的 null 直接忽略。
+   */
+  private autoMarkedAt = 0;
   private lastCfi = '';
   private lastPercent = 0;
   private lastChapterTitle = '';
@@ -5146,6 +5155,40 @@ export class ReaderView extends ItemView {
   }
 
   /**
+   * 选中自动划线（2026-11-29，QQ 群 fb-20261129-qqg-01）。
+   *
+   * 只认「松开鼠标」这一刻（引擎 pointerup 上报的 release）：拖动途中
+   * 停一下不算，免得标出一条中间态的线。移动端整档不支持——选中之后
+   * 还要拖两端手柄扩选，没有「松手」这个明确的终点。
+   *
+   * 落线后把条子切成「已划线」，色点变成「改这条的颜色」；用户不用再
+   * 点一次色点，要换范围就重新拖选。
+   */
+  private autoMarkOnRelease(info: SelectionInfo): void {
+    if (isMobileShell()) return;
+    if (!shellPrefs().autoMark) return;
+    const book = this.book;
+    if (!book) return;
+    const gate: AutoMarkGate = {
+      enabled: true,
+      mobile: false,
+      hasText: !!info.text.trim(),
+      isRegion: !!info.region,
+      alreadyMarked: !!findHighlight(book, info.cfiRange),
+      overlayOpen: !!getShellState().overlay,
+    };
+    const ok = gate.isRegion ? shouldAutoMarkRegion(gate) : shouldAutoMarkOnSelect(gate);
+    if (!ok) return;
+    const id = autoMarkCurrentSelection();
+    if (!id) return;
+    this.autoMarkedAt = Date.now();
+    this.showSelbar(info, id);
+    /* 选区退场，露出刚划好的那条线：不收的话系统蓝底会一直压在线上面，
+       看起来像「只选中、没划线」。条子靠 autoMarkedAt 的短窗口留住。 */
+    this.host.clearSelection();
+  }
+
+  /**
    * 划词条：与「点已有划线」时弹出的那一条是**同一枚胶囊**（`shell/text-toolbar.ts`）。
    * 这里只管「摆哪儿」与「点完干什么」：长什么样全在 toolbarHtml 里，
    * 动作名用 SELECTION_ACTS（sel*）——与点划线那套只差前缀，结构一模一样。
@@ -5515,8 +5558,14 @@ export class ReaderView extends ItemView {
         /* 正文 iframe 里的键盘转出来（P2-04）。不接的话，点过正文之后
            方向键、空格、Escape 全部失灵，只能先点头栏把焦点抢回来。 */
         onKeyDown: (ev) => this.handleKey(ev),
-        onSelect: (info) => {
+        onSelect: (info, selOpts) => {
           if (!info) {
+            /* 刚落线造成的那一次「选区塌掉」不算用户离开：条子要留着，
+               不然用户刚看到线、条子 320ms 就没了（2026-11-29 自动划线） */
+            if (Date.now() - this.autoMarkedAt < 900) {
+              this.autoMarkedAt = 0;
+              return;
+            }
             // 选区塌了只收色点条；正在写想法时不受影响（弹层在 body 上）
             this.scheduleSelbarHide();
             return;
@@ -5535,6 +5584,9 @@ export class ReaderView extends ItemView {
              调准，再点颜色。以前「选中即划」会在长按结束的瞬间落一条，
              想改范围就只能撤销重来。 */
           this.showSelbar(info);
+          /* 选中自动划线（桌面端，设置里默认关）：鼠标松手那一刻就落线，
+             工具条同时切成「已划线」，色点可以直接改色 */
+          if (selOpts?.release) this.autoMarkOnRelease(info);
           /* PDF 划词自动复制链接（设置里默认关）：拖动选区时 selectionchange
              会连发很多次，等手停下来再写剪贴板，否则一路都是中间态 */
           if (this.host.isPdf && shellPrefs().pdfAutoLink) this.schedulePdfLinkCopy(info);

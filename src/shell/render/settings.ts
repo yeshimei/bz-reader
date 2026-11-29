@@ -539,6 +539,11 @@ export function viewSettings(v: SettingsView): string {
       (c) =>
         `<button class="${v.pen === c.value ? 'on' : ''}" data-act="setpen" data-v="${c.value}"><span class="dot" style="background:${c.css}"></span>${colorLabel(c.value)}</button>`,
     ).join('')}</div></div>
+      ${
+        /* 选中自动划线（2026-11-29）：只在桌面端给这一行——移动端选中之后
+           还要拖两端手柄扩选，没有「松手」这个终点，一落线就把扩选打断 */
+        mobile ? '' : prefToggle('autoMark', p.autoMark === true, t('settings.autoMark'))
+      }
       <div class="bzs-setrow"><label>${t('settings.markSort')}</label>${seg(
         'markSort',
         [
