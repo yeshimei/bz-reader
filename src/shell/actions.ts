@@ -96,6 +96,7 @@ import { currentBzrData, purchaseUrlFor } from '../data/bzr-data';
 import { userFacingActionIds, isMobileHiddenAction, type HeaderActionId } from '../view/header-actions';
 import { moveHeaderAction } from './header-order';
 import type { ReaderPrefs } from '../data/prefs';
+import { defaultToolbarLayout, TOOLBAR_ACT_IDS, type ToolbarActId } from '../data/toolbar-prefs';
 import { wikilinkOf, wikilinkOfMark } from '../data/wikilink';
 import {
   copyTemplateText,
@@ -2679,6 +2680,74 @@ export function dispatchAction(
     case 'setpref':
       setPref(d.k, d.v);
       break;
+    /* 划词工具条（2026-11-29，QQ 群反馈）：顺序 / 三态 / 手机颗数。
+       写的是当前平台那一份 prefs——桌面与手机本来就在两个槽里，天然独立。 */
+    case 'tbslot': {
+      const src = getShellSource();
+      if (!src || !d.k) break;
+      const act = d.k as ToolbarActId;
+      if (!TOOLBAR_ACT_IDS.includes(act)) break;
+      const slot: 'bar' | 'more' | 'off' = d.v === 'more' ? 'more' : d.v === 'off' ? 'off' : 'bar';
+      const cur = shellPrefs().toolbar;
+      const slots = { ...cur.slots };
+      if (slot === 'bar') delete slots[act];
+      else slots[act] = slot;
+      src.setPrefs({ toolbar: { ...cur, slots } });
+      repaint();
+      break;
+    }
+    case 'tbmove': {
+      const src = getShellSource();
+      if (!src || !d.k) break;
+      const cur = shellPrefs().toolbar;
+      const i = cur.order.indexOf(d.k as ToolbarActId);
+      const dir = Number(d.v) === 1 ? 1 : -1;
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= cur.order.length) break;
+      const order = [...cur.order];
+      const a = order[i];
+      const b = order[j];
+      if (!a || !b) break;
+      order[i] = b;
+      order[j] = a;
+      src.setPrefs({ toolbar: { ...cur, order } });
+      repaint();
+      break;
+    }
+    case 'tbdrag': {
+      /* 拖拽落点：from 插到 to 原来的位置，中间的人顺延 */
+      const src = getShellSource();
+      if (!src || !d.k || !d.v) break;
+      const from = d.k as ToolbarActId;
+      const to = d.v as ToolbarActId;
+      const cur = shellPrefs().toolbar;
+      const i = cur.order.indexOf(from);
+      const j = cur.order.indexOf(to);
+      if (i < 0 || j < 0 || i === j) break;
+      const order = [...cur.order];
+      order.splice(i, 1);
+      order.splice(j, 0, from);
+      src.setPrefs({ toolbar: { ...cur, order } });
+      repaint();
+      break;
+    }
+    case 'tbmax': {
+      const src = getShellSource();
+      if (!src) break;
+      const n = Math.min(5, Math.max(1, Math.round(Number(d.v) || 3)));
+      const cur = shellPrefs().toolbar;
+      src.setPrefs({ toolbar: { ...cur, maxBar: n } });
+      repaint();
+      break;
+    }
+    case 'tbreset': {
+      const src = getShellSource();
+      if (!src) break;
+      /* 只重置当前这一份：另一台设备那份在它自己的 prefs 槽里，碰不到 */
+      src.setPrefs({ toolbar: defaultToolbarLayout() });
+      repaint();
+      break;
+    }
     case 'setpen':
       if (d.v) setState({ pen: d.v });
       break;

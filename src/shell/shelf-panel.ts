@@ -25,6 +25,7 @@ import { liveUpdateBanner, updateBannerHtml } from './update-banner';
 import { findReviewApi } from '../data/review-bridge';
 import { hydrateCovers } from './covers';
 import { hydrateIcons } from './toolbar-icons';
+import { hydrateToolbarDrag } from './toolbar-drag';
 import { focusSelector, type FocusMemo } from './focus-memo';
 import { bindRangeTouch } from './range-touch';
 import { setHtml } from '../ui/dom';
@@ -57,6 +58,8 @@ export class ShelfPanel {
   private rangeTouchOff: (() => void) | null = null;
   /** 三点菜单的「点外面收起」监听（与 Review 的更多菜单同一口径） */
   private moreOutsideBound = false;
+  /** 设置页拖动排序：正在拖的动作名（dragstart 记、drop / dragend 清） */
+  private tbDragFrom = '';
 
   /** @param host 挂载点，ItemView 传 contentEl */
   constructor(private host: HTMLElement) {}
@@ -231,6 +234,9 @@ export class ShelfPanel {
     /* 设置页「阅读页图标」每行标题前那枚图标是空壳，挂上之后补画：
        纯字符串渲染画不出宿主图标（见 toolbar-icons.ts）。 */
     hydrateIcons(root);
+    /* 设置页「划词工具条」的预览按钮：补 draggable 与 data-k，拖动排序才认得出
+       动作名（纯字符串渲染画不出来，见 shell/toolbar-drag.ts） */
+    hydrateToolbarDrag(root);
     // 封面是异步的：先出的是色块，真封面到了就地换图（不重绘，否则滚动位置会跳）
     hydrateCovers(getShellSource()?.app, books, root);
     /* 「加入复习」没装时把用户送到设置页的「bz review」组：滚过去并闪一下。
@@ -348,6 +354,49 @@ export class ShelfPanel {
       if (!hit) return;
       e.preventDefault();
       dispatchAction(hit.dataset.act || '', hit, { repaint: () => this.render() });
+    });
+
+    /* 设置页「划词工具条」的拖动排序（2026-11-29）。
+       预览条与清单行共用一套委托：行上带 data-k，预览按钮由 hydrateToolbarDrag
+       补上 data-k 与 draggable。手机端没有 draggable，这里永远收不到 dragstart。 */
+    el.addEventListener('dragstart', (e) => {
+      if (this.outside(e.target)) return;
+      const node = e.target instanceof HTMLElement ? e.target : null;
+      const row = node?.closest<HTMLElement>('[data-k][draggable="true"]');
+      if (!row) return;
+      this.tbDragFrom = row.dataset.k ?? '';
+      row.addClass('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        /* 某些 Electron 版本不塞数据就不给 drop，塞一个占位即可 */
+        e.dataTransfer.setData('text/plain', this.tbDragFrom);
+      }
+    });
+    el.addEventListener('dragover', (e) => {
+      if (!this.tbDragFrom || this.outside(e.target)) return;
+      const node = e.target instanceof HTMLElement ? e.target : null;
+      const row = node?.closest<HTMLElement>('[data-k]');
+      if (!row || row.dataset.k === this.tbDragFrom) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    });
+    el.addEventListener('drop', (e) => {
+      const from = this.tbDragFrom;
+      this.tbDragFrom = '';
+      if (!from || this.outside(e.target)) return;
+      const node = e.target instanceof HTMLElement ? e.target : null;
+      const to = node?.closest<HTMLElement>('[data-k]')?.dataset.k;
+      if (!to || to === from) return;
+      e.preventDefault();
+      /* 复用 dispatchAction 的 data-* 口径：造一个带 k / v 的临时节点 */
+      const tmp = document.createElement('button');
+      tmp.dataset.k = from;
+      tmp.dataset.v = to;
+      dispatchAction('tbdrag', tmp, { repaint: () => this.render() });
+    });
+    el.addEventListener('dragend', () => {
+      this.tbDragFrom = '';
+      this.root?.findAll('.is-dragging').forEach((n) => n.removeClass('is-dragging'));
     });
 
     /* 键盘可达性（S-02）：书卡与列表行都有 role=button + tabindex=0，

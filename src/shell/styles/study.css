@@ -1603,6 +1603,126 @@
   line-height: 1.2;
 }
 
+/* ── 划词工具条自定义（2026-11-29，QQ 群反馈） ─────────────────
+   预览条直接用生产环境的 .bzs-tb，这里只加一层浅底把「这条是设置里的」
+   框住；清单每行：拖动把手 + 图标 + 名字 + 三态 + 上下箭头。 */
+.bzs-tbprev {
+  margin: 2px 0 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-card);
+  background: var(--sunken);
+  overflow-x: auto;
+}
+
+.bzs-tbprev .bzs-tb {
+  margin: 0 auto;
+  /* 八颗全开时比设置页这一列还宽：缩到八折，保证一眼看到整条。
+     手机端只有三颗 + ⋯，缩不缩都放得下，这里统一缩，两端观感一致。 */
+  zoom: .8;
+}
+
+.bzs-tbprev .bzs-tbdrag {
+  cursor: grab;
+}
+
+.bzs-tbrows {
+  display: flex;
+  flex-direction: column;
+}
+
+.bzs-tbrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-caption);
+}
+
+.bzs-tbrow:first-child {
+  border-top: 0;
+}
+
+.bzs-tbrow.is-dragging {
+  opacity: .45;
+}
+
+.bzs-tbhandle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--t3);
+  cursor: grab;
+  flex: none;
+}
+
+.bzs-tbname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--t2);
+}
+
+.bzs-tbrow .bzs-seg {
+  flex: none;
+  width: 132px;
+  padding: 2px;
+}
+
+.bzs-tbrow .bzs-seg button {
+  padding: 3px 2px;
+  font-size: 11px;
+}
+
+.bzs-tbrow .bzs-btn.sm {
+  padding: 2px 6px;
+  min-height: 0;
+  font-size: 11px;
+}
+
+.bzs-tbover {
+  display: inline-flex;
+  color: var(--t3);
+  flex: none;
+}
+
+.bzs-tbreset {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* 手机：一行放不下「名字 + 三态 + 两个箭头」，让三态换到第二行占满整宽。
+   拖动把手本来就不渲染（手机上用箭头排序），这里只管纵向排布。 */
+.bzs-shell.is-mobile .bzs-tbprev .bzs-tb {
+  /* 手机最多五颗，最宽的组合是「存为名词 + 存为段落」两颗四字：
+     0.68 仍会溢出，缩到 .6 保证整条一眼看完 */
+  zoom: .6;
+}
+
+.bzs-shell.is-mobile .bzs-tbrow {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.bzs-shell.is-mobile .bzs-tbrow .bzs-seg {
+  order: 3;
+  flex: 1 1 100%;
+  width: auto;
+  margin-top: 2px;
+}
+
+.bzs-shell.is-mobile .bzs-tbname {
+  flex: 1 1 auto;
+  max-width: none;
+}
+
+.bzs-shell.is-mobile .bzs-tbover {
+  order: 4;
+}
+
 .bzs-setgrp .hint {
   font-size: 11px;
   color: var(--t3);

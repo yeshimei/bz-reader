@@ -20,6 +20,11 @@ import type { PdfLinkLabelMode } from './pdf-link';
 import type { MarkSort } from './mark-order';
 import type { DeepseekVoice } from '../core/tts-api';
 import type { TtsEngine } from '../core/tts-engine';
+import {
+  defaultToolbarLayout,
+  normalizeToolbarLayout,
+  type ToolbarLayoutPrefs,
+} from './toolbar-prefs';
 
 /**
  * 书页配色：只有一档「跟随 Obsidian」。
@@ -186,6 +191,14 @@ export interface ReaderPrefs {
   /** 划词工具条：文字 / 图标（见 ToolbarStyle） */
   toolbarStyle: ToolbarStyle;
   /**
+   * 划词工具条的顺序、三态与手机颗数（2026-11-29）。
+   *
+   * 存在 ReaderPrefs 里，天然跟着 `prefsDesktop` / `prefsMobile` 两槽分开放：
+   * 桌面设置页只改桌面这份、手机只改手机这份，互不影响。旧数据没有这一项，
+   * 归一化给全套默认——升级后外观与以前逐字一致。
+   */
+  toolbar: ToolbarLayoutPrefs;
+  /**
    * 阅读页右上角图标的顺序与隐藏项（隐藏的收进 ⋮）。
    * 空数组 = 用默认顺序；只认 header-actions.ts 里那五个 id。
    */
@@ -277,6 +290,7 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   imageZoom: false,
   markSort: 'time',
   toolbarStyle: 'text',
+  toolbar: defaultToolbarLayout(),
   headerOrder: [],
   headerHidden: [],
   pdfAutoLink: false,
@@ -534,6 +548,8 @@ export function normalizePrefs(raw: unknown): ReaderPrefs {
     /* 划线排序：只认 text，其余（含老数据没有这一项）按时间 */
     markSort: p.markSort === 'text' ? 'text' : 'time',
     toolbarStyle: p.toolbarStyle === 'icon' ? 'icon' : 'text',
+    /* 工具条布局：脏值、旧数据、手改坏的 JSON 一律在这里收口 */
+    toolbar: normalizeToolbarLayout(p.toolbar),
     headerOrder: headerIds(p.headerOrder),
     headerHidden: headerIds(p.headerHidden),
     pdfAutoLink: p.pdfAutoLink === true,

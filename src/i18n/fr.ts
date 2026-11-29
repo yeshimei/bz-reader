@@ -1885,4 +1885,12 @@ export const FR: Record<MsgKey, string> = {
   'settings.lic.fail.offline': 'Hors ligne cette fois',
   'settings.lic.fail.source': 'Source de téléchargement injoignable',
   'settings.lic.retry': 'Réessayer',
+  'settings.toolbar.title': '[TODO] settings.toolbar.title',
+  'settings.toolbar.slot.bar': '[TODO] settings.toolbar.slot.bar',
+  'settings.toolbar.slot.more': '[TODO] settings.toolbar.slot.more',
+  'settings.toolbar.slot.off': '[TODO] settings.toolbar.slot.off',
+  'settings.toolbar.max': '[TODO] settings.toolbar.max',
+  'settings.toolbar.reset': '[TODO] settings.toolbar.reset',
+  'settings.toolbar.up': '[TODO] settings.toolbar.up',
+  'settings.toolbar.down': '[TODO] settings.toolbar.down',
 };

@@ -1149,6 +1149,18 @@ export const ZH = {
   'settings.toolbarStyle': '工具条样式',
   'settings.toolbarStyle.text': '文字',
   'settings.toolbarStyle.icon': '图标',
+
+  /* ── 设置页：划词工具条自定义（2026-11-29，QQ 群反馈） ─────────
+   * 每颗三态：条上 / 收进 ⋯ / 关闭；桌面拖动排序、手机用箭头。
+   * 不写说明小字（用户定稿）：预览条本身就是说明。 */
+  'settings.toolbar.title': '划词工具条',
+  'settings.toolbar.slot.bar': '条上',
+  'settings.toolbar.slot.more': '⋯',
+  'settings.toolbar.slot.off': '关闭',
+  'settings.toolbar.max': '条上最多几颗',
+  'settings.toolbar.reset': '恢复默认',
+  'settings.toolbar.up': '上移',
+  'settings.toolbar.down': '下移',
   'settings.pdfAutoLink': 'PDF 划词自动复制',
   'settings.pdfAutoLink.hint': '划完字自动把链接放进剪贴板；默认关闭。',
   'settings.pdfLinkLabel': '复制链接的显示文字',

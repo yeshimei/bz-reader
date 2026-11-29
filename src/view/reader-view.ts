@@ -5187,8 +5187,10 @@ export class ReaderView extends ItemView {
         marked: !!live,
         color: activeColor,
         colors: HIGHLIGHT_COLORS,
-        /* 手机只留三颗主路径；桌面窄到放不下时，把知识库两颗收进「⋯」 */
-        compact: isMobileEnv(),
+        /* 手机只留用户设的颗数；桌面窄到放不下时，把知识库两颗收进「⋯」。
+           2026-11-29：读用户自己那份布局（桌面 / 手机各存各的 prefs） */
+        compact: isMobileShell(),
+        layout: shellPrefs().toolbar,
         kb,
         narrow: (root.clientWidth || 0) < 520,
         acts: SELECTION_ACTS,

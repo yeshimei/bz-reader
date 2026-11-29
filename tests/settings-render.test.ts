@@ -217,7 +217,12 @@ describe('设置页渲染', () => {
      用户没法把「目录」和那颗 list 图标对上，所以每行标题前补一枚同款图标。 */
   it('每个图标行标题前都挂一枚与头栏同款的图标', () => {
     const out = html();
-    const slots = [...out.matchAll(/<span class="bzs-hicon" data-icon="([^"]+)"><\/span>/g)].map((m) => m[1]);
+    /* 只数「阅读页图标」这一组：划词工具条的自定义行也带 bzs-hicon，
+       混在全页里会把 16 数成 24（2026-11-29）。 */
+    const start = out.indexOf('<h3>阅读页图标</h3>');
+    const end = out.indexOf('<h3>', start + 1);
+    const group = out.slice(start, end < 0 ? undefined : end);
+    const slots = [...group.matchAll(/<span class="bzs-hicon" data-icon="([^"]+)"><\/span>/g)].map((m) => m[1]);
     expect(slots).toHaveLength(16);
     /* 顺序跟动作表一致：第一行是目录（list），第二行是搜索 */
     expect(slots.slice(0, 3)).toEqual(['list', 'search', 'bookmark']);
@@ -1039,7 +1044,8 @@ describe('设置页 · 2026-11-17 重排', () => {
     expect(subs('朗读'), '朗读').toBe(3); // 连接 / 播放 / 缓存与离线
     expect(subs('AI 助手'), 'AI 助手').toBe(4); // 连接 / 模型配置 / 共享 / 问答
     expect(subs('标注'), '标注').toBe(0);
-    expect(subs('外观'), '外观').toBe(0);
+    /* 划词工具条（2026-11-29）：预览 + 八行三态，单独成一小节 */
+    expect(subs('外观'), '外观').toBe(1);
     expect(subs('授权'), '授权').toBe(0);
   });
 
@@ -1314,5 +1320,69 @@ describe('划线排序设置项', () => {
   it('选中态跟着偏好走', () => {
     expect(render('time')).toContain('class="on" data-act="setpref" data-k="markSort" data-v="time"');
     expect(render('text')).toContain('class="on" data-act="setpref" data-k="markSort" data-v="text"');
+  });
+});
+
+/**
+ * 划词工具条自定义（2026-11-29，QQ 群反馈）。
+ *
+ * 设置页只画当前设备那一份：桌面不出现「条上最多几颗」，手机才出现。
+ * 预览直接用生产渲染函数，所以「关闭」的项在设置里也看不见——所见即所得。
+ */
+describe('划词工具条自定义设置项', () => {
+  const view = (prefs = DEFAULT_PREFS, mobile = false): string =>
+    viewSettings({
+      prefs,
+      settings: DEFAULT_SETTINGS,
+      pen: 'amber',
+      hotkeys: [],
+      version: '1.0.0',
+      mobile,
+    });
+
+  it('外观组里多出一小节，八颗动作各一行，带三态 / 上下移 / 恢复默认', () => {
+    const out = view();
+    expect(out).toContain('class="bzs-subh">划词工具条');
+    for (const act of ['idea', 'quote', 'review', 'ai', 'term', 'passage', 'bilink', 'copy']) {
+      expect(out, act).toContain(`data-k="${act}"`);
+    }
+    expect(out).toContain('data-act="tbslot"');
+    expect(out).toContain('data-act="tbmove"');
+    expect(out).toContain('data-act="tbreset"');
+  });
+
+  it('桌面不出现「条上最多几颗」，手机端出现', () => {
+    expect(view(DEFAULT_PREFS, false)).not.toContain('data-act="tbmax"');
+    expect(view(DEFAULT_PREFS, true)).toContain('data-act="tbmax"');
+  });
+
+  it('预览条读的是这份布局：换顺序、关复习都反映出来', () => {
+    const prefs = {
+      ...DEFAULT_PREFS,
+      toolbar: {
+        ...DEFAULT_PREFS.toolbar,
+        order: ['copy', 'idea', 'quote', 'review', 'ai', 'term', 'passage', 'bilink'] as const,
+        slots: { review: 'off' as const },
+      },
+    };
+    const out = view(prefs);
+    const start = out.indexOf('data-role="tbprev"');
+    const end = out.indexOf('class="bzs-tbrows"');
+    expect(start).toBeGreaterThan(-1);
+    const prev = out.slice(start, end);
+    /* 第一颗业务按钮是复制；复习被关掉，预览里一个 selreview 都不留 */
+    const first = prev.match(/data-act="(sel(?!pen)\w+)"/)?.[1];
+    expect(first).toBe('selcopy');
+    expect(prev).not.toContain('selreview');
+  });
+
+  it('关闭的项在清单里仍留着（还能改回来），只是预览里不画', () => {
+    const prefs = {
+      ...DEFAULT_PREFS,
+      toolbar: { ...DEFAULT_PREFS.toolbar, slots: { review: 'off' as const } },
+    };
+    const out = view(prefs);
+    expect(out).toContain('data-k="review"');
+    expect(out).toContain('class="on" data-act="tbslot" data-k="review" data-v="off"');
   });
 });

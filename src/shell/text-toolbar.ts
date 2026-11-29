@@ -14,6 +14,12 @@
 
 import { t, type MsgKey } from '../i18n';
 import { HIGHLIGHT_COLORS, colorLabel } from '../data/notes';
+import {
+  MOBILE_MAX_BAR,
+  defaultToolbarLayout,
+  type ToolbarActId,
+  type ToolbarLayoutPrefs,
+} from '../data/toolbar-prefs';
 import { esc } from './render/html';
 
 export interface ToolbarColor {
@@ -21,17 +27,14 @@ export interface ToolbarColor {
   css: string;
 }
 
-export type ToolbarAct =
-  | 'ocr'
-  | 'idea'
-  | 'quote'
-  | 'review'
-  | 'ai'
-  | 'term'
-  | 'passage'
-  | 'bilink'
-  | 'copy'
-  | 'del';
+/**
+ * 工具条上的全部动作。
+ *
+ * 可自定义的那八颗在 `data/toolbar-prefs` 里（布局要按它归一化），
+ * 这里把场景动作也算进同一个联合类型：`ocr` 只在 PDF 框选时出现、
+ * `del` 只在已有划线时出现，两颗都不参与排序。
+ */
+export type ToolbarAct = ToolbarActId | 'ocr' | 'del';
 
 export interface ToolbarItem {
   act: ToolbarAct;
@@ -142,13 +145,10 @@ const KB_VIEW_KEYS: Partial<Record<ToolbarAct, MsgKey>> = {
   passage: 'tool.passageView',
 };
 
-/** 手机上还留在胶囊上的主路径颗数：想法 / 书摘 / AI */
-const COMPACT_MAIN = 3;
-
 export interface ToolbarLayoutInput {
   /** 已有划线：多一颗删除 */
   marked: boolean;
-  /** 手机：主路径 + ⋯ */
+  /** 手机：按手机那份布局排，「条上」超过 maxBar 的自动进「⋯」 */
   compact?: boolean;
   /** AI 知识库开着：多出「存为名词 / 存为段落」两颗 */
   kb?: boolean;
@@ -158,9 +158,9 @@ export interface ToolbarLayoutInput {
    */
   review?: boolean;
   /**
-   * 窄窗口：放不下七颗时，把知识库那两颗收进「⋯」。
+   * 窄窗口：放不下时，把知识库那两颗收进「⋯」。
    *
-   * 不按平台硬分：桌面窄到 400px 时七颗按钮同样会挤成一团，
+   * 不按平台硬分：桌面窄到 400px 时按钮同样会挤成一团，
    * 而手机横屏反而放得下。判据是「宽度够不够」，不是「是不是手机」。
    */
   narrow?: boolean;
@@ -169,6 +169,13 @@ export interface ToolbarLayoutInput {
    * 只留「识别 / 想法 / 双链」；保存后的「删除」由 marked 单独追加。
    */
   only?: readonly ToolbarAct[];
+  /**
+   * 当前设备那一套自定义布局（2026-11-29）。
+   *
+   * 不传 = 该设备的老默认（桌面全摊开、手机三颗），老调用点不用改；
+   * 桌面与手机各存一份，这里只认调用方递进来的那一份，不自己判断形状。
+   */
+  layout?: ToolbarLayoutPrefs;
 }
 
 export interface ToolbarLayout {
@@ -179,38 +186,75 @@ export interface ToolbarLayout {
 }
 
 /**
- * 两端各自的排布。
+ * 八颗可自定义按钮里的一颗。
  *
- * 桌面上没有 ⋯：说过「A 全平铺」，二十几毫米的差距不值得多一次点击。
- * 手机上只用三颗主路径，双链 / 复制 / 删除进菜单——它们在手机上都属于
- * 「想到了才点」的动作，常年占着位置反而把想法挤小了。
+ * 知识盒两颗只在 bz 就绪、`kb` 为真时出现；顺序表里它们的位置照样保留，
+ * 换一台装了 bz 的机器不会发现顺序变了。
+ */
+export function toolbarItemOf(act: ToolbarActId, kb: boolean): ToolbarItem | null {
+  if ((act === 'term' || act === 'passage') && !kb) return null;
+  return TOOLBAR_ITEMS.find((i) => i.act === act) ?? KB_ITEMS.find((i) => i.act === act) ?? null;
+}
+
+/** 手机端「条上最多几颗」：脏值回默认、越界夹住（归一化之外再兜一层） */
+function barLimit(layout: ToolbarLayoutPrefs): number {
+  const n = Math.round(Number(layout.maxBar));
+  if (!Number.isFinite(n)) return MOBILE_MAX_BAR.default;
+  return Math.min(MOBILE_MAX_BAR.max, Math.max(MOBILE_MAX_BAR.min, n));
+}
+
+/**
+ * 两端各自的排布（2026-11-29 起由用户那份布局决定）。
+ *
+ * 顺序、三态、手机颗数全部读 `layout`；没传就退回老默认，行为与自定义
+ * 上线前逐字一致。三件事不参与自定义：
+ *   · 色点固定最左（划线的核心交互，移走就不知道怎么划线了）；
+ *   · 删除固定最后（破坏性动作只有一个位置，肌肉记忆才不会点错）；
+ *   · 识别固定最左（只在一刻出现，排它没有意义）。
  */
 export function toolbarLayout(input: ToolbarLayoutInput): ToolbarLayout {
   const marked = !!input.marked;
-  const del = marked ? [DELETE_ITEM] : [];
-  /* `only` 过一遍：不在这几颗里的动作连按钮都不出现，免得点了没反应 */
-  const items = toolbarItems(input.kb).filter(
-    (i) => !input.only || input.only.includes(i.act),
-  );
-  /* 扫描页框选：把「识别」插到最左（它就是这一刻的主路径），
-     其余两颗（双链 / 复制）不动。 */
-  if (input.only?.includes('ocr')) items.unshift(OCR_ITEM);
-  if (input.compact) {
-    return {
-      visible: items.slice(0, COMPACT_MAIN),
-      overflow: [...items.slice(COMPACT_MAIN), ...del],
-    };
+  const layout = input.layout ?? defaultToolbarLayout();
+
+  /* 按用户顺序取按钮：知识盒没开时那两颗直接不出现，但顺序里仍留着位置 */
+  const ordered: ToolbarItem[] = [];
+  for (const act of layout.order) {
+    const item = toolbarItemOf(act, !!input.kb);
+    if (item) ordered.push(item);
   }
-  /* 窄窗里先牺牲「用得少」的：知识盒两颗进「⋯」，顺序与摊开时一致——
-     用户从菜单里找同一颗按钮，位置不该变。 */
-  const extras: ToolbarItem[] = [...(input.kb ? KB_ITEMS : [])];
-  if (input.narrow && extras.length) {
-    return {
-      visible: [...items.filter((i) => !extras.some((k) => k.act === i.act)), ...del],
-      overflow: extras,
-    };
+
+  const visible: ToolbarItem[] = [];
+  const overflow: ToolbarItem[] = [];
+  /* 窄窗里知识盒两颗按「⋯」处理：顺序仍跟用户排，只是不占胶囊 */
+  const narrowKb = input.narrow && !input.compact ? new Set<string>(KB_ITEMS.map((i) => i.act)) : null;
+  const limit = input.compact ? barLimit(layout) : Number.POSITIVE_INFINITY;
+  let onBar = 0;
+
+  /* 扫描页框选：识别固定最左，也占一个「条上」名额 */
+  if (input.only?.includes('ocr')) {
+    visible.push(OCR_ITEM);
+    onBar++;
   }
-  return { visible: [...items, ...del], overflow: [] };
+
+  for (const item of ordered) {
+    /* `only` 过一遍：不在这几颗里的动作连按钮都不出现，免得点了没反应 */
+    if (input.only && !input.only.includes(item.act)) continue;
+    const slot = layout.slots[item.act as ToolbarActId] ?? 'bar';
+    if (slot === 'off') continue;
+    if (slot === 'more' || narrowKb?.has(item.act) || onBar >= limit) {
+      overflow.push(item);
+      continue;
+    }
+    visible.push(item);
+    onBar++;
+  }
+
+  /* 删除不参与自定义，也永远最后：手机进「⋯」，桌面留在胶囊末尾 */
+  if (marked) {
+    if (input.compact) overflow.push(DELETE_ITEM);
+    else visible.push(DELETE_ITEM);
+  }
+  return { visible, overflow };
 }
 
 /**

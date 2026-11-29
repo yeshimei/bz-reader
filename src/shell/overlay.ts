@@ -657,7 +657,9 @@ function overlayHltools(markId?: string, bookId?: string): string {
   const { book, mark } = found;
   const toolbar = toolbarHtml({
     marked: true,
-    compact: isMobileEnv(),
+    compact: isMobileShell(),
+    /* 2026-11-29：按用户自己排的顺序与三态画（桌面 / 手机各一份 prefs） */
+    layout: shellPrefs().toolbar,
     kb: can('ai') && bzEntryReady(getShellSource()?.app),
     narrow: window.innerWidth < 520,
     color: mark.color ?? 'amber',
@@ -876,6 +878,8 @@ function textPanel(
     colors: HIGHLIGHT_COLORS,
     kb: can('ai') && bzEntryReady(getShellSource()?.app),
     narrow: window.innerWidth < 520,
+    /* 2026-11-29：同一份用户布局，文本面板这条工具条也跟着排 */
+    layout: shellPrefs().toolbar,
     acts: opts.markId ? MARK_ACTS : SELECTION_ACTS,
     active: opts.active,
     attrs,
