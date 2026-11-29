@@ -5,22 +5,25 @@
  * bz 主仓 `docs/patrons.json` 这一份公开数据，改名单只改那个文件、推一次，
  * 不用再发两版。
  *
- * 数据从两个地址并发取（谁先回、内容合法就用谁）：
+ * 数据从三条源取，按优先级 GitHub → 反代 → 码云（2026-11-29）：
  *   · GitHub raw —— 主源，海外快；
+ *   · GitHub 反代 —— 国内直连 GitHub 不通时的兜底；
  *   · 码云 raw   —— 国内直连。**没有跨域头**，所以只能走 Obsidian 的
  *                   requestUrl，不能用 window.fetch。
- * 单请求 8 秒封顶；URL 带 `?t=` 绕 CDN 缓存（GitHub 5 分钟、码云 60 秒）。
+ * 单请求 15 秒封顶；URL 带 `?t=` 绕 CDN 缓存（GitHub 5 分钟、码云 60 秒）。
  *
  * 三层兜底，顺序是「先能看见，再求新」：
  *   1. 内存（本会话已拉到过）；
- *   2. 本机缓存（localStorage，6 小时算旧；旧也先显示，后台再校验）；
+ *   2. 本机缓存（localStorage，**24 小时**算过期；过期也先显示，后台再校验）；
  *   3. 都没有 → 空态 + 重试。
  * 拉到坏数据时**不覆盖**已有好数据：远端坏了就让它坏着，别把名单清空。
+ * 只有**拿到合法内容**才写缓存与时间戳——拉不到就不写，下次启动会再试。
  *
  * 解析端对远端内容一律不信任：顶层不是对象/缺 patrons 数组 → 整份不可用；
  * 单条字段不对 → 丢那一条。昵称与留言是别人写的字，渲染层负责转义（esc）。
  * ============================================================ */
 import { requestUrl } from 'obsidian';
+import { TIMEOUT_JSON_MS, fetchFirstValid, proxyUrl, withBust } from './remote-source';
 import type { RewardName } from './reward';
 
 /** 与 reward.ts 的类型同一份：amount 只认数字或 'patron' */
@@ -29,26 +32,30 @@ export type Patron = RewardName;
 /** 注 HTTP 通道：返回正文；null = 这条通道失败（超时 / 非 2xx / 网络错） */
 export type PatronHttp = (url: string, timeoutMs: number) => Promise<string | null>;
 
-/** 两个源：同一个文件、两份内容。顺序只是「先发谁」，不是优先级 */
-export const PATRON_URLS: readonly string[] = [
-  'https://raw.githubusercontent.com/yeshimei/bz/master/docs/patrons.json',
-  'https://gitee.com/ntbl/bz/raw/master/docs/patrons.json',
-];
+const GITHUB_RAW = 'https://raw.githubusercontent.com/yeshimei/bz/master/docs/patrons.json';
+const GITEE_RAW = 'https://gitee.com/ntbl/bz/raw/master/docs/patrons.json';
+
+/** 三条源，顺序即优先级 */
+export const PATRON_URLS: readonly string[] = [GITHUB_RAW, proxyUrl(GITHUB_RAW), GITEE_RAW];
+
+/** 按源取地址（fetchFirstValid 用） */
+const URL_BY_SOURCE = {
+  github: GITHUB_RAW,
+  proxy: proxyUrl(GITHUB_RAW),
+  gitee: GITEE_RAW,
+} as const;
 
 /** 本机缓存键。带版本号：将来换结构时老缓存自动作废，不用写迁移 */
 export const PATRON_CACHE_KEY = 'bz-reader:patrons:v1';
 
-/** 缓存算「旧」的阈值。旧不等于不能用——先显示旧名单，后台再拉新的 */
-export const PATRON_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+/** 拉到合法内容的缓存时长：24 小时（2026-11-29 定） */
+export const PATRON_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** 两次自动拉取的最小间隔（打开弹窗、打开更新日志都会触发，别把 CDN 当接口刷） */
+/** 同一会话里失败后的重试间隔：别让反复打开弹窗把三条源当接口刷 */
 export const PATRON_REFRESH_GAP_MS = 60 * 1000;
 
 const CACHE_VERSION = 1;
-/* 4 秒：首次没有缓存时，两个源都挂就等这么久才给「没加载出来」。
-   8 秒对弹窗太久了——有缓存的用户不会走到这一步（先画缓存、后台再拉），
-   新装用户的「加载中」没必要硬扛到近十秒。 */
-const FETCH_TIMEOUT_MS = 4000;
+const FETCH_TIMEOUT_MS = TIMEOUT_JSON_MS;
 const MAX_PATRONS = 500;
 const MAX_NAME = 40;
 const MAX_MESSAGE = 120;
@@ -66,9 +73,9 @@ let lastAttempt = 0;
 let inflight: Promise<boolean> | null = null;
 const listeners = new Set<(list: readonly Patron[]) => void>();
 
-/** `?t=` 破缓存：两个域名各自缓存，参数换一个就是新 URL，回源 */
+/** `?t=` 破缓存：三条源各自缓存，参数换一个就是新 URL，回源 */
 function bust(url: string): string {
-  return `${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+  return withBust(url);
 }
 
 /** 生产通道：requestUrl（移动端可用、免 CORS）。race 兜超时，迟到的结果弃用 */
@@ -278,32 +285,14 @@ function notify(): void {
   }
 }
 
-/** 两个源并发，第一个「合法」的结果胜出；都失败 → null */
-async function fetchFirstValid(): Promise<Patron[] | null> {
-  const urls = PATRON_URLS.map(bust);
-  return new Promise((resolve) => {
-    let pending = urls.length;
-    let settled = false;
-    for (const url of urls) {
-      Promise.resolve()
-        .then(() => http(url, FETCH_TIMEOUT_MS))
-        .then((text) => {
-          if (settled || text == null) return;
-          const list = parsePatrons(text);
-          if (!list) return;
-          settled = true;
-          resolve(list);
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          pending -= 1;
-          if (pending === 0 && !settled) {
-            settled = true;
-            resolve(null);
-          }
-        });
-    }
-  });
+/** 按优先级取第一份能解析的名单；三条都不行 → null */
+async function fetchPatrons(): Promise<Patron[] | null> {
+  const got = await fetchFirstValid(
+    (source, ms) => http(bust(URL_BY_SOURCE[source]), ms),
+    (text) => parsePatrons(text) !== null,
+    { timeoutMs: FETCH_TIMEOUT_MS },
+  );
+  return got ? parsePatrons(got.text) : null;
 }
 
 /**
@@ -317,14 +306,21 @@ export async function refreshPatrons(opts: { force?: boolean } = {}): Promise<bo
   if (inflight) return inflight;
 
   const now = Date.now();
-  if (!opts.force && now - lastAttempt < PATRON_REFRESH_GAP_MS) return false;
+  if (!opts.force) {
+    const at = memory?.at ?? 0;
+    /* 24 小时内拉到过合法内容：直接用，不发请求（`now - at < 0` = 时间戳
+       在未来，当成过期重拉，别让一次改系统时间把缓存冻住） */
+    if (at > 0 && now - at >= 0 && now - at < PATRON_CACHE_TTL_MS) return false;
+    /* 没有缓存 / 缓存过期：同一会话里 60 秒内不重复试，失败也一样 */
+    if (now - lastAttempt < PATRON_REFRESH_GAP_MS) return false;
+  }
   lastAttempt = now;
 
   if (!memory) status = 'loading';
 
   inflight = (async () => {
     try {
-      const list = await fetchFirstValid();
+      const list = await fetchPatrons();
       if (!list) {
         if (!memory) {
           status = 'failed';

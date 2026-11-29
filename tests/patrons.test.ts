@@ -10,6 +10,7 @@ import {
   patronsStatus,
   refreshPatrons,
 } from '../src/data/patrons';
+import { _resetRemoteSourceForTests } from '../src/data/remote-source';
 
 /* ============================================================
  * 在线支持者名单（tests/patrons.test.ts）
@@ -73,6 +74,7 @@ beforeEach(() => {
   g.localStorage = new MemoryStorage();
   g.window = g;
   _resetPatronsForTests();
+  _resetRemoteSourceForTests();
   _setPatronsHttpForTests(null);
   calls = [];
 });
@@ -259,7 +261,7 @@ describe('节流与订阅', () => {
     expect(calls.length).toBe(first * 2);
   });
 
-  it('单源最多等 4 秒：首次没缓存时别让人盯着「加载中」太久', async () => {
+  it('单源最多等 15 秒，三条源各给一次机会', async () => {
     const timeouts: number[] = [];
     _setPatronsHttpForTests(async (_url, timeoutMs) => {
       timeouts.push(timeoutMs);
@@ -268,9 +270,44 @@ describe('节流与订阅', () => {
 
     await refreshPatrons({ force: true });
 
-    /* 两个源并发，各一次请求，封顶都是 4 秒（改这个数要连这条测试一起改） */
-    expect(timeouts.length).toBe(2);
-    expect(timeouts).toEqual([4000, 4000]);
+    /* 按优先级串行：GitHub → 反代 → 码云，每跳封顶都是 15 秒 */
+    expect(timeouts.length).toBe(3);
+    expect(timeouts).toEqual([15000, 15000, 15000]);
+  });
+
+  it('缓存 24 小时有效：23 小时前拉到的不再请求，25 小时前的会重拉', async () => {
+    setHttp(() => doc(GOOD));
+    await refreshPatrons();
+    const at = patronsFetchedAt();
+    const cached = JSON.parse((g.localStorage as Storage).getItem(PATRON_CACHE_KEY)!) as Record<
+      string,
+      unknown
+    >;
+
+    (g.localStorage as Storage).setItem(
+      PATRON_CACHE_KEY,
+      JSON.stringify({ ...cached, at: at - 23 * 3_600_000 }),
+    );
+    _resetPatronsForTests();
+    setHttp(() => doc(GOOD));
+    expect(await refreshPatrons()).toBe(false);
+    expect(calls.length).toBe(0);
+
+    (g.localStorage as Storage).setItem(
+      PATRON_CACHE_KEY,
+      JSON.stringify({ ...cached, at: at - 25 * 3_600_000 }),
+    );
+    _resetPatronsForTests();
+    setHttp(() => doc(GOOD));
+    expect(await refreshPatrons()).toBe(true);
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
+  it('没拉到就不写时间戳：下次启动会再试', async () => {
+    setHttp(() => null);
+    expect(await refreshPatrons()).toBe(false);
+    expect(patronsFetchedAt()).toBe(0);
+    expect((g.localStorage as Storage).getItem(PATRON_CACHE_KEY)).toBeNull();
   });
 
   it('名单变了通知订阅者；退订之后不再收到', async () => {

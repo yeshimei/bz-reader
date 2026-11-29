@@ -14,25 +14,31 @@
  *      随发布自动指向最新 tag；不读 master 的清单（发版流程是先涨号后发布，
  *      master 上的版本可能比线上新）。
  *
- * 源与停用名单同一套：GitHub 主源、码云兜底。国内直连 GitHub 常失败，
- * 没有兜底这条功能等于没有。
+ * 源与停用名单同一套（2026-11-29 起三源）：GitHub 直取 → GitHub 反代 →
+ * 码云。国内直连 GitHub 常失败，没有后两条这条功能等于没有。
  * ============================================================ */
 import { requestUrl } from 'obsidian';
 import { compareVersions } from '../core/version';
+import { BUDGET_MS, TIMEOUT_JSON_MS, fetchFirstValid, proxyUrl } from './remote-source';
 import { noteServerDateHeader } from './trusted-clock';
 
 /** 自动检查的间隔：24 小时。反复启停、切库都不会把两个 CDN 当接口刷 */
 export const UPDATE_CHECK_GAP_MS = 24 * 60 * 60 * 1000;
 
-/** 后台检查的超时。拉不到不打扰任何人 */
-const FETCH_TIMEOUT_MS = 4_000;
+/** 后台检查的超时（小 JSON 统一档） */
+const FETCH_TIMEOUT_MS = TIMEOUT_JSON_MS;
 
 /** 本插件 id：清单里的 id 必须是它，防拿错仓库 */
 const PLUGIN_ID = 'bz-reader';
 
+const GITHUB_LATEST =
+  'https://github.com/yeshimei/bz-reader/releases/latest/download/manifest.json';
+
 export const UPDATE_SOURCES = {
   /** GitHub latest 直链：版本随 Release 自动跟进，无 API 限流 */
-  githubManifest: 'https://github.com/yeshimei/bz-reader/releases/latest/download/manifest.json',
+  githubManifest: GITHUB_LATEST,
+  /** 同一条直链走反代：国内直连 GitHub 不通时的第一条兜底 */
+  proxyManifest: proxyUrl(GITHUB_LATEST),
   /** 码云没有 latest/download，先查 release JSON 再取 assets 里的清单 */
   giteeApi: 'https://gitee.com/api/v5/repos/ntbl/bz-reader/releases/latest',
 } as const;
@@ -113,29 +119,31 @@ export function giteeManifestUrl(json: string | null): string | null {
 }
 
 /**
- * 拉线上最新版本：GitHub 主源，失败切码云。
+ * 拉线上最新版本：GitHub → 反代 → 码云，按优先级。
  *
- * 只拉几百字节的清单。两条都不通返回 null——调用方**不许**把它当异常处理，
+ * 只拉几百字节的清单。三条都不通返回 null——调用方**不许**把它当异常处理，
  * 离线用户不该看到任何提示。
  */
 export async function fetchLatestVersion(
   timeoutMs = FETCH_TIMEOUT_MS,
-  budgetMs = timeoutMs * 3,
+  budgetMs = BUDGET_MS,
 ): Promise<string | null> {
-  /* 三个请求串行：不给总预算的话，「启动时等最新版」最坏要 12 秒才走完，
-     慢网 / 机场 WiFi 下首屏就一直白着。预算用完的请求给个下限，立刻失败。 */
-  const deadline = Date.now() + budgetMs;
-  const left = (): number => Math.max(300, deadline - Date.now());
-  try {
-    const gh = versionFromManifest(await http(UPDATE_SOURCES.githubManifest, Math.min(timeoutMs, left())));
-    if (gh) return gh;
-    const release = await http(UPDATE_SOURCES.giteeApi, Math.min(timeoutMs, left()));
-    const url = giteeManifestUrl(release);
-    if (!url) return null;
-    return versionFromManifest(await http(url, Math.min(timeoutMs, left())));
-  } catch {
-    return null;
-  }
+  const got = await fetchFirstValid(
+    async (source, ms) => {
+      /* 码云没有 latest 别名：先拿 release JSON，再从资产里取清单 */
+      if (source === 'gitee') {
+        const release = await http(UPDATE_SOURCES.giteeApi, ms);
+        const url = giteeManifestUrl(release);
+        return url ? http(url, ms) : null;
+      }
+      const url =
+        source === 'proxy' ? UPDATE_SOURCES.proxyManifest : UPDATE_SOURCES.githubManifest;
+      return http(url, ms);
+    },
+    (text) => versionFromManifest(text) !== null,
+    { timeoutMs, budgetMs },
+  );
+  return got ? versionFromManifest(got.text) : null;
 }
 
 /** 24 小时节流：没查过、或距上次成功查到已经满 24 小时 */
@@ -215,7 +223,21 @@ export function writeUpdateState(state: UpdateState): void {
  */
 let latestInflight: Promise<string | null> | null = null;
 
-export function ensureLatestVersion(now = Date.now()): Promise<string | null> {
+/* 判定路径的总预算：试用码启动校验与激活都 `await` 这一次，不能久等。
+   3 秒够一条**已被探活确认可用**的源取回几百字节清单；探活排在它之前
+   并发跑，正常情况下 `healthyOrder()` 已经把不通的源剔掉了。 */
+const FAST_BUDGET_MS = 3_000;
+
+/**
+ * @param budgetMs 三条源的总预算。判定路径用缺省 3 秒（快），后台检查传
+ *   `BUDGET_MS`（45 秒）——三源下 3 秒只够试一条，GitHub 直连不通时会把
+ *   反代与码云的机会全挤掉，版本号就永远拉不到。两条路各用各的预算，
+ *   慢的那条成功后仍会回填缓存，判定路径下次直接命中。
+ */
+export function ensureLatestVersion(
+  now = Date.now(),
+  budgetMs = FAST_BUDGET_MS,
+): Promise<string | null> {
   if (latestInflight) return latestInflight;
   const state = readUpdateState();
   /* 缓存有效期同样要防「未来时间」：since < 0 时缓存视为失效，重拉。
@@ -225,8 +247,7 @@ export function ensureLatestVersion(now = Date.now()): Promise<string | null> {
     return Promise.resolve(state.latest);
   }
   latestInflight = (async () => {
-    /* 试过码的启动路径会 await 这一次：3 秒总预算，超时就按缓存 / 未知处理 */
-    const latest = await fetchLatestVersion(FETCH_TIMEOUT_MS, 3_000);
+    const latest = await fetchLatestVersion(FETCH_TIMEOUT_MS, budgetMs);
     if (!latest) return state.latest || null;
     writeUpdateState({ checkedAt: Date.now(), notified: state.notified, latest });
     return latest;

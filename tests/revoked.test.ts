@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,7 +24,6 @@ import {
   setRevokedBackend,
   verifyRevoked,
 } from '../src/data/revoked';
-import { setLocale } from '../src/i18n';
 
 /* ============================================================
  * 停用名单（tests/revoked.test.ts）
@@ -139,39 +138,30 @@ beforeEach(() => {
 });
 
 /* ------------------------------------------------------------
- * 加速（2026-11-23）：两源一起抓、谁先回用谁，不再等齐挑最新；
- * 语言只决定谁先发（简中先码云，其余先 GitHub）。
- * 验签与「比本地旧就丢」仍是硬门槛，不属于镜像对比。
+ * 三源（2026-11-29）：GitHub → 反代 → 码云，顺序固定，不再按语言分支。
+ * 名单仍是三源并发、验签后取 updatedAt 最大的那份。
  * ---------------------------------------------------------- */
-describe('拉取顺序（语言优先）', () => {
-  afterEach(() => setLocale('zh'));
-
-  it('简中先码云，其余语言先 GitHub', () => {
-    setLocale('zh');
-    expect(revokedOrder()[0]).toContain('gitee.com');
-    expect(revokedOrder()[1]).toContain('githubusercontent.com');
-    for (const lang of ['zh-TW', 'en', 'ja', 'de', 'fr', 'es', 'pt'] as const) {
-      setLocale(lang);
-      expect(revokedOrder()[0]).toContain('githubusercontent.com');
-      expect(revokedOrder()[1]).toContain('gitee.com');
-    }
+describe('三源通道', () => {
+  it('顺序是 GitHub、反代、码云', () => {
+    expect(revokedOrder()[0]).toContain('raw.githubusercontent.com');
+    expect(revokedOrder()[1]).toContain('gh-proxy.com');
+    expect(revokedOrder()[2]).toContain('gitee.com');
   });
 
-  it('兜底源仍在，只是顺序随语言变', () => {
-    expect(REVOKED_URLS).toHaveLength(2);
-    expect(revokedOrder().slice().sort()).toEqual(REVOKED_URLS.slice().sort());
+  it('反代就是 GitHub 那条加前缀，三条都在表里', () => {
+    expect(REVOKED_URLS).toHaveLength(3);
+    expect(REVOKED_URLS[1]).toBe(`https://gh-proxy.com/${REVOKED_URLS[0]}`);
+    expect(revokedOrder()).toEqual(REVOKED_URLS);
   });
 });
 
-describe.runIf(hasKey)('两源等齐取最新', () => {
+describe.runIf(hasKey)('三源等齐取最新', () => {
   let CODE = '';
   beforeAll(() => {
     CODE = issue({ v: 2, id: 'BZR-AF-2026-0021', name: '包仔', plan: 'lifetime' });
   });
-  afterEach(() => setLocale('zh'));
 
   it('后到的更新名单覆盖先回的旧名单（正确性优先于速度）', async () => {
-    setLocale('en'); // GitHub 先发、先回
     const calls: string[] = [];
     _setRevokedHttpForTests(async (url) => {
       calls.push(url);
@@ -183,11 +173,10 @@ describe.runIf(hasKey)('两源等齐取最新', () => {
     /* 先回的那份不含这枚码：先回者胜会判 clear，等齐取最新会判 hit */
     expect(await checkRevoked(CODE)).toBe('hit');
     expect(revokedCode()).toBe(CODE);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
   });
 
-  it('简中先发码云：两份都在，取版本更新的那份', async () => {
-    setLocale('zh');
+  it('三条源都发：取版本更新的那份', async () => {
     const calls: string[] = [];
     _setRevokedHttpForTests(async (url) => {
       calls.push(url);
@@ -199,11 +188,11 @@ describe.runIf(hasKey)('两源等齐取最新', () => {
       );
     });
     expect(await checkRevoked(CODE)).toBe('hit');
-    expect(calls[0]).toContain('gitee.com');
+    expect(calls[0]).toContain('raw.githubusercontent.com');
+    expect(calls).toHaveLength(3);
   });
 
   it('优先源挂了：自动用另一源那份', async () => {
-    setLocale('zh');
     _setRevokedHttpForTests(async (url) => {
       if (url.includes('gitee')) return null;
       await new Promise((r) => setTimeout(r, 40));
@@ -214,7 +203,6 @@ describe.runIf(hasKey)('两源等齐取最新', () => {
 
   it('先到的旧名单不能把已封的码放出来', async () => {
     markRevoked(CODE, 1_900_000_000_000);
-    setLocale('zh');
     _setRevokedHttpForTests(async (url) => {
       await new Promise((r) => setTimeout(r, url.includes('gitee') ? 40 : 200));
       return signed([], [], url.includes('gitee') ? 1_800_000_000_000 : 1_900_000_000_000);
@@ -402,15 +390,15 @@ describe.runIf(hasKey)('后台刷新与持久化', () => {
       n += 1;
       return signed(['BZR-AF-2026-0099']);
     });
-    // 两源各自发一次（一起抓），先回的先采用
+    // 三源各自发一次（一起抓），验签后取最新
     expect(await refreshRevoked(CODE, { force: true })).toBe('clear');
-    expect(n).toBe(2);
+    expect(n).toBe(3);
     // 24 小时内再自动查：不请求，直接 skipped（不是失败）
     expect(await refreshRevoked(CODE)).toBe('skipped');
-    expect(n).toBe(2);
+    expect(n).toBe(3);
     // 手动核对（force）绕过 24 小时
     expect(await refreshRevoked(CODE, { force: true })).toBe('clear');
-    expect(n).toBe(4);
+    expect(n).toBe(6);
   });
 
   it('拉不到不算核对成功：下一次启动还会试', async () => {
@@ -478,7 +466,7 @@ describe.runIf(hasKey)('旧名单与未来时间（2026-11-28 审计回归）', 
     });
 
     expect(await refreshRevoked(CODE)).toBe('clear');
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
   });
 });
 
