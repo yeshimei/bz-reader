@@ -1717,12 +1717,18 @@ export class EngineHost {
       const body = doc.body;
       if (!body || !isImagePage({ text: body.textContent ?? '', images: imgs.length })) return;
       for (const img of imgs) {
-        /* 书自带的样式是内联的（width/height/max-height 全带 !important），
-           这里必须同 weight 才盖得住 */
-        img.style.setProperty('column-span', 'all', 'important');
-        img.style.setProperty('display', 'block', 'important');
-        img.style.setProperty('margin-left', 'auto', 'important');
-        img.style.setProperty('margin-right', 'auto', 'important');
+        if (img.dataset.bzImagePage === '1') continue;
+        img.dataset.bzImagePage = '1';
+        /* 书自带的内联样式是 width/height/max-height 带 !important 的，CSS 类和
+           注入的 <style> 都赢不了内联 !important；必须直接写进内联样式。跨 realm
+           的文档拿不到 Obsidian 的 setCssProps（它也不支持 !important），所以保留
+           书中原有声明、在后面追加——不能整段覆盖，否则图片会失掉原有尺寸。 */
+        const prev = img.getAttribute('style') ?? '';
+        const sep = prev === '' || prev.endsWith(';') ? '' : ';';
+        img.setAttribute(
+          'style',
+          `${prev}${sep}column-span:all!important;display:block!important;margin-left:auto!important;margin-right:auto!important;`,
+        );
       }
     } catch {
       /* 读不到文档就按普通章节排，不值得为排版打断打开 */
@@ -1752,7 +1758,9 @@ export class EngineHost {
   /** `load` 没来时的补挂路径：按当前可见文档对齐监听 */
   private ensureDocGestures(): void {
     const doc = this.visibleDoc();
-    if (doc) this.bindDocGestures(doc);
+    if (!doc) return;
+    this.bindDocGestures(doc);
+    this.markImagePage(doc);
   }
 
   /**

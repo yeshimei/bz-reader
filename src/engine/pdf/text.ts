@@ -60,8 +60,24 @@ const CJK_RE =
 const NO_SPACE_EOL_RE =
   /[\u2e80-\u2fff\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]/;
 
-/** 不可见控制字符：NUL、零宽空格/连接符、BOM、软连字符。搜索索引不留它们 */
-const INVISIBLE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u200b-\u200d\ufeff]/;
+/**
+ * 不可见控制字符：NUL、零宽空格/连接符、BOM、软连字符。搜索索引不留它们。
+ *
+ * 不用正则字面量（社区目录的 `no-control-regex` 会把裸控制字符判成错误），
+ * 按码位判断，集合不变。
+ */
+function isInvisible(ch: string): boolean {
+  const c = ch.charCodeAt(0);
+  return (
+    (c >= 0x00 && c <= 0x08) ||
+    c === 0x0b ||
+    c === 0x0c ||
+    (c >= 0x0e && c <= 0x1f) ||
+    c === 0xad ||
+    (c >= 0x200b && c <= 0x200d) ||
+    c === 0xfeff
+  );
+}
 
 /** 词间空白的判定阈值：字号的 0.15（实测同词碎片都在 0.05 字宽以内） */
 const SPACE_GAP_EM = 0.15;
@@ -79,7 +95,9 @@ function isNoSpaceCjk(ch: string): boolean {
 
 /** 去掉搜索/复制时只会添乱的不可见字符 */
 export function cleanPdfText(value: string): string {
-  return String(value ?? '').replace(new RegExp(INVISIBLE_RE.source, 'g'), '');
+  return Array.from(String(value ?? ''))
+    .filter((ch) => !isInvisible(ch))
+    .join('');
 }
 
 /**
@@ -98,7 +116,7 @@ function cleanWithPositions(raw: string): { text: string; at: number[] } {
   const at: number[] = [];
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw.charAt(i);
-    if (INVISIBLE_RE.test(ch)) continue;
+    if (isInvisible(ch)) continue;
     text += ch;
     at.push(i);
   }
@@ -221,7 +239,7 @@ export function pageTextLayoutOf(
           chars.pop();
           map.pop();
         }
-        prevChar = chars.length ? chars[chars.length - 1]! : '';
+        prevChar = chars.length ? chars[chars.length - 1] : '';
       } else if (
         prevChar !== '' &&
         !/\s/.test(prevChar) &&

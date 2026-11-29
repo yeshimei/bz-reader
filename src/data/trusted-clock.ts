@@ -80,10 +80,7 @@ function activeStorage(): ClockStorage | null {
   try {
     /* 用 window 而不是 globalThis：Obsidian 上架扫描要求（弹窗窗口兼容）。
        `typeof` 守卫让 Node 下的纯函数测试仍然能跑（没有 window 就只走内存）。 */
-    const w =
-      typeof window !== 'undefined'
-        ? (window as unknown as { localStorage?: ClockStorage })
-        : null;
+    const w = typeof window !== 'undefined' ? window : null;
     const ls = w?.localStorage;
     return ls && typeof ls.getItem === 'function' ? ls : null;
   } catch {

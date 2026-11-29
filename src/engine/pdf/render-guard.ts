@@ -29,7 +29,7 @@ export class PdfTimeoutError extends Error {
 export function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     let settled = false;
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
       try {
@@ -43,14 +43,15 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () =
       (value) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
+        window.clearTimeout(timer);
         resolve(value);
       },
       (err: unknown) => {
         if (settled) return;
         settled = true;
-        clearTimeout(timer);
-        reject(err);
+        window.clearTimeout(timer);
+        /* 只把 Error 原样传出；别的原因包一层，保证 rejection 永远是 Error */
+        reject(err instanceof Error ? err : new Error(String(err)));
       },
     );
   });

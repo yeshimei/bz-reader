@@ -154,7 +154,7 @@ function readState(): State {
   try {
     const raw = backend?.read();
     /* 对象即真相（哪怕是全零：那表示已清空，不能让旧 localStorage 复活） */
-    if (raw && typeof raw === 'object') return stateOf(raw as Partial<State>);
+    if (raw && typeof raw === 'object') return stateOf(raw);
   } catch {
     /* 读文件失败：退回 localStorage */
   }

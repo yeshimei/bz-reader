@@ -58,8 +58,8 @@ export function openJumpBar(deps: JumpBarDeps): void {
   deps.host.appendChild(root);
 
   const onOutside = (ev: PointerEvent): void => {
-    const t = ev.target;
-    if (t instanceof Node && root.contains(t)) return;
+    const target = ev.target;
+    if (target instanceof Node && root.contains(target)) return;
     close();
   };
 

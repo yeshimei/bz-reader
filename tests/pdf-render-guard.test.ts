@@ -23,6 +23,12 @@ describe('pdf 渲染超时', () => {
     }
   });
 
+  it('失败原因不是 Error 时包成 Error 再抛', async () => {
+    const err = await withTimeout(Promise.reject('plain reason'), 1000).catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('plain reason');
+  });
+
   it('先失败时不再被计时器追着 reject', async () => {
     vi.useFakeTimers();
     try {
