@@ -3,6 +3,7 @@ import { createSign, generateKeyPairSync } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BUILTIN_REVOKED_UPDATED_AT } from '../src/data/revoked-builtin';
 import {
   REVOKED_STATE_KEY,
   REVOKED_URLS,
@@ -155,13 +156,13 @@ describe('三源通道', () => {
   });
 });
 
-describe.runIf(hasKey)('三源等齐取最新', () => {
+describe.runIf(hasKey)('三源：先回者胜', () => {
   let CODE = '';
   beforeAll(() => {
     CODE = issue({ v: 2, id: 'BZR-AF-2026-0021', name: '包仔', plan: 'lifetime' });
   });
 
-  it('后到的更新名单覆盖先回的旧名单（正确性优先于速度）', async () => {
+  it('先回的可信名单立即采信，不等后到的更新名单（速度优先）', async () => {
     const calls: string[] = [];
     _setRevokedHttpForTests(async (url) => {
       calls.push(url);
@@ -170,9 +171,9 @@ describe.runIf(hasKey)('三源等齐取最新', () => {
         ? signed(['BZR-AF-2026-0021'], [], 1_900_000_000_000)
         : signed([], [], 1_800_000_000_000);
     });
-    /* 先回的那份不含这枚码：先回者胜会判 clear，等齐取最新会判 hit */
-    expect(await checkRevoked(CODE)).toBe('hit');
-    expect(revokedCode()).toBe(CODE);
+    /* 先回那份已验签、不早于内置版本也不早于本地 seen：按新口径立刻采信 */
+    expect(await checkRevoked(CODE)).toBe('clear');
+    expect(revokedCode()).toBe('');
     expect(calls).toHaveLength(3);
   });
 
@@ -438,11 +439,16 @@ describe.runIf(hasKey)('旧名单与未来时间（2026-11-28 审计回归）', 
     CODE = issue({ v: 2, id: ID, plan: 'lifetime' });
   });
 
-  it('旧名单先回、新名单后回：以新的为准，不能采信先回的旧名单', async () => {
-    const oldList = signed([], [], 1_000);
-    const newList = signed([ID], [], 2_000);
+  it('本地已封过码：旧名单先回不当先回者，继续等新的', async () => {
+    /* 版本号必须在内置名单之后，才能把「旧」限定在相对意义：
+       绝对早于内置名单的版本一律直接拒（发布守卫），不参与先回者胜。
+       reader 的口径是「本地没封过码时旧名单照收」，所以要先把 seen 顶上去。 */
+    const base = BUILTIN_REVOKED_UPDATED_AT + 10_000;
+    markRevoked(CODE, base + 1_000);
+    const oldList = signed([], [], base);
+    const newList = signed([ID], [], base + 1_000);
     setHttp(async (url) => {
-      // 一个源还没同步（旧名单），立刻回；另一个源已同步（新名单），慢一点
+      // 一个源还没同步（相对旧名单），立刻回；另一个源已同步（新名单），慢一点
       if (url.includes('gitee')) return oldList;
       await new Promise((resolve) => setTimeout(resolve, 150));
       return newList;

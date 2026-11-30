@@ -423,54 +423,57 @@ async function requestText(
 let http: RevokedHttp = requestText;
 
 /**
- * 三条源并发，**都拿回来再挑**（2026-11-28 定，2026-11-29 扩到三源）。
+ * 三条源并发，**第一份可信的名单到了就用**（2026-12-01 改）。
  *
- * 不按优先级「取第一个」：名单的正确性比这几百毫秒重要——作者可能只推了
- * 一条源，或两条 CDN 之间有同步延迟，先回的那份旧名单会把已封的码判 clear。
- * 三条都验签通过后取 `updatedAt` 最大的那份。
- *
- * 超时仍是单个请求的 timeoutMs（三源并发，最坏等一个超时，不叠加）。
- *
- * 「合法」仍卡两道，和速度无关：
+ * 原来等三条全齐再取 `updatedAt` 最大，正确性优先；真机上 GitHub raw 连不上
+ * 会把 requestUrl 拖满 15s，码云 0.7s 就回，于是每次激活都卡十几秒。现在改为
+ * 先回者胜，但「可信」仍卡三道，速度换来的不是放行尺度：
  *   · 验签不过 → 当没拉到（防代理 / 公共 WiFi 塞假名单）；
- *   · `updatedAt` 比本地见过的还旧、且本地已记着某枚码被封 → 当没拉到
- *     （防旧名单把已封的码救活；本地没封过时不拒，否则作者回滚名单会卡住激活）。
+ *   · `updatedAt` 早于内置名单版本 → 当没拉到（防旧名单把已封的码救活）；
+ *   · 其余源的失败照常归类，供设置页区分「没网」和「源不可达」。
+ * 本地已封码时的旧名单闸门仍在 `checkRevoked`，双保险。
  */
 async function pull(timeoutMs: number): Promise<RevokedDoc | null> {
-  const results = await Promise.all(
-    revokedOrder().map((u) =>
-      http(bust(u), timeoutMs).catch((error: unknown) => ({ error: failureOf(error) })),
-    ),
-  );
-  const seen = revokedSeenAt();
-  let sawOffline = false;
-  let sawSource = false;
-  let best: RevokedDoc | null = null;
-  for (const result of results) {
-    if (typeof result === 'string') {
-      const doc = parseRevoked(result);
-      if (!doc) {
-        sawSource = true;
-        continue;
-      }
-      if (doc.updatedAt < seen && revokedCode()) {
-        sawSource = true;
-        continue;
-      }
-      if (!(await verifyRevoked(doc))) {
-        sawSource = true;
-        continue;
-      }
-      if (!best || doc.updatedAt > best.updatedAt) best = doc;
-    } else if (result?.error === 'offline') {
-      sawOffline = true;
-    } else {
-      sawSource = true;
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = revokedOrder().length;
+    let sawOffline = false;
+    let sawSource = false;
+
+    const finish = (doc: RevokedDoc | null): void => {
+      if (settled) return;
+      settled = true;
+      lastFailure = doc ? null : sawOffline && !sawSource ? 'offline' : 'source';
+      resolve(doc);
+    };
+
+    for (const url of revokedOrder()) {
+      void http(bust(url), timeoutMs)
+        .catch((error: unknown) => ({ error: failureOf(error) }))
+        .then(async (result) => {
+          if (settled) return;
+          if (typeof result === 'string') {
+            const doc = parseRevoked(result);
+            if (
+              doc &&
+              (await verifyRevoked(doc)) &&
+              doc.updatedAt >= BUILTIN_REVOKED_UPDATED_AT &&
+              (doc.updatedAt >= revokedSeenAt() || !revokedCode())
+            ) {
+              finish(doc);
+              return;
+            }
+            sawSource = true;
+          } else if (result?.error === 'offline') {
+            sawOffline = true;
+          } else {
+            sawSource = true;
+          }
+          remaining -= 1;
+          if (remaining === 0) finish(null);
+        });
     }
-  }
-  /* 只有「所有源都明确报断网」才归到本机；混着超时 / 坏数据就是源的问题 */
-  lastFailure = best ? null : sawOffline && !sawSource ? 'offline' : 'source';
-  return best;
+  });
 }
 
 /* ── 对外 ─────────────────────────────────────────────────── */
