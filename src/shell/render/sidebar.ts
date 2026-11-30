@@ -159,23 +159,6 @@ export const SIDE_TABS: Array<{ value: SideTab; key: MsgKey; icon: string }> = [
 const EMPTY_COLLAPSED: ReadonlySet<string> = new Set();
 
 /**
- * 目录项的编号是书自己带的（「一、」「3.」「第十二章 」），不是我们画的。
- * 侧栏只有 300px，这些序号占掉一成宽度，扫读时还是噪音——显示时剥掉，
- * 原始 label 不动（高亮比对、章节缩览都还靠它）。
- *
- * 只剥「序号 + 顿号/点/冒号/括号」和「第X章/节/回…」两种开头；
- * 标题本身以数字开头的（如「1984」）不在剥的范围——后面没有分隔符。
- */
-export function stripTocLabel(label: string): string {
-  const s = label.trim();
-  const stripped = s
-    .replace(/^(第[0-9一二三四五六七八九十百千两零〇]+[章节回卷讲篇部话][、.．:：\s]*)+/, '')
-    .replace(/^[0-9〇零一二三四五六七八九十百千]+[、.．:：)）]\s*/, '')
-    .replace(/^(Chapter|CHAPTER)\s+[0-9IVXivx]+\s*[.:：\-—]?\s*/, '');
-  return stripped || s;
-}
-
-/**
  * 目录。
  *
  * 行尾不再画百分比：它是「第几项 / 共几项」估出来的，不是真实阅读进度，
@@ -214,7 +197,8 @@ function tocBody(
       const isCollapsed = !!kids && collapsed.has(it.href);
       /* 序号列（原 .no）去掉了：侧栏只有 300px，那一列吃掉 24px + 10px 间距，
          长章节名被截在最难认的位置。层级靠缩进（.d1）表达就够了。
-         高亮比对用原始 label，显示用剥过序号的。 */
+         标题画书给的原文、不再剥「第1章」这类编号：正文里带章号，剥掉后
+         目录与正文对不上号（2026-11-30 作者定）。 */
       const tw = kids
         ? `<span class="tw" data-act="toctoggle" data-href="${esc(it.href)}"><span class="bzs-sr-only">${
             isCollapsed ? t('side.expand') : t('side.collapse')
@@ -223,16 +207,15 @@ function tocBody(
           ? `<span class="tw is-empty"></span>`
           : '';
       /* 长中文标题在 300px 里只显示半句，「派早报」两篇几乎分不出来：
-         行上带完整 title（悬浮可看全），剪藏本的行 CSS 还允许折两行。 */
+         可见文本就是完整标题，读屏也读这一份（不再另挂一份 sr-only 标题，
+         否则读屏把同一行念两遍）；剪藏本的行 CSS 还允许折两行。 */
       const state = it.state ? ` data-state="${esc(it.state)}"` : '';
       const num = kids && it.count != null ? `<span class="n">${it.count}</span>` : '';
       rows.push(`<div class="bzs-chaprow${depth ? ' d1' : ''}${on ? ' on' : ''}${
         isCollapsed ? ' is-collapsed' : ''
-      }" data-act="jumpch" data-href="${esc(it.href)}" data-label="${esc(it.label)}"${state} role="button" tabindex="0"${draggable ? ' draggable="true"' : ''}><span class="bzs-sr-only">${esc(
-        it.label,
-      )}</span>
+      }" data-act="jumpch" data-href="${esc(it.href)}" data-label="${esc(it.label)}"${state} role="button" tabindex="0"${draggable ? ' draggable="true"' : ''}>
         ${tw}
-        <span class="t">${esc(stripTocLabel(it.label))}</span>
+        <span class="t">${esc(it.label)}</span>
         ${num}
       </div>`);
       if (kids && !isCollapsed) walk(kids, depth + 1);
