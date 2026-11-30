@@ -17,14 +17,39 @@ import { setHtml } from '../ui/dom';
 import { getShellSource } from './source';
 
 /**
+ * 封面图加载失败时退成色块（2026-11-30 review R11）。
+ *
+ * 自定义封面的文件被外部删掉 / 同步冲突 / 迁移半截时，`meta.coverPath`
+ * 还在但图片读不出来：`<img>` 直接显示破图。这里把失败的图藏掉，
+ * 露出底下本来就画好的色块占位，至少不是一张裂图。
+ *
+ * root 都是主 realm 的 Element，用 Obsidian 的 findAll（querySelectorAll
+ * 在社区目录扫描里被标弃用）。
+ */
+function bindCoverFallback(root: HTMLElement): void {
+  for (const img of root.findAll('.bzs-covimg')) {
+    if (img.dataset.fallback === '1') continue;
+    img.dataset.fallback = '1';
+    img.addEventListener(
+      'error',
+      () => {
+        img.setCssProps({ display: 'none' });
+      },
+      { once: true },
+    );
+  }
+}
+
+/**
  * 把 root 里所有带 data-cid 的封面占位换成真封面。
  *
  * 只认当前还挂在 DOM 上的节点：填图期间用户可能已经翻页/关掉书架，
  * 那时 node.isConnected 为 false，写进去也没人看见。
  */
-export function hydrateCovers(app: App | null | undefined, books: ReaderBook[], root: ParentNode | null): void {
+export function hydrateCovers(app: App | null | undefined, books: ReaderBook[], root: HTMLElement | null): void {
   if (!app || !root) return;
-  const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-cid]'));
+  bindCoverFallback(root);
+  const nodes = root.findAll('[data-cid]');
   if (!nodes.length) return;
 
   const byId = new Map<string, ReaderBook>();
@@ -54,6 +79,7 @@ export function hydrateCovers(app: App | null | undefined, books: ReaderBook[], 
          已经还原），这里重拼 innerHTML 必须再转义一次：书名里一个引号就能
          闭合属性，书名来自导入的 EPUB，属不可信输入。 */
       setHtml(node, `<img class="bzs-covimg" src="${esc(url)}" alt="${esc(node.dataset.title ?? '')}" loading="lazy">`);
+      bindCoverFallback(node);
     });
   }
 }

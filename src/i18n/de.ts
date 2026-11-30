@@ -113,8 +113,6 @@ export const DE: Record<MsgKey, string> = {
   /* ── Hinweise: Regalaktionen ────────────────────────────── */
   'notice.fav.on': 'Zu Favoriten hinzugefügt',
   'notice.fav.off': 'Aus Favoriten entfernt',
-  'notice.rename.empty': 'Ein Titel ist erforderlich',
-  'notice.rename.done': 'Titel geändert',
   'notice.book.archived': '„{title}“ aus dem Regal entfernt — Daten bleiben erhalten',
   'notice.book.revived': '{n} Buch/Bücher wiederhergestellt — Fortschritt und Markierungen sind zurück',
   'notice.missing.found': 'Gefunden: {path}',
@@ -1891,4 +1889,6 @@ export const DE: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

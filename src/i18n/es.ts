@@ -112,8 +112,6 @@ export const ES: Record<MsgKey, string> = {
   /* ── Avisos: acciones de la estantería ──────────────────── */
   'notice.fav.on': 'Añadido a favoritos',
   'notice.fav.off': 'Quitado de favoritos',
-  'notice.rename.empty': 'Se requiere un título',
-  'notice.rename.done': 'Título actualizado',
   'notice.book.archived': '«{title}» retirado de la estantería — datos conservados',
   'notice.book.revived': '{n} libro(s) restaurado(s) — progreso y subrayados vuelven',
   'notice.missing.found': 'Encontrado: {path}',
@@ -1892,4 +1890,6 @@ export const ES: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

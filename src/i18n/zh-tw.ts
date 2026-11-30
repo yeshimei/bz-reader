@@ -109,8 +109,6 @@ export const ZH_TW: Record<MsgKey, string> = {
   /* ── 通知：書架動作 ──────────────────────────────────────── */
   'notice.fav.on': '已收藏',
   'notice.fav.off': '已取消收藏',
-  'notice.rename.empty': '書名不能為空',
-  'notice.rename.done': '書名已變更',
   'notice.book.archived': '已把《{title}》移出書架，資料都保留',
   'notice.book.revived': '已恢復 {n} 本，進度和劃線都接上了',
   'notice.missing.found': '找到了：{path}',
@@ -1882,4 +1880,6 @@ export const ZH_TW: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

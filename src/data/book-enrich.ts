@@ -111,7 +111,9 @@ export function mergeMetaPatch(
   const out: Partial<BookMeta> = {};
 
   const desc = String(patch.description ?? '').trim();
-  if (desc && !String(meta.description ?? '').trim()) out.description = desc;
+  /* 用户手改过的简介一律不动（2026-11-30 review R7）：清空也是「我改过、
+     我不要简介」的表态，模型不该越过 descriptionEdited 把它填回来。 */
+  if (desc && meta.descriptionEdited !== true && !String(meta.description ?? '').trim()) out.description = desc;
 
   const add = (patch.subjects ?? []).map((s) => String(s ?? '').trim()).filter(Boolean);
   /* 已经有分类就一个都不写：合并追加会让每次调用都「有新增」，于是每点一次
@@ -143,7 +145,8 @@ export interface EnrichNeed {
 export function enrichNeeds(meta: BookMeta): EnrichNeed {
   const desc = String(meta.description ?? '').trim();
   const subs = (meta.subjects ?? []).map((s) => String(s ?? '').trim()).filter(Boolean);
-  return { description: !desc, subjects: !subs.length };
+  /* 用户清空简介不算「缺」：补了也会被 mergeMetaPatch 挡掉，不如先别问 */
+  return { description: meta.descriptionEdited !== true && !desc, subjects: !subs.length };
 }
 
 /** 这次到底补上了什么：决定说哪句话（以前不管补到什么都弹「简介与分类」） */

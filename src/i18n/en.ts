@@ -122,8 +122,6 @@ export const EN: Record<MsgKey, string> = {
   /* ── Notices: shelf actions ─────────────────────────────── */
   'notice.fav.on': 'Added to favourites',
   'notice.fav.off': 'Removed from favourites',
-  'notice.rename.empty': 'A title is required',
-  'notice.rename.done': 'Title updated',
   'notice.book.archived': 'Moved “{title}” off the shelf — all data kept',
   'notice.book.revived': 'Restored {n} book(s) — progress and highlights are back',
   'notice.missing.found': 'Found it: {path}',
@@ -1895,4 +1893,6 @@ export const EN: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

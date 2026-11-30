@@ -42,7 +42,8 @@ import { ALL_BOOKS_SCOPE, shelvesInBooks, type CrossSearchScope } from '../ui/cr
 import { allMarks, filterMarks, shelfOf, shelvesOf } from './domain';
 import { addShelf as addBookShelf, countInShelf, dropFromBook, renameInBook, toggleShelf } from '../data/book-shelves';
 /* 编辑书籍信息（2026-11-25）：书名 / 作者 / 简介 / 封面上传与还原 */
-import { applyMetaEdit, restoreMetaDefaults } from '../data/book-edit';
+import { commitMetaEdit, restoreDraftOf } from '../data/book-edit';
+import { readMetaDraft } from './meta-draft';
 import { prepareCoverImage } from './cover-edit';
 import { removeCustomCover, writeCustomCover } from '../data/cover';
 import { filterRows, toRows } from './adapt';
@@ -133,6 +134,7 @@ import type { OverlayKind, StudyPage } from './state';
 import {
   bumpOverlayRev,
   cancelIdeaClose,
+  closeOrBackTo,
   closeOverlay,
   getState,
   hydrateLibrary,
@@ -333,18 +335,13 @@ function repaint(): void {
   mutateState(() => undefined);
 }
 
-/** 编辑弹层里三个输入框的现值（重绘前存草稿用，避免冲掉没保存的字） */
-function readMetaDraft(): { title: string; author: string; description: string } {
-  const read = (role: string): string =>
-    document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-role="${role}"]`)?.value ?? '';
-  return { title: read('metatitle'), author: read('metaauthor'), description: read('metadesc') };
-}
-
 /**
  * 重绘「编辑书籍信息」弹层，同时把输入框里的现值带进草稿。
  *
  * 上传/还原封面都会重绘整张弹层；不存草稿的话，用户刚改了一半的书名、
  * 作者、简介会被打回原值。草稿只在这次弹层里有效，保存/关闭即丢。
+ * 输入时也会实时写草稿（见 overlay 的 input 委托），这里再抓一次是为了
+ * 异步动作（封面处理完）拿到 DOM 上的最新值。
  */
 function bumpEditMetaRev(): void {
   const o = getState().overlay;
@@ -365,7 +362,9 @@ export async function applyCoverFile(id: string, file: File): Promise<void> {
     return;
   }
   const src = getShellSource();
-  const book = liveBooks().find((b) => b.id === id);
+  /* 含归档记录（2026-11-30 review R6）：归档书也能从详情进编辑弹层，
+     用 liveBooks 找不到会静默失败。 */
+  const book = bookById(id);
   if (!src || !book) return;
   const path = await writeCustomCover(src.app, book, prepared.buf, prepared.ext);
   if (!path) {
@@ -402,6 +401,17 @@ function focusSearchInput(surface: 'shelf' | 'book'): void {
 
 function overlay(kind: OverlayKind, extra: Record<string, unknown> = {}): void {
   openOverlay({ kind, ...extra });
+}
+
+/**
+ * 打开「编辑书籍信息」（2026-11-30 review R17）。
+ *
+ * 从「书籍详情」点进来的，把详情弹层记在 `back` 里：保存/取消后回详情，
+ * 而不是直接掉回书架。从书卡右键进来的没有返回目标，关掉就回书架。
+ */
+function openEditMeta(id: string): void {
+  const cur = getState().overlay;
+  overlay('editmeta', { bookId: id, back: cur?.kind === 'detail' ? cur : undefined });
 }
 
 /** 划词 AI 菜单要问的那一段（划词与点划线只差 markId） */
@@ -1663,7 +1673,8 @@ export function dispatchAction(
 
     /* ── 弹层开关 ── */
     case 'close':
-      closeOverlay();
+      /* 从详情进编辑的关掉后回详情（R17）；其余弹层照旧 */
+      closeOrBackTo(getState().overlay);
       break;
     case 'search':
       overlay('search');
@@ -1855,7 +1866,7 @@ export function dispatchAction(
               rerender();
             });
           if (it.act === 'done') i.onClick(() => toggleDone(id));
-          if (it.act === 'editmeta') i.onClick(() => overlay('editmeta', { bookId: id }));
+          if (it.act === 'editmeta') i.onClick(() => openEditMeta(id));
           /* 归入分类：点它开下一层菜单，位置沿用这次右键的坐标 */
           if (it.act === 'shelf')
             i.onClick(() =>
@@ -1892,42 +1903,57 @@ export function dispatchAction(
       break;
     }
     case 'editmeta':
-      if (d.id) overlay('editmeta', { bookId: d.id });
+      if (d.id) openEditMeta(d.id);
       break;
     case 'metasave': {
-      const book = liveBooks().find((b) => b.id === (d.id || ''));
+      /* 含归档记录（R6）：归档书从详情也能进编辑，liveBooks 会找不到 */
+      const book = bookById(d.id || '');
       if (!book) break;
-      const read = (role: string): string =>
-        document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-role="${role}"]`)?.value ?? '';
-      const title = read('metatitle').trim();
+      const o = getState().overlay;
+      const pending = o?.kind === 'editmeta' && o.pendingRestore === true;
+      /* 待还原时先记下「默认值长什么样」，保存后据此判断是纯还原还是又改了字 */
+      const before = pending ? restoreDraftOf(book) : null;
+      const input = readMetaDraft();
+      const title = input.title.trim();
       if (!title) {
         notify(t('notice.editmeta.empty'), 'error');
         break;
       }
-      const changed = applyMetaEdit(book, {
-        title,
-        author: read('metaauthor'),
-        description: read('metadesc'),
-      });
+      const changed = commitMetaEdit(book, input, pending);
       if (changed) {
         book.updatedAt = Date.now();
         getShellSource()?.store.touch();
       }
-      closeOverlay();
+      const norm = (s: string): string => String(s ?? '').trim();
+      const pureRestore =
+        before !== null &&
+        norm(input.title) === norm(before.title) &&
+        norm(input.author) === norm(before.author) &&
+        norm(input.description) === norm(before.description);
+      /* 从详情进编辑的保存后回详情（R17） */
+      closeOrBackTo(o);
       rerender();
-      notify(changed ? t('notice.editmeta.saved') : t('notice.editmeta.unchanged'));
+      if (pureRestore) notify(t('notice.editmeta.restored'));
+      else notify(changed ? t('notice.editmeta.saved') : t('notice.editmeta.unchanged'));
       break;
     }
     case 'metarestore': {
-      /* 整本还原默认信息：书名回文件名、作者与简介清空，三个「已自定义」标记
-         一起清掉。不动封面（封面有自己的「还原原版封面」）。 */
-      const book = liveBooks().find((b) => b.id === (d.id || ''));
-      if (!book) break;
-      restoreMetaDefaults(book);
-      getShellSource()?.store.touch();
-      bumpOverlayRev();
-      rerender();
-      notify(t('notice.editmeta.restored'));
+      /* 草稿式还原（2026-11-30 review R2/R3）：点按钮只把默认值填进输入框，
+         点「保存」才真正写数据；点「取消」什么都不发生。以前点了就写数据 +
+         落盘，用户点取消也回不去。不动封面（封面有自己的「还原原版封面」）。 */
+      const book = bookById(d.id || '');
+      const o = getState().overlay;
+      if (!book || o?.kind !== 'editmeta') break;
+      setState({
+        overlay: {
+          ...o,
+          draft: restoreDraftOf(book),
+          pendingRestore: true,
+          metaConfirm: false,
+          rev: (o.rev ?? 0) + 1,
+        },
+      });
+      notify(t('editmeta.restore.pending'), 'info');
       break;
     }
     case 'coverpick': {
@@ -1946,7 +1972,8 @@ export function dispatchAction(
       if (!id) break;
       void (async () => {
         const src = getShellSource();
-        const book = liveBooks().find((b) => b.id === id);
+        /* 含归档记录（R6） */
+        const book = bookById(id);
         if (!src || !book) return;
         await removeCustomCover(src.app, book);
         delete book.meta.coverEdited;
@@ -1982,6 +2009,9 @@ export function dispatchAction(
         notify(t('notice.purge.mismatch'), 'error');
         break;
       }
+      /* 上传的封面图也一起清掉（2026-11-30 review R13）：记录都删了，
+         covers/ 里再留一张图只是占空间和隐私残留。 */
+      void removeCustomCover(src.app, book).catch(() => undefined);
       src.repo.remove(id);
       src.store.touch();
       /* 三份缓存同步清掉，否则已删的书还留在收藏/分类索引里 */

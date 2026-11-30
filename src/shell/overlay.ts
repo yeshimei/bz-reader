@@ -50,6 +50,7 @@ import { kickBodySearch, searchQueryKey, stopBodySearch } from './search-run';
 import { noteSemanticInput } from './search-semantic';
 import {
   bumpOverlayRev,
+  closeOrBackTo,
   closeOverlay,
   dismissesOnTap,
   getState,
@@ -57,6 +58,7 @@ import {
   overlayRenderKey,
   persistShellState,
   searchScopeOf,
+  setState,
   setStateQuiet,
   setIdeaDraft,
 } from './state';
@@ -84,7 +86,14 @@ import { aiSessions } from '../data/ai-session';
 import { aiFirstPrompt, aiFloatTaskOf, aiMenuHtml, clockOf } from './ai-menu';
 import { recordAiTurn, resetAiTurnGroups } from '../data/ai-log';
 import { glyphOf } from './adapt';
-import { coverSourceOf } from '../data/book-edit';
+import {
+  coverSourceOf,
+  isMetaDirty,
+  META_AUTHOR_MAX,
+  META_DESC_MAX,
+  META_TITLE_MAX,
+} from '../data/book-edit';
+import { readMetaDraft } from './meta-draft';
 import { hydrateCovers } from './covers';
 import { bindRangeTouch } from './range-touch';
 import { PLAN_GROUPS, PLAN_TABLE, can, entitlement, planTotals, type Cap, type PlanCell, type PlanGroup } from '../data/entitlement';
@@ -1456,6 +1465,7 @@ function overlayAck(): string {
 function overlayEditMeta(bookId?: string): string {
   const b = bookById(bookId);
   if (!b) return modal(t('editmeta.title'), '', '<div class="bzs-empty">这本书已不在书库。</div>', closeBtn());
+  const o = getState().overlay;
   const source = coverSourceOf(b);
   const sourceText =
     source === 'custom'
@@ -1465,11 +1475,15 @@ function overlayEditMeta(bookId?: string): string {
         : t('editmeta.cover.none');
   const badge = (edited: boolean | undefined): string =>
     edited ? `<span class="bzs-metabadge">${t('editmeta.edited')}</span>` : '';
-  /* 上传/还原封面会重绘这张弹层：用草稿回填，别把用户改了一半的字冲掉 */
-  const draft = getState().overlay?.draft;
+  /* 上传/还原封面会重绘这张弹层：用草稿回填，别把用户改了一半的字冲掉。
+     草稿在输入时实时写入（见 input 委托），任何重绘都拿得到最新值。 */
+  const draft = o?.draft;
   const titleValue = draft?.title ?? b.meta.title ?? '';
   const authorValue = draft?.author ?? b.meta.author ?? '';
   const descValue = draft?.description ?? b.meta.description ?? '';
+  /* 待还原状态下输入框已经是默认值、标记也即将清掉：badge 先别再亮 */
+  const editedOf = (mark: boolean | undefined): boolean | undefined =>
+    o?.pendingRestore ? undefined : mark;
   const body = `<div class="bzs-meta2">
       <div class="bzs-meta2-side">
         ${coverHtml(
@@ -1477,8 +1491,8 @@ function overlayEditMeta(bookId?: string): string {
             coverUrl: null,
             bg: 'linear-gradient(150deg, var(--background-secondary), var(--background-primary))',
             fg: 'var(--text-muted)',
-            glyph: glyphOf(b.meta.title || '无题'),
-            title: b.meta.title || '',
+            glyph: glyphOf(titleValue || '无题'),
+            title: titleValue,
             id: b.id,
           },
           'is-meta2cov',
@@ -1500,17 +1514,23 @@ function overlayEditMeta(bookId?: string): string {
         <input class="bzs-fileinput" data-role="coverfile" type="file" accept="image/*">
       </div>
       <div class="bzs-meta2-fields">
-        <div class="bzs-meta2-f"><label>${t('editmeta.name')}${badge(b.meta.titleEdited)}</label>
+        <div class="bzs-meta2-f"><label>${t('editmeta.name')}${badge(editedOf(b.meta.titleEdited))}</label>
           <input type="text" class="bzs-meta2-title" data-role="metatitle" value="${esc(
             titleValue,
-          )}" spellcheck="false"></div>
-        <div class="bzs-meta2-f"><label>${t('editmeta.author')}${badge(b.meta.authorEdited)}</label>
-          <input type="text" data-role="metaauthor" value="${esc(authorValue)}" spellcheck="false"></div>
+          )}" maxlength="${META_TITLE_MAX}" spellcheck="false"></div>
+        <div class="bzs-meta2-f"><label>${t('editmeta.author')}${badge(editedOf(b.meta.authorEdited))}</label>
+          <input type="text" data-role="metaauthor" value="${esc(
+            authorValue,
+          )}" maxlength="${META_AUTHOR_MAX}" spellcheck="false"></div>
         <div class="bzs-meta2-f"><label>${t('editmeta.description')}${badge(
-          b.meta.descriptionEdited,
+          editedOf(b.meta.descriptionEdited),
         )}</label>
-          <textarea data-role="metadesc" rows="4" spellcheck="false">${esc(descValue)}</textarea></div>
+          <textarea data-role="metadesc" rows="4" maxlength="${META_DESC_MAX}" spellcheck="false">${esc(
+            descValue,
+          )}</textarea></div>
         <p class="bzs-meta2-hint">${t('editmeta.hint')}</p>
+        ${o?.pendingRestore ? `<p class="bzs-meta2-warn">${t('editmeta.restore.pending')}</p>` : ''}
+        ${o?.metaConfirm ? `<p class="bzs-meta2-warn">${t('editmeta.dirty')}</p>` : ''}
       </div>
     </div>`;
   return modal(
@@ -2217,6 +2237,12 @@ export class OverlayLayer {
     this.esc = escManager.register('bzr-shell-overlay', {
       isVisible: () => !!getState().overlay,
       close: () => {
+        /* 编辑书籍信息：Esc 一律走「先提示、再按一次才关」（R12）。
+           放在输入框 blur 之前——否则焦点在输入框时要按三次才关。 */
+        if (getState().overlay?.kind === 'editmeta') {
+          this.requestClose();
+          return;
+        }
         const t = document.activeElement as HTMLElement | null;
         if (t && this.root.contains(t) && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
           t.blur();
@@ -2262,7 +2288,9 @@ export class OverlayLayer {
          画过一遍了；这里再画一次就是整棵 DOM 重建两遍（外加一次封面回填）。
          只有「状态变了但内容键没体现」的变化（换笔色、勾选）才需要补一次。 */
       if (!getState().overlay || plan.act === 'rate') return;
-      if (overlayRenderKey(getState()) === before) this.paint();
+      /* 点击后的兜底重绘不抢焦点、不回顶（R8）：用户正在编辑表单/列表，
+         refocus=true 会把光标抢回书名并全选。 */
+      if (overlayRenderKey(getState()) === before) this.paint(false);
     });
 
     /* 追问输入框的回车（2026-11-10）：卡里的输入框是渲染出来的 HTML，
@@ -2301,6 +2329,15 @@ export class OverlayLayer {
       const t = e.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
       const role = t?.dataset?.role;
       if (!role) return;
+      /* 编辑书籍信息：把三个框的现值实时记成草稿（不广播、不重画）。
+         上传/还原封面、保存时书名为空都会让弹层整块重画；没有这份草稿，
+         重画就会把没保存的字冲回数据里的旧值（2026-11-30 review R1）。
+         用 setStateQuiet：真正重画时再一次性回填，不在打字时换 DOM。 */
+      if (role === 'metatitle' || role === 'metaauthor' || role === 'metadesc') {
+        const o = getState().overlay;
+        if (o?.kind === 'editmeta') setStateQuiet({ overlay: { ...o, draft: readMetaDraft(this.root) } });
+        return;
+      }
       /* AI 浮框的输入行：按内容撑高，长到 76px 就停（原型同款）。
          空着的时候发送键是灰的——和想法框同一套手感；这里只就地切换，
          不重画，免得把正在打的字换掉。 */
@@ -2739,6 +2776,27 @@ export class OverlayLayer {
     }
   }
 
+  /**
+   * 点遮罩 / 按 Esc 的关闭入口（2026-11-30 review R12）。
+   *
+   * 编辑书籍信息里有没保存的字时，第一次只亮提示、不关；再点一次才丢弃关闭。
+   * 「取消 / ×」不走这里——那是用户明确的放弃动作，直接关。
+   * 其他弹层保持原样（写想法的「再点一次才丢」仍在 closeOverlay 里）。
+   */
+  private requestClose(): void {
+    const o = getState().overlay;
+    if (o?.kind === 'editmeta' && o.metaConfirm !== true) {
+      const book = bookById(o.bookId);
+      if (book && isMetaDirty(book, readMetaDraft(this.root), o.pendingRestore === true)) {
+        /* metaConfirm 进了 overlayKey，setState 会重画并亮出提示条 */
+        setState({ overlay: { ...o, metaConfirm: true } });
+        return;
+      }
+    }
+    /* 从详情进编辑的，关掉后回详情（R17） */
+    closeOrBackTo(o);
+  }
+
   private paint(refocus = true): void {
     /* 搜索浮层「隐藏不销毁」：缓存还在、且属于当前这一轮搜索，就原样挂回——
        不 setHtml、不重建，输入框内容、结果列表与滚动位置都保持隐藏前那一刻。 */
@@ -2783,7 +2841,7 @@ export class OverlayLayer {
        手机上「想法 / 书摘 / AI / 删除」多了一层 .bzs-text-scrim，所以这里
        要逐个绑——只绑第一个的话，第二层遮罩点了不会关。 */
     for (const scrim of Array.from(this.root.querySelectorAll<HTMLElement>('[data-role="scrim"]'))) {
-      bindMaskDismiss(scrim, () => closeOverlay());
+      bindMaskDismiss(scrim, () => this.requestClose());
     }
     /* 工具条图标：模板只留 data-icon 空壳，这里交给宿主 setIcon 画 */
     hydrateToolbarIcons(this.root);
@@ -2831,8 +2889,10 @@ export class OverlayLayer {
       }
       /* 桌面把光标放进书名（选中整段，改名最常用）；窄屏不自动聚焦——
          一聚焦就弹键盘并把封面滚出视野。判据用视口宽度而不是 Platform：
-         桌面模拟移动布局时后者仍是 false。 */
-      if (window.innerWidth >= 720) {
+         桌面模拟移动布局时后者仍是 false。
+         **只在打开时聚焦**：上传/还原封面后的重绘不抢焦点（2026-11-30
+         review R8），否则用户正在写简介，光标会跳回书名并被全选。 */
+      if (refocus && window.innerWidth >= 720) {
         const input = this.root.querySelector<HTMLInputElement>('[data-role="metatitle"]');
         input?.focus({ preventScroll: true });
         input?.select();
@@ -2863,8 +2923,9 @@ export class OverlayLayer {
     if (o?.kind === 'unlock') {
       this.root.querySelector<HTMLElement>('.bzs-plan-row.is-cap')?.scrollIntoView({ block: 'center' });
     }
-    // 书籍详情的封面：占位色块先出，真封面到了就地换图
-    hydrateCovers(getShellSource()?.app, liveBooks(), this.root);
+    // 详情 / 编辑信息 / 书架：封面异步补图。用全量书单（含归档），
+    // 归档书从详情进编辑时也能看到自己的封面（2026-11-30 review R6）。
+    hydrateCovers(getShellSource()?.app, allBooks(), this.root);
 
     /* 正文搜索是异步的：命中到达时只换命中列表，不整页重绘（否则输入框
        和光标会被换掉）。 */

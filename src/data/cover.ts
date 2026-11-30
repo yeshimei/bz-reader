@@ -29,7 +29,7 @@ import { makeBook } from '../engine/foliate';
 import type { FoliateBook } from '../types/foliate';
 import { storageDirOf } from '../core/plugin-path';
 import { CoverFailureCache, CoverMemory } from './cover-cache';
-import { coverFileName, normalizeCoverIndex, type CoverIndex } from './cover-name';
+import { coverFileName, normalizeCoverIndex, safeCoverId, type CoverIndex } from './cover-name';
 
 const MEM = new CoverMemory();
 /** bookId → 最近一次命中的缓存文件（vault 相对路径），供回填 meta.coverPath */
@@ -78,7 +78,7 @@ function indexPath(app: App): string {
  * 记录；一个 `/` 或 `../` 就能让封面写到数据目录外面。
  */
 function keyOf(book: ReaderBook): string {
-  const id = String(book.id ?? '').replace(/[^\w-]/g, '_').slice(0, 64) || 'book';
+  const id = safeCoverId(book.id);
   const size = Number(book.fileRef?.size);
   return `${id}-${Number.isFinite(size) ? size : 0}`;
 }
@@ -216,6 +216,9 @@ export async function ensureCoverFromFoliate(
   book: ReaderBook,
   foliate: { getCover?: () => Promise<Blob | null> },
 ): Promise<string | null> {
+  /* 用户自定义了封面（2026-11-30 review R4）：原书封面不必解，也不能让它
+     写进 `meta.coverPath`——那个字段在有 coverEdited 时表示「用户上传的图」。 */
+  if (book.meta.coverEdited === true && book.meta.coverPath) return null;
   if (book.fileRef.format === 'txt') return null;
   const cached = MEM.get(keyOf(book));
   if (cached) return cached;
@@ -268,8 +271,12 @@ function mimeOfExt(ext: string): string {
 /**
  * 用户上传替换封面（2026-11-25）：写进 `<数据目录>/covers/custom-<id>.<ext>`。
  *
- * 同一个 id 只留一张：换扩展名时先把旧的 custom-* 删掉，否则 `covers/` 会
+ * 同一个 id 只留一张：换扩展名时把旧的 custom-* 删掉，否则 `covers/` 会
  * 越攒越多张「同一本书的历史封面」。返回落盘的 vault 相对路径，失败返回 null。
+ *
+ * 顺序很重要（2026-11-30 review R9）：**先写临时文件、成功了再换正式名字**。
+ * 直接写正式路径时，同扩展名覆盖会先清空旧文件再写，磁盘满/进程被杀就把
+ * 旧图毁了；临时文件 + rename 把「写」和「替换」分开，写失败时旧图原样还在。
  */
 export async function writeCustomCover(
   app: App,
@@ -277,16 +284,39 @@ export async function writeCustomCover(
   buf: ArrayBuffer,
   ext: string,
 ): Promise<string | null> {
-  const id = String(book.id ?? '').replace(/[^\w-]/g, '_').slice(0, 64) || 'book';
+  const id = safeCoverId(book.id);
   const dir = coversDir(app);
+  const cleanExt = String(ext || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${dir}/custom-${id}.${cleanExt}`;
+  const tmp = `${path}.tmp`;
   try {
     if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
-    await removeCustomCover(app, book);
-    const path = `${dir}/custom-${id}.${String(ext || 'jpg').replace(/[^a-z0-9]/gi, '')}`;
-    await app.vault.adapter.writeBinary(path, buf);
-    MEM.set(customKeyOf(book), blobUrl(buf, mimeOfExt(ext)));
+    await app.vault.adapter.writeBinary(tmp, buf);
+    try {
+      await app.vault.adapter.rename(tmp, path);
+    } catch {
+      /* 部分平台（移动端 SAF）rename 不覆盖已存在目标：删旧再改名。
+         tmp 里已经是完整新图，这一步的失败窗口最小。 */
+      await app.vault.adapter.remove(path).catch(() => undefined);
+      await app.vault.adapter.rename(tmp, path);
+    }
+    /* 新图已经落盘，再清同 id 的其它扩展名（清不掉只影响磁盘残留） */
+    try {
+      const listing = await app.vault.adapter.list(dir);
+      for (const file of listing.files) {
+        const name = file.split('/').pop() ?? '';
+        if (name.startsWith(`custom-${id}.`) && file !== path) {
+          await app.vault.adapter.remove(file).catch(() => undefined);
+        }
+      }
+    } catch {
+      /* 目录列不出来：旧扩展名的图留着，不影响功能 */
+    }
+    MEM.set(customKeyOf(book), blobUrl(buf, mimeOfExt(cleanExt)));
     return path;
   } catch {
+    /* 写失败：清掉半截临时文件，旧封面保持原样 */
+    await app.vault.adapter.remove(tmp).catch(() => undefined);
     return null;
   }
 }
@@ -298,7 +328,7 @@ export async function writeCustomCover(
  * 删不掉也不报错——meta 里的标记清了，下次就不会再读这个文件。
  */
 export async function removeCustomCover(app: App, book: ReaderBook): Promise<void> {
-  const id = String(book.id ?? '').replace(/[^\w-]/g, '_').slice(0, 64) || 'book';
+  const id = safeCoverId(book.id);
   MEM.delete(customKeyOf(book));
   const dir = coversDir(app);
   try {
@@ -330,7 +360,12 @@ export async function coverUrl(app: App, book: ReaderBook): Promise<string | nul
       MEM.set(key, url);
       return url;
     } catch {
-      return null;
+      /* 文件被外部删了 / 迁移后路径失效（R11）：把自定义标记与死路径一起清掉，
+         继续往下走原书封面。不清的话数据里永远留着「自定义封面」+ 死路径，
+         bz 书库等外部按 coverPath 读图永远是空白。 */
+      MEM.delete(key);
+      delete book.meta.coverEdited;
+      delete book.meta.coverPath;
     }
   }
   if (book.fileRef.format === 'txt') return null;

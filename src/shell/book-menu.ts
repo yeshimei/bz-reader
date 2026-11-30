@@ -26,7 +26,6 @@ export type BookMenuAction =
   | 'export'
   | 'fav'
   | 'done'
-  | 'rename'
   | 'editmeta'
   | 'shelf'
   | 'relocate'

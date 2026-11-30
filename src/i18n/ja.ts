@@ -112,8 +112,6 @@ export const JA: Record<MsgKey, string> = {
   /* ── 通知：本棚の操作 ───────────────────────────────────── */
   'notice.fav.on': 'お気に入りに追加しました',
   'notice.fav.off': 'お気に入りから外しました',
-  'notice.rename.empty': 'タイトルを入力してください',
-  'notice.rename.done': 'タイトルを変更しました',
   'notice.book.archived': '「{title}」を本棚から外しました（データは保持）',
   'notice.book.revived': '{n} 冊を復元しました（進捗とハイライトも戻っています）',
   'notice.missing.found': '見つかりました：{path}',
@@ -1885,4 +1883,6 @@ export const JA: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

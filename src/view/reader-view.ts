@@ -5627,9 +5627,12 @@ export class ReaderView extends ItemView {
           applyEngineMeta(book, m);
           /* 封面：复用刚解出来的 book 顺手落缓存并回填 coverPath。
              只读书、不开书架的用户也要有这条数据——外部读数据文件时，
-             没有它就只能看到一片色块。剪藏本是虚拟书，没有封面可解。 */
-          if (!clipBook) {
+             没有它就只能看到一片色块。剪藏本是虚拟书，没有封面可解。
+             用户上传替换过封面（R4）时整条跳过：`coverPath` 在有
+             `coverEdited` 时表示用户那张图，不能被原书封面缓存盖掉。 */
+          if (!clipBook && book.meta.coverEdited !== true) {
             void ensureCoverFromFoliate(this.api.app, book, fb).then(() => {
+              if (book.meta.coverEdited === true) return;
               const path = coverPathOf(book.id);
               if (path && book.meta.coverPath !== path) {
                 book.meta.coverPath = path;
