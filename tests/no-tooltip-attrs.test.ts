@@ -30,7 +30,7 @@ describe('禁止悬停气泡属性', () => {
   it('放行路径下 setTooltip 不算违规，但同一份代码的 aria-label 仍旧拦', () => {
     const src = `btn.setTooltip(t); el.setAttribute('aria-label', 'x');`;
     /* 放行的是「某一种写法 + 某一处文件」，不是整份文件免检 */
-    const hits = findTooltipAttrs(src, 'src/view/header-tooltip.ts');
+    const hits = findTooltipAttrs(src, 'src/core/ui/host-tooltip.ts');
     expect(hits.length).toBe(1);
     expect(hits[0].why).toBe('setAttribute tooltip attr');
   });
@@ -44,6 +44,8 @@ describe('禁止悬停气泡属性', () => {
     const src = `import { setTooltip } from 'obsidian'; setTooltip(el, '提示');`;
     expect(findTooltipAttrs(src, 'src/view/reader-view.ts').filter((h) => h.why === 'setTooltip').length)
       .toBeGreaterThan(0);
-    expect(findTooltipAttrs(src, 'src/view/header-tooltip.ts')).toEqual([]);
+    /* 头栏现在只经 host-tooltip 转发，自己不再直接 setTooltip，所以也不再放行 */
+    expect(findTooltipAttrs(src, 'src/view/header-tooltip.ts').length).toBeGreaterThan(0);
+    expect(findTooltipAttrs(src, 'src/core/ui/host-tooltip.ts')).toEqual([]);
   });
 });

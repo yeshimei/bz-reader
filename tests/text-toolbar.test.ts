@@ -389,7 +389,7 @@ describe('toolbarHtml · 图标模式', () => {
     expect(labels(html)).toEqual([]);
   });
 
-  it('文案进视觉隐藏文本（纯图标也得说清是什么，但不能冒悬停气泡）', () => {
+  it('文案进视觉隐藏文本；气泡只在挂载阶段挂（模板里不写气泡属性）', () => {
     const html = toolbarHtml({ marked: false, acts: SELECTION_ACTS, icon: true });
     for (const word of ['想法', '书摘', '复习', 'AI', '双链', '复制']) {
       expect(html, word).toContain(`<span class="bzs-sr-only">${word}</span>`);

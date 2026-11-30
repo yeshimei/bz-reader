@@ -367,6 +367,11 @@ class MiniElement {
     return queryAll(this, selector);
   }
 
+  /** Obsidian 的 Element.findAll：语义同 querySelectorAll（桩里直接复用） */
+  findAll(selector: string): MiniElement[] {
+    return this.querySelectorAll(selector);
+  }
+
   querySelector(selector: string): MiniElement | null {
     return queryAll(this, selector)[0] ?? null;
   }

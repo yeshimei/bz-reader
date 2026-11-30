@@ -372,7 +372,7 @@ export interface ToolbarHtmlInput extends ToolbarLayoutInput {
   acts?: ToolbarActs;
   /** 额外挂在每颗按钮上的 data-*（点划线要带 data-id / data-book） */
   attrs?: string;
-  /** 图标模式：只画图标，文案进 title / aria-label */
+  /** 图标模式：只画图标，文案进视觉隐藏文本（挂载层再按 data-tip 挂气泡） */
   icon?: boolean;
   /**
    * 这条划线已经存进知识盒的格子：对应按钮从「存为名词」变「看名词」。
@@ -417,16 +417,19 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
   const { visible, overflow } = toolbarLayout(input);
   const active = input.active ?? '';
   const actOf = (k: string): string => (acts as unknown as Record<string, string>)[k] ?? '';
+  /* 气泡的取数属性：只在图标模式出现（文字模式按钮上已经有字，不挂）。
+     模板只写数据、不碰宿主接口——挂载后由 toolbar-icons 统一交给 setTooltip。 */
+  const tipAttr = (label: string): string => (input.icon ? ` data-tip="${esc(label)}"` : '');
 
   const dots = colors
-    .map(
-      (c) =>
-        `<button type="button" class="bzs-pendot${c.value === input.color ? ' on' : ''}" data-act="${esc(
-          acts.dot,
-        )}" data-v="${esc(c.value)}"${attrs} style="background:${esc(c.css)}"><span class="bzs-sr-only">${esc(
-          colorLabel(c.value),
-        )}</span></button>`,
-    )
+    .map((c) => {
+      const label = colorLabel(c.value);
+      return `<button type="button" class="bzs-pendot${c.value === input.color ? ' on' : ''}" data-act="${esc(
+        acts.dot,
+      )}" data-v="${esc(c.value)}"${attrs}${tipAttr(label)} style="background:${esc(c.css)}"><span class="bzs-sr-only">${esc(
+        label,
+      )}</span></button>`;
+    })
     .join('');
 
   const labelOf = (item: ToolbarItem): string => {
@@ -456,9 +459,9 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
     const label = labelOf(item);
     const icon = item.act === 'review' && input.reviewPlanned ? 'calendar-check' : item.icon;
     if (input.icon) {
-      return `<button type="button" class="${cls}" data-act="${esc(actOf(item.act))}"${attrs}><span class="bzs-sr-only">${esc(
+      return `<button type="button" class="${cls}" data-act="${esc(actOf(item.act))}"${attrs}${tipAttr(
         label,
-      )}</span><span class="bzs-tbi" data-icon="${esc(icon)}"></span></button>`;
+      )}><span class="bzs-sr-only">${esc(label)}</span><span class="bzs-tbi" data-icon="${esc(icon)}"></span></button>`;
     }
     return `<button type="button" class="${cls}" data-act="${esc(actOf(item.act))}"${attrs}>${esc(label)}</button>`;
   };
@@ -469,7 +472,9 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
       ? `<span class="bzs-tbi" data-icon="more-horizontal"></span>`
       : '⋯';
     parts.push(
-      `<button type="button" class="bzs-sbtn more" data-act="${MORE_ACT}" aria-haspopup="menu" aria-expanded="false"><span class="bzs-sr-only">${t('tool.more')}</span>${more}</button>`,
+      `<button type="button" class="bzs-sbtn more" data-act="${MORE_ACT}"${tipAttr(
+        t('tool.more'),
+      )} aria-haspopup="menu" aria-expanded="false"><span class="bzs-sr-only">${t('tool.more')}</span>${more}</button>`,
       `<div class="bzs-tb-more" role="menu">${overflow
         .map(
           /* 菜单项保持文字：菜单里空间够，图标反而要多想一下 */
