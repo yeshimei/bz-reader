@@ -176,10 +176,17 @@ describe('目录行', () => {
     expect(html.match(/bzs-chaprow on/g)?.length).toBe(1);
   });
 
-  it('章节标题照常显示（剥掉书自带的序号）', () => {
-    const html = view({ toc: [{ label: '第一章 甄士隐梦幻识通灵', href: 'a#1' }] });
-    expect(html).toContain('甄士隐梦幻识通灵');
-  });
+  /* 2026-11-30 作者定：目录画书给的原文，不再剥「第1章」「一、」「3.」
+     「Chapter 1」这类编号——正文里明明有章号，目录里没有，两边对不上。 */
+  it.each(['第1章  爆裂党', '一、起', '3. 归途', 'Chapter 1 Whispers'])(
+    '目录行原样显示 %s',
+    (label) => {
+      const html = view({ toc: [{ label, href: 'a#1' }] });
+      /* 断可见文本那一格：data-label / 读屏文本一直就是原始 label，
+         拿整段 HTML 去 toContain 会永远通过，测不到剥没剥。 */
+      expect(html).toContain(`<span class="t">${label}</span>`);
+    },
+  );
 });
 
 describe('目录折叠', () => {
@@ -335,9 +342,11 @@ describe('目录计数与剪藏本状态', () => {
     expect(groupRow).toContain('<span class="n">2</span>');
   });
 
+  /* 可见文本就是完整标题：读屏读这一份（不再另挂一份 sr-only 标题，
+     否则同一行念两遍）。 */
   it('目录行带完整标题（读屏可读全）与阅读状态', () => {
     const html = view({ toc: grouped });
-    expect(html).toContain('<span class="bzs-sr-only">派早报：Apple 公布 Swift Student Challenge 安排、微软发布 Auto SR 等</span>');
+    expect(html).toContain('<span class="t">派早报：Apple 公布 Swift Student Challenge 安排、微软发布 Auto SR 等</span>');
     expect(html).toContain('data-state="read"');
     expect(html).toContain('data-state="unread"');
   });
