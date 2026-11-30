@@ -2223,6 +2223,18 @@
   overflow-wrap: anywhere;
 }
 
+/* 高级版那行两颗按钮 + 一句权益（2026-12-01）：按钮收在一个 span 里，
+   窄屏才能把「描述独占一行、两颗平分」当一整块处理，不挤成一字竖排。 */
+.bzs-setrow-licpro .bzs-licpro-desc {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bzs-setrow-licpro .bzs-licpro-acts {
+  display: inline-flex;
+  gap: 8px;
+  flex: none;
+}
+
 .bzs-setrow .val {
   font-family: var(--ui);
   font-size: 12px;
@@ -4385,4 +4397,28 @@
 .bzs-modelpick-i {
   font-size: 12px;
   padding: 3px 7px;
+}
+
+/* 高级版那行（2026-12-01 真机）：权益描述 + 两颗按钮在 390px 下横向挤成
+   一字竖排。真机判定走 .is-mobile（JS 写类），比 @media 更可靠——Obsidian
+   的样式表里媒体规则不一定被 CSSOM 解析出来。描述独占一行、两颗平分下一行。 */
+.bzs-shell.is-mobile .bzs-setrow-licpro {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.bzs-shell.is-mobile .bzs-setrow-licpro > label {
+  min-width: 0;
+  flex: 0 0 56px;
+}
+.bzs-shell.is-mobile .bzs-setrow-licpro .bzs-licpro-desc {
+  order: 3;
+  flex: 1 1 100%;
+  line-height: 1.5;
+}
+.bzs-shell.is-mobile .bzs-setrow-licpro .bzs-licpro-acts {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.bzs-shell.is-mobile .bzs-setrow-licpro .bzs-licpro-acts > button {
+  flex: 1 1 0;
 }
