@@ -888,6 +888,12 @@ export function createPlugin(cfg: PluginConfig) {
         openBookId: () => this.activeReader()?.currentBookId ?? '',
         goToChapter: (title) => this.activeReader()?.goToChapter(title),
         activate: (code) => this.activateLicense(code),
+        clearLicense: () => {
+          const had = clearLicense();
+          if (had) void this.flushCfg();
+          notifyShell();
+          return had;
+        },
         recheck: () => this.recheckRevoked(),
         dataDir: () => dataDirOf(),
         migrateDataDir: (dir) => this.migrateDataDir(dir),

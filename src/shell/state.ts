@@ -101,6 +101,8 @@ export type OverlayKind =
   | 'quote' | 'idea' | 'hltools' | 'ai' | 'dict' | 'poster'
   | 'setgoal' | 'reset' | 'detail' | 'unlock' | 'movedir' | 'finish' | 'footnote'
   | 'removebook' | 'removebooks' | 'confirmdel' | 'notedrop' | 'missing' | 'ack' | 'ptclean'
+  /* 注销激活码（2026-12-01）：换码 / 退货 / 转手前要先清码，危险动作先问一句 */
+  | 'clearlicense'
   /* 编辑书籍信息（2026-11-25）：书名 / 作者 / 简介 / 封面上传与还原。
      取代原来只改书名的「改名」弹层。 */
   | 'editmeta'

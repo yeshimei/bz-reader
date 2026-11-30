@@ -1896,4 +1896,8 @@ export const FR: Record<MsgKey, string> = {
   'settings.bz.kb.share': '[TODO] settings.bz.kb.share',
   'settings.bz.kb.sync': '[TODO] settings.bz.kb.sync',
   'settings.bz.kb.locked': '[TODO] settings.bz.kb.locked',
+  'settings.lic.clear': '[TODO] settings.lic.clear',
+  'settings.lic.clearTitle': '[TODO] settings.lic.clearTitle',
+  'settings.lic.clearBody': '[TODO] settings.lic.clearBody',
+  'notice.license.cleared': '[TODO] notice.license.cleared',
 };

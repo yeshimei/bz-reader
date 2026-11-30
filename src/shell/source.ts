@@ -158,6 +158,11 @@ export interface ShellSource {
    */
   activate: (code: string) => Promise<{ ok: boolean; message: string }>;
   /**
+   * 注销激活码（退回基础版）。返回清之前有没有码。
+   * 与 activate 一样由插件层接口注入——清码要同时落 localStorage 与业务数据。
+   */
+  clearLicense?: () => boolean;
+  /**
    * 手动核对停用名单（设置页「核对」按钮）。
    *
    * 跳过 24 小时节流，立刻拉一次：封的封、解封的解。返回 'skipped' 表示

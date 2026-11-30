@@ -1341,13 +1341,20 @@ export function viewSettings(v: SettingsView): string {
           paid && !editingLicense
             ? `<button class="bzs-btn sm" data-act="relicense">${t('settings.lic.relicense')}</button>`
             : `<button class="bzs-btn sm pri" data-act="activate">${t('settings.lic.activate')}</button>`
+        }${
+          /* 注销与激活 / 重新激活并列，不是互斥态：有码就能清，换码 / 退货 /
+             转手都要先把旧码拿掉，否则用户只能去手改 data.json。 */
+          ent.license
+            ? `<button class="bzs-btn sm" data-act="clearlicense">${t('settings.lic.clear')}</button>`
+            : ''
         }</div>
       ${
         paid
           ? ''
           : `<div class="bzs-setrow"><label>${t('settings.lic.paid')}</label>
         <span class="bzs-mini" style="flex:1">${t('settings.lic.benefits')}</span>
-        <button class="bzs-btn sm" data-act="unlock">${t('settings.lic.compare')}</button></div>`
+        <button class="bzs-btn sm" data-act="unlock">${t('settings.lic.compare')}</button>
+        <button class="bzs-btn sm pri" data-act="buy">${t('unlock.buy')}</button></div>`
       }`,
   );
 
