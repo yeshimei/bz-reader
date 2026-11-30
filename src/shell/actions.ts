@@ -2582,7 +2582,13 @@ export function dispatchAction(
     case 'clearlicensedo': {
       const src = getShellSource();
       if (!src?.clearLicense) break;
-      if (!src.clearLicense()) break;
+      /* 没码就没什么可清：关掉确认层说一句，别让按钮点了没反应、卡留在屏幕上。
+         这与「失败要说人话」同一条纪律——无码不是错误，但静默是。 */
+      if (!src.clearLicense()) {
+        closeOverlay();
+        notify(t('notice.license.noCode'), 'info');
+        break;
+      }
       closeOverlay();
       rerender();
       notify(t('notice.license.cleared'));

@@ -1898,4 +1898,5 @@ export const DE: Record<MsgKey, string> = {
   'settings.lic.clearTitle': '[TODO] settings.lic.clearTitle',
   'settings.lic.clearBody': '[TODO] settings.lic.clearBody',
   'notice.license.cleared': '[TODO] notice.license.cleared',
+  'notice.license.noCode': '[TODO] notice.license.noCode',
 };
