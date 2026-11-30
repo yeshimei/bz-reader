@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 /* 设置页会读授权状态；测试里用一个可变开关模拟解锁前后。
    只换三个结论函数，发行信息（群号、仓库地址）仍走真实常量——
    「关于」组显示的就是它们，钉死一份假值等于什么都没测。 */
-const entState = vi.hoisted(() => ({ unlocked: false, patron: false, name: '' }));
+const entState = vi.hoisted(() => ({ unlocked: false, patron: false, name: '', code: 'BZR2.old-code' }));
 vi.mock('../src/data/entitlement', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/data/entitlement')>();
   return {
@@ -14,7 +14,7 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
       unlocked: entState.unlocked,
       patron: entState.patron,
       name: entState.name || undefined,
-      license: 'BZR2.old-code',
+      license: entState.code,
     }),
     tierText: () => (entState.unlocked ? '高级版已激活' : '当前未激活'),
   };
@@ -556,6 +556,45 @@ describe('数据组 · 说明文字', () => {
  * 已激活的人也必须能换码：先用群里的 7 天试用，再买正式版——
  * 如果输入框只读、又没有激活按钮，用户就卡在「买了却填不进去」。
  */
+describe('授权组 · 注销与去购买（与 bill / review 对齐）', () => {
+  /** 只取「授权」这一组，别让别的组的 data-act 混进来 */
+  const licGroup = (out: string): string => {
+    const start = out.indexOf('<h3>授权</h3>');
+    const next = out.indexOf('<h3>', start + 1);
+    return out.slice(start, next < 0 ? undefined : next);
+  };
+
+  it('未激活且有码：激活码行给「注销」，高级版行给「去购买」', () => {
+    entState.unlocked = false;
+    entState.code = 'BZR2.old-code';
+    const group = licGroup(html());
+    expect(group).toContain('data-act="clearlicense"');
+    expect(group).toContain('data-act="buy"');
+    /* 两颗按钮各自独立：去购买不改变授权，注销才清码 */
+    expect(group).toContain('data-act="activate"');
+  });
+
+  it('没码时不摆一颗灰的注销：无码可清', () => {
+    entState.unlocked = false;
+    entState.code = '';
+    const group = licGroup(html());
+    expect(group).not.toContain('data-act="clearlicense"');
+    /* 高级版行照旧在，只是没有码那行的事 */
+    expect(group).toContain('data-act="buy"');
+    entState.code = 'BZR2.old-code';
+  });
+
+  it('已激活：重新激活与注销并存，两颗不是互斥态', () => {
+    entState.unlocked = true;
+    entState.code = 'BZR2.old-code';
+    const group = licGroup(html());
+    expect(group).toContain('data-act="relicense"');
+    expect(group).toContain('data-act="clearlicense"');
+    expect(group).not.toContain('data-act="buy"');
+    entState.unlocked = false;
+  });
+});
+
 describe('授权组 · 重新激活', () => {
   it('已激活：输入框只读，但给出「重新激活」', () => {
     entState.unlocked = true;

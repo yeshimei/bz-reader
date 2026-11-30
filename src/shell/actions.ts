@@ -2573,6 +2573,21 @@ export function dispatchAction(
          只允许 http(s)——别让 DOM 属性变成任意协议的执行口。 */
       if (d.url && /^https?:\/\//i.test(d.url)) window.open(d.url, '_blank');
       break;
+    /* 注销（2026-12-01）：换码 / 退货 / 转手都要先把旧码拿掉。危险动作先过
+       一张确认卡，确认后走插件层清码（localStorage 镜像一起清），提示后
+       重绘回基础版——和「查看功能对照 / 去购买」同在授权组里。 */
+    case 'clearlicense':
+      openOverlay({ kind: 'clearlicense' });
+      break;
+    case 'clearlicensedo': {
+      const src = getShellSource();
+      if (!src?.clearLicense) break;
+      if (!src.clearLicense()) break;
+      closeOverlay();
+      rerender();
+      notify(t('notice.license.cleared'));
+      break;
+    }
     case 'relicense':
       /* 已激活的人换码（试用 → 正式版）：直接放开输入框，原码留着方便替换 */
       setState({ relicense: true });

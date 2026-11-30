@@ -1432,6 +1432,23 @@ function overlayAiClear(): string {
   );
 }
 
+/**
+ * 注销激活码的二次确认（2026-12-01）。
+ *
+ * 和 bill 的设置页同一套口径：码本身仍然有效、随时能贴回来，数据都不动。
+ * 把这句话摊开写，用户才敢点——否则「注销」听着像要把账号销掉。
+ */
+function overlayClearLicense(): string {
+  const body = `<div class="bzs-ack"><p>${esc(t('settings.lic.clearBody'))}</p></div>`;
+  return modal(
+    t('settings.lic.clearTitle'),
+    '',
+    body,
+    `<button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
+     <button class="bzs-btn pri danger" data-act="clearlicensedo">${esc(t('settings.lic.clear'))}</button>`,
+  );
+}
+
 function overlayPtClean(): string {
   const list = RT.ptOrphans;
   const body = `<div class="bzs-ack"><p>${esc(t('pt.clean.confirm'))}</p>
@@ -1927,6 +1944,8 @@ export function overlayHtml(): string {
       return overlayAiClear();
     case 'ptclean':
       return overlayPtClean();
+    case 'clearlicense':
+      return overlayClearLicense();
     case 'rebuildidx':
       return overlayRebuildIndex();
     case 'restore':
