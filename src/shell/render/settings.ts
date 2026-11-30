@@ -1159,6 +1159,19 @@ export function viewSettings(v: SettingsView): string {
       </div>
       ${clipSwitch}
     </div>`;
+  /* 知识库两颗开关（2026-11-30）：以前这里是「自动连、没有开关」，用户问
+     「我的划线想法会不会被拿去答」时没法关。现在拆成两颗：
+       · 全书问答要不要带知识库笔记（只影响这一次提问的依据）；
+       · 划线与想法要不要同步进知识库（写不写那批镜像文件）。
+     没装 bz 时不画：摆一颗点不动的开关只会让人以为点坏了。 */
+  const kbShareOn = s.aiKbShare !== false;
+  const kbSyncOn = s.kbSync !== false;
+  /* 基础版：开关画出来但点不动（灰着），点了也不会弹层——设置页本来就有
+     「解锁」那一块，这里再弹一次只会打断人看说明。 */
+  const kbSwitch = (k: string, on: boolean, label: string, enabled: boolean): string =>
+    `<div class="bzs-capfield"><span>${label}</span><button class="bzs-switch${on ? ' on' : ''}"${
+      enabled ? '' : ' disabled'
+    } data-act="toggle" data-k="${k}"><span class="bzs-sr-only">${label}</span></button></div>`;
   const kbCard = `<div class="bzs-cap${kbLinked ? ' is-on' : ''}"${bzOk ? '' : ' data-act="bzjump"'}>
       <span class="bzs-capico${kbLinked ? '' : ' is-muted'}">${ico('ai')}</span>
       <div class="bzs-capmain">
@@ -1167,6 +1180,9 @@ export function viewSettings(v: SettingsView): string {
           kbLinked,
         )}</div>
         <p>${t('settings.ai.kb.hint')}</p>
+        ${bzOk ? kbSwitch('aiKbShare', kbShareOn, t('settings.bz.kb.share'), can('ai')) : ''}
+        ${bzOk ? kbSwitch('kbSync', kbSyncOn, t('settings.bz.kb.sync'), can('kb')) : ''}
+        ${bzOk && !(can('ai') && can('kb')) ? `<div class="bzs-capnote">${t('settings.bz.kb.locked')}</div>` : ''}
         <div class="bzs-capfoot">${tutBtn('aitutorial', 'settings.bz.tut')}</div>
       </div>
     </div>`;

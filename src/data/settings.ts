@@ -163,6 +163,22 @@ export interface ReaderSettings {
    */
   aiShare: boolean;
   /**
+   * 全书问答是否把 bz 知识库的笔记并进依据（2026-11-30，默认开）。
+   *
+   * 以前是自动识别、没有开关；加开关是因为「我的划线想法会不会被拿去答」
+   * 和「要不要连那个库」是两件事，用户想能分别关掉。关掉只影响这一次
+   * 提问的依据，不动 bz 的任何数据。
+   */
+  aiKbShare: boolean;
+  /**
+   * 划线/想法是否同步进 bz 知识库（2026-11-30，默认开）。
+   *
+   * 打开时每本书的划线想法会写成一篇文章放进 `bz-reader/kb/`，由 bz 的
+   * 索引切块向量化，以后在 bz 里能搜到、全书问答也能检索到。关掉只是
+   * 停止后续同步，已经写出来的笔记不删（那是用户库里的文件）。
+   */
+  kbSync: boolean;
+  /**
    * 「朗读会把正文发给语音服务」那条说明是否已经提示过。
    *
    * 与 aiAck 分开：AI 问答与朗读是两条独立的出网路径，用户可能只开其中
@@ -294,6 +310,9 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   aiAck: false,
   /* 默认共享：新手往往只在一边填过 AI，另一边不该让他再填一遍 */
   aiShare: true,
+  /* 两颗知识库开关默认开：装了 bz 的人就是想连，没装的人开了也没副作用 */
+  aiKbShare: true,
+  kbSync: true,
   ttsAck: false,
   ttsStats: { chars: 0, cost: 0 },
   ttsResume: null,
@@ -551,6 +570,9 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
     embedReview: s.embedReview === true,
     /* 缺字段（1.3.1 之前没有）= 未读：这是用户定的默认值，不是「没选」 */
     clipScope: normalizeClipScope(s.clipScope),
+    /* 两颗知识库开关缺字段（老版本没有）= 开：升级后行为与之前一致 */
+    aiKbShare: s.aiKbShare !== false,
+    kbSync: s.kbSync !== false,
   };
 }
 

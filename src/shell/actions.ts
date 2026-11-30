@@ -149,6 +149,7 @@ import {
   toggleFav,
 } from './state';
 import { RT, emitNotesChanged, pushAi, resetAi } from './runtime';
+import { kbSyncDrop, kbSyncEnsure, kbSyncSchedule, kbSyncWrite } from './kb-sync-io';
 import {
   addAiContext,
   charCount,
@@ -254,6 +255,28 @@ function currentBook(): ReaderBook | undefined {
   return (id ? books.find((b) => b.id === id) : undefined) ?? books[0];
 }
 
+/**
+ * 知识库同步这次要不要跑：开关 × 授权。三处调用（划线、删除、开书）共用
+ * 这一条判据，免得漏掉一处就出现「关着开关还在写」。
+ */
+function kbSyncOn(): boolean {
+  return shellSettings().kbSync !== false && can('kb');
+}
+
+/**
+ * 标注变了：广播一次（书页就地重画）+ 安排知识库镜像。
+ *
+ * 同步是后台动作：5 秒防抖、写失败静默，不挡这一次操作，也不弹通知。
+ * 开关关掉时只广播、不排任务；已经写出来的镜像不删。
+ */
+function afterNotesChanged(book?: ReaderBook): void {
+  emitNotesChanged();
+  const src = getShellSource();
+  if (!src || !book || !kbSyncOn()) return;
+  /* 传判据而不是当前值：5 秒后落笔前再问一次，期间关掉开关就不写了 */
+  kbSyncSchedule(src.app, book, kbSyncOn);
+}
+
 function openBookById(id: string, cfi?: string): void {
   const src = getShellSource();
   const book = liveBooks().find((b) => b.id === id);
@@ -269,6 +292,9 @@ function openBookById(id: string, cfi?: string): void {
     return;
   }
   setState({ bookId: id });
+  /* 开书顺手补一次知识库镜像：第一次打开一本有划线的书、或者镜像落后于
+     当前划线（恢复备份 / 跨设备同步过）都在这里补上；内容没变就不重写。 */
+  if (kbSyncOn()) void kbSyncEnsure(src.app, book);
   src.openBook(book, cfi);
 }
 
@@ -908,7 +934,7 @@ export function createMark(color: string, opts: { silent?: boolean } = {}): stri
   });
   getShellSource()?.store.touch();
   repaint();
-  emitNotesChanged();
+  afterNotesChanged(book);
   // 选中即划这条路每选一次就弹一条提示会盖住正文，交给调用方决定
   if (!opts.silent) {
     notify(t('notice.mark.created', { color: isHighlightColor(color) ? colorLabel(color) : t('common.default') }));
@@ -939,7 +965,7 @@ function markSelection(allowRegion = false): string | null {
   if (created) {
     getShellSource()?.store.touch();
     repaint();
-    emitNotesChanged();
+    afterNotesChanged(book);
   }
   return highlight.id;
 }
@@ -983,7 +1009,7 @@ function recolorMark(id: string, color: string): boolean {
   if (!ok) return false;
   getShellSource()?.store.touch();
   repaint();
-  emitNotesChanged();
+  afterNotesChanged(book);
   notify(t('notice.mark.recolored', { color: colorLabel(color) }), 'info');
   return true;
 }
@@ -1072,7 +1098,7 @@ function knowledgeEntry(kind: BzEntryKind, markId?: string, bookId?: string): vo
     if (setHighlightKb(target, id, { kind, path: notePath, at: Date.now() })) {
       shell.store.touch();
       repaint();
-      emitNotesChanged();
+      afterNotesChanged(target);
     }
     notify(t(kind === 'term' ? 'notice.kb.term' : 'notice.kb.passage'));
   }, app);
@@ -2014,6 +2040,8 @@ export function dispatchAction(
       void removeCustomCover(src.app, book).catch(() => undefined);
       src.repo.remove(id);
       src.store.touch();
+      /* 书真删了，知识库镜像跟着删：索引里不该还留着这本书的划线 */
+      void kbSyncDrop(src.app, book);
       /* 三份缓存同步清掉，否则已删的书还留在收藏/分类索引里 */
       hydrateLibrary(liveBooks(), getState().goal, getState().shelfList);
       if (getState().bookId === id) setState({ bookId: null });
@@ -2898,6 +2926,11 @@ export function dispatchAction(
     case 'toggle': {
       const src = getShellSource();
       if (!src) break;
+      /* 知识库两颗开关是高级版能力（对应对照表的 AI / 知识库两行）：
+         基础版点了先弹解锁层、不落盘——否则「设置显示已开、实际没生效」，
+         用户对不上。渲染层那边也把这两颗画成灰的。 */
+      if (d.k === 'aiKbShare' && !requireCap('ai')) break;
+      if (d.k === 'kbSync' && !requireCap('kb')) break;
       const patch = flipSetting(shellSettings(), d.k ?? '');
       if (!patch) break;
       /* 关掉「书架内显示复习」且正停在复习页：先退回书库再落盘。
@@ -2915,6 +2948,11 @@ export function dispatchAction(
       repaint();
       /* 剪藏本由关到开：库里还空着就提醒一句（走异步，不压开关的响应） */
       if (d.k === 'clipBook' && patch.clipBook === true) promptClipEmpty(src.app);
+      /* 知识库同步由关到开：当前这本书立刻补一篇，别等下一次划线 */
+      if (d.k === 'kbSync' && patch.kbSync === true && can('kb')) {
+        const book = currentBook();
+        if (book) void kbSyncWrite(src.app, book);
+      }
       break;
     }
 
@@ -4963,7 +5001,7 @@ function deleteMark(markId?: string, bookId?: string): boolean {
   }
   getShellSource()?.store.touch();
   repaint();
-  emitNotesChanged();
+  afterNotesChanged(book);
   notify(t('notice.mark.deleted'));
   return true;
 }
@@ -4981,7 +5019,14 @@ function dropSelectedMarks(): void {
     return;
   }
   let removed = 0;
-  for (const b of liveBooks()) removed += removeHighlights(b, sel);
+  const touched: ReaderBook[] = [];
+  for (const b of liveBooks()) {
+    const n = removeHighlights(b, sel);
+    if (n > 0) {
+      removed += n;
+      touched.push(b);
+    }
+  }
   if (removed > 0) getShellSource()?.store.touch();
   closeOverlay();
   mutateState((s) => {
@@ -4989,6 +5034,11 @@ function dropSelectedMarks(): void {
     s.noteSel = [];
   });
   emitNotesChanged();
+  /* 跨书多选时每本都要同步：只同步当前那本，其余几本的镜像会一直留着已删的句子 */
+  const src = getShellSource();
+  if (src && kbSyncOn()) {
+    for (const b of touched) kbSyncSchedule(src.app, b, kbSyncOn);
+  }
   notify(removed > 0 ? t('notice.mark.deletedN', { n: removed }) : t('notice.mark.goneAll'), 'info');
 }
 
@@ -4998,7 +5048,7 @@ function changeMarkColor(markId?: string, color?: string, bookId?: string): void
   if (setHighlightColor(book, markId, color)) {
     getShellSource()?.store.touch();
     repaint();
-    emitNotesChanged();
+    afterNotesChanged(book);
     notify(t('notice.mark.recolored', { color: colorLabel(color) }));
   }
 }
@@ -5050,7 +5100,7 @@ function saveIdea(markId?: string, bookId?: string): void {
     /* force：用户已经点了发送键，这一条就是他要的结果，不该再问「要丢弃吗」 */
     closeOverlay({ force: true });
     repaint();
-    emitNotesChanged();
+    afterNotesChanged(book);
     notify(text ? t('notice.idea.saved') : t('notice.idea.cleared'));
   }
 }
@@ -5229,6 +5279,8 @@ async function sharedEvidenceOf(
   app: App | null | undefined,
   signal?: AbortSignal,
 ): Promise<AiEvidence | null> {
+  /* 开关关掉就只用这本书：这是「我的笔记会不会被拿去答」的那个开关 */
+  if (shellSettings().aiKbShare === false) return null;
   if (!can('ai') || !bzNotesReady(app)) return null;
   const probe = probeBz(app);
   if (!probe.ai) return null;

@@ -1895,4 +1895,7 @@ export const EN: Record<MsgKey, string> = {
   'settings.autoMark': '[TODO] settings.autoMark',
   'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
   'editmeta.dirty': '[TODO] editmeta.dirty',
+  'settings.bz.kb.share': '[TODO] settings.bz.kb.share',
+  'settings.bz.kb.sync': '[TODO] settings.bz.kb.sync',
+  'settings.bz.kb.locked': '[TODO] settings.bz.kb.locked',
 };

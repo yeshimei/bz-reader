@@ -32,7 +32,7 @@ import { DEFAULT_SETTINGS } from '../src/data/settings';
 import { viewSettings, type SettingsView } from '../src/shell/render/settings';
 
 const HINT =
-  '在划词中添加存为名词 / 存为段落，可以为书籍建立本地向量化索引，提问时会一并参考库里的笔记。';
+  '在划词里存名词 / 存段落，会给书建本地向量索引；下面两颗开关决定提问时要不要带上知识库的笔记、划线与想法要不要也写进知识库。';
 
 function html(bz?: SettingsView['bz']): string {
   return viewSettings({
