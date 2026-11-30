@@ -1284,6 +1284,7 @@ export const ZH = {
   'settings.lic.clearTitle': '注销这枚激活码？',
   'settings.lic.clearBody': '注销后立刻回到基础版。码本身仍然有效，随时可以重新贴回来——你的书、标注与设置都不受影响。',
   'notice.license.cleared': '已注销，当前是基础版。',
+  'notice.license.noCode': '当前没有激活码可注销。',
   'settings.lic.paid': '高级版',
   'settings.lic.benefits': '更多格式、PDF 与漫画、统计、AI 与听书等',
   'settings.lic.compare': '查看功能对照',

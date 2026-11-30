@@ -159,7 +159,7 @@ export interface ShellSource {
   activate: (code: string) => Promise<{ ok: boolean; message: string }>;
   /**
    * 注销激活码（退回基础版）。返回清之前有没有码。
-   * 与 activate 一样由插件层接口注入——清码要同时落 localStorage 与业务数据。
+   * 与 activate 一样由插件层接口注入——清码要同时落 data.json 与 localStorage 镜像。
    */
   clearLicense?: () => boolean;
   /**

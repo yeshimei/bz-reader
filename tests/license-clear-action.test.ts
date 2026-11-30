@@ -49,14 +49,13 @@ describe('授权组 · 注销', () => {
     expect(cleared).not.toHaveBeenCalled();
   });
 
-  it('确认卡写明「码仍有效可贴回」，两颗按钮分别是取消与注销', async () => {
+  it('确认卡同时给取消与确认两个出口，确认钮走清码动作', async () => {
     const { overlayHtml } = await import('../src/shell/overlay');
     setState({ ...DEFAULT_SHELL_STATE, overlay: { kind: 'clearlicense' } });
 
     const html = overlayHtml();
 
-    expect(html).toContain('注销这枚激活码？');
-    expect(html).toContain('随时可以重新贴回来');
+    /* 只钉行为：两颗按钮，一颗关层一颗清码。文案归 i18n 管，不在这里抄一遍。 */
     expect(html).toContain('data-act="close"');
     expect(html).toContain('data-act="clearlicensedo"');
   });
@@ -70,6 +69,18 @@ describe('授权组 · 注销', () => {
     expect(cleared).toHaveBeenCalledOnce();
     expect(getState().overlay).toBeNull();
     expect(notices.some((n) => n.includes('已注销'))).toBe(true);
+  });
+
+  it('无码可清时不静默：关层并提示，确认卡不滞留', () => {
+    const cleared = vi.fn(() => false);
+    installSource(cleared);
+    setState({ ...DEFAULT_SHELL_STATE, overlay: { kind: 'clearlicense' } });
+
+    dispatchAction('clearlicensedo', el());
+
+    expect(cleared).toHaveBeenCalledOnce();
+    expect(getState().overlay).toBeNull();
+    expect(notices.length).toBe(1);
   });
 
   it('取消不清码：只关层', () => {
