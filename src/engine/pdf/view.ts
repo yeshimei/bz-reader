@@ -29,6 +29,7 @@ import { offsetsStale, pageAtRow, pdfRowGroups, turnPage } from './layout';
 import { keepForTrim } from './page-cache';
 import { pageLabelText } from './pagelabels';
 import { mergeRects, nearestHostRow, previewFrameSettled } from './rects';
+import { endpointToCharOffset, findQuoteAt, sameText, textAtOffset } from './char-offset';
 import { rangesInText } from './search';
 import { PdfThumbPanel } from './thumbs';
 import type { PdfFileAnnot } from './annots';
@@ -1794,31 +1795,34 @@ export class PdfView {
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
       /* 框选刚结束时会清一次文字选区，那次 collapsed 不能把框选弹掉的条子收掉 */
       if (this.framing || Date.now() - this.lastRegionAt < 500) return;
-      /* 选区作废（点外面 / 点别的页）：那层透明预览也该一起走，别留在页上 */
-      this.clearPendingFrames();
-      this.opts.onSelect?.(null);
+      this.dropSelection();
       return;
     }
     const range = sel.getRangeAt(0);
     const startLayer = this.layerOf(range.startContainer);
     const endLayer = this.layerOf(range.endContainer);
     if (!startLayer || startLayer !== endLayer) {
-      this.clearPendingFrames();
-      this.opts.onSelect?.(null);
+      this.dropSelection();
       return;
     }
     const page = Number(startLayer.dataset.page);
     const text = range.toString();
     if (!page || !text.trim()) {
-      this.clearPendingFrames();
-      this.opts.onSelect?.(null);
+      this.dropSelection();
+      return;
+    }
+    /* 端点先折算成字符偏移，折不出来就别再往下走（后面还要量矩形，白算） */
+    const start = endpointToCharOffset(startLayer, range.startContainer, range.startOffset);
+    const end = endpointToCharOffset(startLayer, range.endContainer, range.endOffset);
+    /* 端点跑到文字层外（拖到页面外、跨页落在别的元素上）：这个区间存下来
+       也回放不回来，宁可不落线，也不要存一个偏到页尾的 locator。 */
+    if (start === null || end === null) {
+      this.dropSelection();
       return;
     }
     this.lastSelectionAt = Date.now();
     this.suppressClickUntil = Date.now() + 350;
     const rects = this.normRects(range, startLayer);
-    const start = this.offsetInLayer(startLayer, range.startContainer, range.startOffset);
-    const end = this.offsetInLayer(startLayer, range.endContainer, range.endOffset);
     const locator = encodePdfLocator(page, start, end);
     if (rects.length) this.selectionRects.set(locator, { rot: this.rotation, rects });
     const bounds = rectOf(range);
@@ -2026,6 +2030,12 @@ export class PdfView {
     this.root.querySelectorAll('.bzr-pdf-frame').forEach((node) => node.remove());
   }
 
+  /** 选区作废：收掉页上那层透明预览，并把「没有选区」报给宿主 */
+  private dropSelection(): void {
+    this.clearPendingFrames();
+    this.opts.onSelect?.(null);
+  }
+
   /** 只收掉松手后还挂着的那层透明预览（重新框选、选区作废时用） */
   private clearPendingFrames(): void {
     this.root.querySelectorAll('.bzr-pdf-frame.is-pending').forEach((node) => node.remove());
@@ -2069,17 +2079,6 @@ export class PdfView {
           height: clamp(height / box.height, 0, 1),
         };
       });
-  }
-
-  /** 选区边界在整页文字层里的字符偏移（用来区分同页重复文本） */
-  private offsetInLayer(layer: HTMLElement, node: Node, offset: number): number {
-    let acc = 0;
-    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
-    for (let cur = walker.nextNode(); cur; cur = walker.nextNode()) {
-      if (cur === node) return acc + offset;
-      acc += (cur.textContent ?? '').length;
-    }
-    return acc + offset;
   }
 
   private onClick = (ev: MouseEvent): void => {
@@ -2434,8 +2433,21 @@ export class PdfView {
         const target = parsePdfLocator(locator);
         if (target && target.end > target.start) {
           rects = this.rectsOfOffset(layer, target.start, target.end);
+          /* 偏移还原出来了也要拿原文核对（fb-20261129-qqg-01）：旧版落线时端点
+             落在元素节点上，存进去的终点会溢出到页尾——重进后高亮从起点一路铺
+             到页脚，脚注和页码全被涂黄。偏移还原失败（终点超出层长）或原文对
+             不上都按原文重新定位，并以原起点为锚，同页重复的句子才不会被挪到
+             更靠前的一处；搜不到就不画，错误矩形比空白更误导。 */
+          if (annot.quote) {
+            const restored = rects?.length ? textAtOffset(layer, target.start, target.end) : '';
+            if (!rects?.length || !sameText(restored, annot.quote)) {
+              rects = this.quoteRects(layer, annot.quote, target.start);
+            }
+          }
+        } else if (annot.quote) {
+          /* 只有页码、没有字符区间（外部链接 / 旧数据）：只能按原文搜 */
+          rects = this.quoteRects(layer, annot.quote);
         }
-        if (!rects?.length && annot.quote) rects = this.quoteRects(layer, annot.quote);
       }
       if (!rects?.length) continue;
       /* pdf.js 把每个词拆成一个 span，一段话能返回上千个矩形：不合并的话
@@ -2618,7 +2630,7 @@ export class PdfView {
   }
 
   /** 用引用文本在文字层里重新找选区；找不到就放弃（页码还在） */
-  private quoteRects(layer: HTMLElement, quote: string): NormRect[] | null {
+  private quoteRects(layer: HTMLElement, quote: string, near = 0): NormRect[] | null {
     const nodes: Text[] = [];
     let all = '';
     const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
@@ -2627,10 +2639,14 @@ export class PdfView {
       all += node.textContent ?? '';
     }
     if (!all) return null;
-    let at = all.indexOf(quote);
-    if (at < 0) at = all.indexOf(quote.slice(0, Math.min(40, quote.length)));
+    let needle = quote;
+    let at = findQuoteAt(all, needle, near);
+    if (at < 0) {
+      needle = quote.slice(0, Math.min(40, quote.length));
+      at = findQuoteAt(all, needle, near);
+    }
     if (at < 0) return null;
-    const endAt = at + quote.length;
+    const endAt = at + needle.length;
     let pos = 0;
     let startNode: Text | null = null;
     let endNode: Text | null = null;
