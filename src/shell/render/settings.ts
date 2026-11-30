@@ -1351,10 +1351,11 @@ export function viewSettings(v: SettingsView): string {
       ${
         paid
           ? ''
-          : `<div class="bzs-setrow"><label>${t('settings.lic.paid')}</label>
-        <span class="bzs-mini" style="flex:1">${t('settings.lic.benefits')}</span>
+          : `<div class="bzs-setrow bzs-setrow-licpro"><label>${t('settings.lic.paid')}</label>
+        <span class="bzs-mini bzs-licpro-desc">${t('settings.lic.benefits')}</span>
+        <span class="bzs-licpro-acts">
         <button class="bzs-btn sm" data-act="unlock">${t('settings.lic.compare')}</button>
-        <button class="bzs-btn sm pri" data-act="buy">${t('unlock.buy')}</button></div>`
+        <button class="bzs-btn sm pri" data-act="buy">${t('unlock.buy')}</button></span></div>`
       }`,
   );
 
