@@ -1270,6 +1270,15 @@ body.theme-dark .bzs-tb .div {
   width: calc(var(--bzr-ibtn) - 2px);
 }
 
+/* 图标模式工具条的悬停气泡（2026-11-30 真机）：宿主的 tooltip 层级比插件浮层低，
+   不抬一层的话，在想法 / 书摘 / AI 卡里悬停只会露出一个箭头。
+   浮层根 `.bzs-overlay-root` 是 --z-toast(1000)，所以这里比它再高一档。
+   选择器以 .bzs- 开头是故意的：构建的作用域处理器只给非 .bzs- 选择器套
+   `.bzs-shell`，而气泡挂在 body 下、不在壳层里，套了前缀这条规则就永远不命中。 */
+.bzs-toolbar-tip.tooltip {
+  z-index: calc(var(--z-toast) + 1);
+}
+
 .bzs-tb .bzs-tbi {
   display: inline-flex;
   align-items: center;

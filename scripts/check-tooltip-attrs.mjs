@@ -11,8 +11,11 @@
  *   · el.title = ... / el.setAttribute('title', ...)
  *   · .setTooltip(...)
  *
- * 2026-11-24 起唯一例外：src/view/header-tooltip.ts 是头栏图标气泡的合法入口，
- * 只在该文件里放行 setTooltip（aria-label / title 仍照拦）。
+ * 2026-11-24 起唯一例外：src/core/ui/host-tooltip.ts 是悬停气泡的底层合法入口，
+ * 只有该文件能直接调 setTooltip（aria-label / title 仍照拦）。头栏
+ * （src/view/header-tooltip.ts）与图标模式的划词工具条（src/shell/toolbar-icons.ts）
+ * 都只经它转发。2026-11-30 前例外记在 header-tooltip.ts 名下，收到底层后
+ * 门禁入口不再随调用方增加而变多。
  * 放行按「文件 + 写法」两道判据，避免一处开口变成整仓免检。
  * 用法：node scripts/check-tooltip-attrs.mjs   （退出码 0=干净，1=有违规）
  * ============================================================ */
@@ -20,18 +23,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = path.join(process.cwd(), 'src');
-/** 唯一允许调用 setTooltip 的文件（相对仓库根，正斜杠） */
-const SET_TOOLTIP_ALLOW = 'src/view/header-tooltip.ts';
+/** 唯一允许直接调用 setTooltip 的文件（相对仓库根，正斜杠） */
+const SET_TOOLTIP_ALLOW = new Set(['src/core/ui/host-tooltip.ts']);
 
 /**
  * 给定源码文本，返回违规行号与命中片段。纯函数，供测试直接调用。
  * @param code 源码文本
- * @param file 相对仓库根的文件路径；仅 SET_TOOLTIP_ALLOW 会放行 setTooltip
+ * @param file 相对仓库根的文件路径；仅放行集合里的文件会放行 setTooltip
  */
 export function findTooltipAttrs(code, file = '') {
   const hits = [];
   const normalized = String(file).replace(/\\/g, '/');
-  const allowSetTooltip = normalized === SET_TOOLTIP_ALLOW;
+  const allowSetTooltip = SET_TOOLTIP_ALLOW.has(normalized);
   const lines = code.split('\n');
   // DOM 元素变量命名习惯：以 el / btn / node / input / title 等结尾的接收者。
   // 为避免误伤 book.title / meta.title 等数据字段，只在明确的 DOM 写法上下手。
@@ -78,7 +81,7 @@ for (const f of walk(SRC)) {
 if (violations.length) {
   console.error(`发现 ${violations.length} 处悬停气泡属性（aria-label / title / setTooltip）：`);
   for (const v of violations) console.error(`  ${v.file}:${v.line}  [${v.why}]  ${v.text}`);
-  console.error('气泡只有 src/view/header-tooltip.ts 一处合法入口；其余改用视觉隐藏文本（srText / .bzrv-sr-only）。');
+  console.error('气泡只有 src/core/ui/host-tooltip.ts 一处合法入口；其余改用视觉隐藏文本（.bzs-sr-only）。');
   process.exit(1);
 }
-console.log('悬停气泡属性检查通过：除 src/view/header-tooltip.ts 外，src/ 下无 aria-label / title / setTooltip 的 DOM 写法。');
+console.log('悬停气泡属性检查通过：除 src/core/ui/host-tooltip.ts 外，src/ 下无 aria-label / title / setTooltip 的 DOM 写法。');

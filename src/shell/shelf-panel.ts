@@ -24,7 +24,7 @@ import { buildShelfPage, reviewTabVisible, shelfRenderKey } from './shelf-page';
 import { liveUpdateBanner, updateBannerHtml } from './update-banner';
 import { findReviewApi } from '../data/review-bridge';
 import { hydrateCovers } from './covers';
-import { hydrateIcons } from './toolbar-icons';
+import { hydrateToolbarIcons } from './toolbar-icons';
 import { hydrateToolbarDrag } from './toolbar-drag';
 import { focusSelector, type FocusMemo } from './focus-memo';
 import { bindRangeTouch } from './range-touch';
@@ -232,8 +232,9 @@ export class ShelfPanel {
     this.restoreFocus();
     this.bindHitlist(state.studyPage);
     /* 设置页「阅读页图标」每行标题前那枚图标是空壳，挂上之后补画：
-       纯字符串渲染画不出宿主图标（见 toolbar-icons.ts）。 */
-    hydrateIcons(root);
+       纯字符串渲染画不出宿主图标（见 toolbar-icons.ts）。「划词工具条」预览
+       里还带 data-tip，图标模式下要挂同样的悬停气泡，所以走带气泡那个入口。 */
+    hydrateToolbarIcons(root);
     /* 设置页「划词工具条」的预览按钮：补 draggable 与 data-k，拖动排序才认得出
        动作名（纯字符串渲染画不出来，见 shell/toolbar-drag.ts） */
     hydrateToolbarDrag(root);

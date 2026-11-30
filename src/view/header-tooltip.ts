@@ -3,14 +3,15 @@
  *
  * 为什么单独一个文件：
  *   · 全仓 2026-11-17 起禁悬停气泡（见 scripts/check-tooltip-attrs.mjs），
- *     气泡的**唯一合法来源**就是这里——门禁只对本文件放行 setTooltip；
+ *     气泡的底层唯一入口是 `core/ui/host-tooltip.ts`——门禁只对那里放行
+ *     `setTooltip`；本文件只决定「头栏挂哪些」；
  *   · 作者拍板气泡**只给选定的一批按钮**，不做成全局 UI 都有。范围收在
  *     TOOLTIP_ACTIONS 白名单里，且只在头栏工具栏调用（见 reader-view.ts）。
  *
  * 出现时机交给 Obsidian 默认（不设延迟、不设 placement），文案去掉单字母键位：
  * 气泡是给新用户认按钮用的，「（s）」这种物理键位对鼠标悬停没有意义。
  */
-import { setTooltip } from 'obsidian';
+import { attachHostTooltip } from '../core/ui/host-tooltip';
 import { headerActionLabel, HEADER_ACTION_IDS, type HeaderActionId } from './header-actions';
 
 /**
@@ -38,11 +39,11 @@ export function headerActionTooltip(id: HeaderActionId): string {
 export const TOOLTIP_ACTIONS: ReadonlySet<HeaderActionId> = new Set<HeaderActionId>(HEADER_ACTION_IDS);
 
 /**
- * 挂气泡——全仓唯一调用 setTooltip 的地方。
+ * 挂气泡——头栏入口，底层统一交给 `attachHostTooltip`。
  * @param text 可选覆盖文案；空串表示不挂（避免给宿主送一个空气泡）。
  */
 export function attachHeaderTooltip(el: HTMLElement, id: HeaderActionId, text?: string): void {
   if (!TOOLTIP_ACTIONS.has(id)) return;
   const tip = text ?? headerActionTooltip(id);
-  if (tip) setTooltip(el, tip);
+  attachHostTooltip(el, tip);
 }
