@@ -1074,7 +1074,7 @@ function knowledgeEntry(kind: BzEntryKind, markId?: string, bookId?: string): vo
     existing = live;
   }
 
-  /* 这一格已经有链接：按钮的字是「看名词 / 看段落」，点它是打开，不是再存一次 */
+  /* 这一格已经有链接：按钮的字是「查看名词 / 查看段落」，点它是打开，不是再存一次 */
   if (existing) {
     openKbNote(existing.path);
     return;
@@ -3728,7 +3728,8 @@ export function dispatchAction(
       if (RT.sel) void copyText(RT.sel.text);
       finishSelection('selcopy');
       break;
-    /* 知识盒标签（气泡 / 侧栏 / 笔记卡上的那枚可点链接）：打开对应笔记 */
+    /* 知识盒出口（气泡 / 侧栏最下面的「查看名词 / 查看段落」，以及笔记卡上的标签）：
+       打开对应那篇笔记——优先 bz 的文献预览窗，老版本退回打开笔记 */
     case 'kbopen':
       if (d.path) openKbNote(d.path);
       break;

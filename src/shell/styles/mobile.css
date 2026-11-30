@@ -706,6 +706,18 @@
     background: none;
   }
 
+  /* 「查看名词 / 查看段落」点完会跳去知识盒，侧栏那颗却还留在原地：
+     触摸屏的 :hover 会一直粘着，看起来像「还按着」。回到静止态。 */
+  .bzs-shell .bzs-kbview:hover {
+    border-color: transparent;
+    background: none;
+    color: var(--copper);
+  }
+
+  .bzs-shell .bzs-kbview.is-passage:hover {
+    color: var(--t2);
+  }
+
   /* 侧栏的删除叉原本只在 hover 时出现（opacity:0）。触摸屏没有 hover，
      按钮看不见却仍可点——误触即丢一条划线。触摸设备上常显。 */
   .bzs-mkrow .x,

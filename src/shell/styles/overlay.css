@@ -311,6 +311,14 @@ body.theme-dark .bzs-float.is-dialog {
   white-space: nowrap;
 }
 
+/* 手机上菜单也贴着工具条（2026-11-30）：一行放不下时折行，不出屏幕。
+   只认手机——桌面窄窗的菜单位置与换行行为不动（用户明确只改移动端）。 */
+.bzs-shell.is-mobile .bzs-aimenu {
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 body.theme-dark .bzs-aimenu {
   box-shadow: 0 16px 34px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .09);
 }
@@ -396,15 +404,6 @@ body.theme-dark .bzs-aimenu {
 /* 菜单与工具条之间是 8px（浮框是 10px）：只改这一列的 gap */
 .bzs-ai-menu .bzs-tb-stack {
   gap: 8px;
-}
-
-/* 手机上是遮罩弹窗：菜单自己就是那张卡，外壳不要再套一层白底与内边距 */
-.bzs-float.is-dialog.bzs-ai-menu {
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 0;
-  background: none;
-  box-shadow: none;
 }
 
 /* ── 430×420 的锚定浮框 ── */
@@ -1070,7 +1069,8 @@ body.theme-dark .bzs-aifloat {
   border-radius: 4px;
 }
 
-/* 可滚区：正文与知识盒标签一起滚。min-height: 0 让 flex 子项真的能缩——
+/* 可滚区：只放想法正文（知识盒不进这张气泡，2026-12-01）。
+   min-height: 0 让 flex 子项真的能缩——
    少了这一行，长想法会把气泡撑出 max-height，滚的变成整张浮层。 */
 .bzs-mark-bubble .scroll {
   min-height: 0;
@@ -1128,33 +1128,44 @@ body.theme-dark .bzs-aifloat {
   word-break: break-word;
 }
 
-/* 知识盒标签（气泡 / 侧栏 / 笔记卡共用一份）：类型 + 笔记名，点开对应笔记。
+/* 知识盒标签（只有笔记页的标注卡还在用）：类型 + 笔记名，点开对应笔记。
+   侧栏划线列表换成了 `.bzs-kbview` 的动作按钮（见下）——那边是「查看」，
+   不是把链接当成想法的一部分摆着；气泡里两样都不放（2026-12-01）。
    2026-11-08 之前它是想法正文里的一串 [[…]]——看得见、点不动。 */
-.bzs-kblinks {
+.bzs-kblinks,
+.bzs-kbviews {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.bzs-kblinks {
   margin-top: 7px;
 }
 
-/* 这一颗是有底的（--sunken）：选择器带 .bzs-shell，既压过宿主按钮底，
-   也压过 common.css 那条壳层归零（0,1,1）。 */
-.bzs-shell .bzs-kblink {
+/* 两种出口的公共骨架：可折行的一行、按钮不撑出容器。
+   底色各写各的：标签（kblink）有 sunken 底、查看按钮（kbview）透明底。
+   选择器带 .bzs-shell，既压过宿主按钮底，也压过 common.css 那条壳层归零（0,1,1）。 */
+.bzs-shell .bzs-kblink,
+.bzs-shell .bzs-kbview {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   max-width: 100%;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bzs-shell .bzs-kblink {
+  gap: 5px;
   border: 0;
   background: var(--sunken);
   color: var(--t1);
   font: 11.5px/1 var(--ui);
   padding: 4px 8px;
   border-radius: 6px;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .bzs-kblink .k {
@@ -1175,6 +1186,50 @@ body.theme-dark .bzs-aifloat {
 .bzs-kblink:focus-visible {
   outline: 1px solid var(--copper-line);
   outline-offset: 1px;
+}
+
+/* ── 侧栏划线列表里的「查看名词 / 查看段落」（2026-11-30）──
+   只在侧栏那一处出现；工具条上那颗由 toolbarHtml 画，划线浮层里没有
+   独立浮窗（2026-12-01 作者定）。它是**动作按钮**：点开知识盒那篇笔记的
+   预览窗，不是把链接当成想法正文的一部分摆着。文案由语言包给。 */
+.bzs-kbviews {
+  margin-top: 8px;
+}
+
+.bzs-shell .bzs-kbview {
+  padding: 4px 10px;
+  /* 文字已经写着「查看名词」，不用底色再强调一遍（作者 2026-11-30）：
+     透明底 + 铜字；只有图标模式才用「微微发亮」表达已存。 */
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--copper);
+  font: 11.5px/1.4 var(--ui);
+  letter-spacing: .02em;
+}
+
+/* 段落是另一格：静态时文字退回中性，两条都存过时一眼分得开；
+   hover / 聚焦时统一转铜，那是「正在点这一颗」的反馈，不是常驻强调。 */
+.bzs-shell .bzs-kbview.is-passage {
+  color: var(--t2);
+}
+
+.bzs-shell .bzs-kbview:hover,
+.bzs-shell .bzs-kbview:focus-visible {
+  border-color: var(--copper-line);
+  background: var(--copper-soft);
+  color: var(--copper);
+}
+
+.bzs-shell .bzs-kbview:focus-visible {
+  outline: 1px solid var(--copper-line);
+  outline-offset: 1px;
+}
+
+/* 侧栏一行里：跟着列表密度走，窄一点。划线浮层里不出现这个块
+   （2026-12-01 作者定：浮层只留想法气泡与工具条）。 */
+.bzs-hlit .bzs-kbviews {
+  margin-top: 5px;
 }
 
 /* ── 工具条本体（S11）：划词与点划线共用这一枚 ──
@@ -1277,6 +1332,17 @@ body.theme-dark .bzs-tb .div {
    `.bzs-shell`，而气泡挂在 body 下、不在壳层里，套了前缀这条规则就永远不命中。 */
 .bzs-toolbar-tip.tooltip {
   z-index: calc(var(--z-toast) + 1);
+
+/* 图标模式 + 这一格已经存过（2026-11-30）：图标转铜色、外圈一道淡铜描边。
+   「微微发亮」而不是高亮——它只是提示这里能「查看」，不是当前打开的面板
+   （`.on` 那一档是实底 copper-soft，两者不抢）。只给名词 / 段落两颗。 */
+.bzs-tb.is-icon .bzs-sbtn.is-kb-done {
+  color: var(--copper);
+  box-shadow: inset 0 0 0 1px var(--copper-line);
+}
+
+.bzs-tb.is-icon .bzs-sbtn.is-kb-done:hover {
+  background: var(--copper-soft);
 }
 
 .bzs-tb .bzs-tbi {
@@ -1351,6 +1417,13 @@ body.theme-dark .bzs-tb-more {
   color: var(--vermilion);
 }
 
+/* 存过的名词 / 段落收在「⋯」里时，微亮落在菜单项的文字上（2026-11-30）：
+   手机默认只露三颗，这两颗常在这张菜单里——打开一看是铜色的「查看名词」，
+   就知道这条已经存过，点它是查看而不是再存一次。 */
+.bzs-tb-mi.is-kb-done {
+  color: var(--copper);
+}
+
 /* 点划线：工具条贴字，气泡在它上面（顺序见 .bzs-tb-stack） */
 .bzs-hltools-panel {
   align-items: center;
@@ -1368,12 +1441,17 @@ body.theme-dark .bzs-tb-more {
 
 /* AI 菜单 / 追问浮框同理（2026-11-16）：上面放不下、整块翻到划线下方时，
    工具条贴字、AI 面板从它下面展开——和想法气泡一个朝向。
-   手机上 AI 是遮罩弹窗，根本没有这一列，所以不分端。 */
-.bzs-ai-panel .bzs-tb-stack.is-down {
+
+   两条规则按端分开（2026-11-30）：桌面默认「菜单在上、工具条在下」，落到
+   下方时反转；手机默认「工具条在上、菜单在下」（菜单是二级菜单，贴着刚点的
+   那条工具条），落到上方时才反转。以前手机上 AI 是居中遮罩，没有这一列；
+   现在菜单也贴条了，两端的默认顺序不同，必须各写一条。 */
+.bzs-ai-panel .bzs-tb-stack.is-down,
+.bzs-ai-menu .bzs-tb-stack:not(.is-mobile).is-down {
   flex-direction: column-reverse;
 }
 
-.bzs-ai-menu .bzs-tb-stack.is-down {
+.bzs-ai-menu .bzs-tb-stack.is-mobile.is-up {
   flex-direction: column-reverse;
 }
 

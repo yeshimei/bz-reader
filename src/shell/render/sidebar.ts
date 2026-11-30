@@ -28,7 +28,7 @@ import { isTocItemActive, type TocActiveRef } from '../toc-active';
 import type { BuildProgress } from '../../data/portrait-build';
 import type { PortraitPlan, PortraitState } from '../../data/portrait';
 import { portraitEstimate } from './portrait';
-import { kbLinksHtml } from '../kb-links';
+import { kbViewButtonsHtml } from '../kb-links';
 import { esc, ico, icoNative, MAG } from './html';
 import {
   groupNotes,
@@ -259,7 +259,7 @@ function highlightsBody(rows: MarkRow[]): string {
             (m) => `<div class="bzs-hlit" style="--c:${m.css}" data-act="hljump" data-id="${esc(m.id)}" role="button" tabindex="0">
               <span class="tx"><i class="dot" style="background:${m.css}"></i>${esc(m.text)}</span>
               ${m.comment ? `<span class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></span>` : ''}
-              ${kbLinksHtml(m.kb)}
+              ${kbViewButtonsHtml(m.kb)}
               <button class="x" data-act="delmark" data-id="${esc(m.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button>
             </div>`,
           )

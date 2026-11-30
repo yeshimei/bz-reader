@@ -1413,9 +1413,9 @@ export const ZH = {
   'bz.noFolder': 'bz 里需要先配好文献文件夹，配好后再点一次',
   'tool.term': '存为名词',
   'tool.passage': '存为段落',
-  /* 存过之后那颗变「看」：同一个 data-act，动作表自己判断打开还是录入 */
-  'tool.termView': '看名词',
-  'tool.passageView': '看段落',
+  /* 存过之后那颗变「查看」：同一个 data-act，动作表自己判断打开还是录入 */
+  'tool.termView': '查看名词',
+  'tool.passageView': '查看段落',
   'kb.kind.term': '名词',
   'kb.kind.passage': '段落',
   'export.kb.term': '知识盒（名词）',

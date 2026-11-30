@@ -135,7 +135,7 @@ export function onlyForRegion(cfiRange?: string | null): readonly ToolbarAct[] |
 }
 
 /**
- * 已存过知识盒的那两颗：文案换成「看名词 / 看段落」。
+ * 已存过知识盒的那两颗：文案换成「查看名词 / 查看段落」。
  *
  * 动作名不变——同一个 data-act 由动作表自己判断「存过就打开、没存过就录入」；
  * 这里只负责把字换掉，所以旧 DOM、旧点击路径都不用重学。
@@ -375,7 +375,7 @@ export interface ToolbarHtmlInput extends ToolbarLayoutInput {
   /** 图标模式：只画图标，文案进视觉隐藏文本（挂载层再按 data-tip 挂气泡） */
   icon?: boolean;
   /**
-   * 这条划线已经存进知识盒的格子：对应按钮从「存为名词」变「看名词」。
+   * 这条划线已经存进知识盒的格子：对应按钮从「存为名词」变「查看名词」。
    *
    * 只影响文案，`data-act` 不变——动作表自己会判断「存过就打开」。
    */
@@ -445,7 +445,19 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
     return t(viewKey && input.kbDone?.[item.act as 'term' | 'passage'] ? viewKey : item.key);
   };
 
+  /**
+   * 这一格（名词 / 段落）是不是已经存进知识盒了。
+   *
+   * 类名、菜单项两处都靠它判断；判据写在一个地方，就不会出现「工具条微亮
+   * 了、⋯ 菜单里没亮」这种半截状态。
+   */
+  const kbDoneOf = (item: ToolbarItem): boolean =>
+    item.act === 'term' || item.act === 'passage' ? !!input.kbDone?.[item.act] : false;
+
   const btn = (item: ToolbarItem): string => {
+    /* 图标模式 + 这一格已经存过：按钮只剩一枚图标，光换 sr-only 文案
+       界面上看不出来。给它加一点铜色微亮（2026-11-30），扫一眼就知道
+       这里能「查看」。文字模式本身已经写着「查看名词」，再亮会花。 */
     const cls = [
       'bzs-sbtn',
       item.act === 'idea' ? 'pri' : '',
@@ -453,6 +465,7 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
       item.act === 'review' && input.reviewDue === 'overdue' ? 'is-overdue' : '',
       item.danger ? 'danger' : '',
       active === item.act ? 'on' : '',
+      input.icon && kbDoneOf(item) ? 'is-kb-done' : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -478,10 +491,16 @@ export function toolbarHtml(input: ToolbarHtmlInput): string {
       `<div class="bzs-tb-more" role="menu">${overflow
         .map(
           /* 菜单项保持文字：菜单里空间够，图标反而要多想一下 */
-          (item) =>
-            `<button type="button" class="bzs-tb-mi${item.danger ? ' danger' : ''}" data-act="${esc(
-              actOf(item.act),
-            )}"${attrs}>${esc(labelOf(item))}</button>`,
+          (item) => {
+            /* 存过的名词 / 段落进了「⋯」也要看得出来（2026-11-30）：
+               手机默认只露三颗，这两颗常在这张菜单里；微亮落在文字上。
+               和工具条本体同一条规矩：**只有图标模式**才亮——文字模式
+               按钮上已经写着「查看名词」，不需要再加铜色（作者 2026-11-30）。 */
+            const kbDoneItem = input.icon && kbDoneOf(item);
+            return `<button type="button" class="bzs-tb-mi${item.danger ? ' danger' : ''}${
+              kbDoneItem ? ' is-kb-done' : ''
+            }" data-act="${esc(actOf(item.act))}"${attrs}>${esc(labelOf(item))}</button>`;
+          },
         )
         .join('')}</div>`,
     );

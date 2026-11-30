@@ -351,3 +351,49 @@ describe('目录计数与剪藏本状态', () => {
     expect(html).toContain('data-state="unread"');
   });
 });
+
+/**
+ * 划线列表底部的「查看名词 / 查看段落」（2026-11-30）。
+ *
+ * 存过的划线有两处入口：文字工具条上那颗按钮，和侧栏这一条的最下面。
+ * 行首仍然只有笔色那一颗圆点——作者 2026-12-01 定稿：两枚点并排太挤，
+ * 「已存」由底部的按钮表达就够了。
+ */
+describe('划线列表 · 查看按钮与单颗笔色点', () => {
+  function withKb(kind: 'term' | 'passage', path = '文献/心流.md'): ReaderBook {
+    const b = book();
+    b.notes.highlights[0].kb = [{ kind, path, at: 1 }];
+    return b;
+  }
+
+  it('存过名词：最下面一颗「查看名词」，带 kbopen', () => {
+    const html = view({ tab: 'highlights' }, withKb('term'));
+    expect(html).toContain('data-act="kbopen"');
+    expect(html).toContain('data-path="文献/心流.md"');
+    expect(html).toContain('查看名词 · 心流');
+  });
+
+  it('存过段落：写「查看段落」', () => {
+    const html = view({ tab: 'highlights' }, withKb('passage', '文献/注意力.md'));
+    expect(html).toContain('查看段落 · 注意力');
+  });
+
+  it('按钮排在想法下面：这一条先原文、再想法、最后查看', () => {
+    const b = withKb('term');
+    b.notes.highlights[0].comment = '我的想法';
+    const html = view({ tab: 'highlights' }, b);
+    expect(html.indexOf('我的想法')).toBeLessThan(html.indexOf('查看名词'));
+  });
+
+  it('行首只有笔色那一颗圆点（不叠第二颗）', () => {
+    const html = view({ tab: 'highlights' }, withKb('term'));
+    const at = html.indexOf('<span class="tx">');
+    const tx = html.slice(at, html.indexOf('</span>', at));
+    expect(tx.match(/<i class="dot"/g)).toHaveLength(1);
+  });
+
+  it('没存过：不出现查看按钮', () => {
+    const html = view({ tab: 'highlights' });
+    expect(html).not.toContain('kbopen');
+  });
+});

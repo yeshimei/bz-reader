@@ -32,7 +32,7 @@ import {
   toolbarHtml,
 } from './text-toolbar';
 import { aiCardHtml, aiMessagesHtml, bookmarkDeleteHtml, footnoteCardHtml, ideaConfirmHtml, ideaFullHtml, markBubbleHtml, markDeleteBarHtml } from './reader-cards';
-import { HIGHLIGHT_COLORS } from '../data/notes';
+import { HIGHLIGHT_COLORS, savedHighlight } from '../data/notes';
 import { aiAsk } from '../data/ai';
 import type { ReaderBook } from '../data/schema';
 import { collectStats } from '../data/stats';
@@ -66,7 +66,7 @@ import { allBooks, getShellSource, liveBooks, shellPrefs, shellSettings } from '
 import { aiReady } from '../data/settings';
 import { renderAiMarkdown } from './ai-md';
 import { bzEmbedder, bzEntryReady } from '../data/bz-bridge';
-import { kbLinkOf } from '../data/kb-link';
+import { kbDoneOf } from '../data/kb-link';
 import { hydrateToolbarIcons } from './toolbar-icons';
 import {
   aiCardAppend,
@@ -680,11 +680,14 @@ function overlayHltools(markId?: string, bookId?: string): string {
        判断收在 onlyForRegion，想法框 / 书摘卡 / 删除确认共用同一条规则。 */
     only: onlyForRegion(mark.cfiRange),
     attrs: `data-id="${esc(mark.id)}" data-book="${esc(book.id)}"`,
-    kbDone: { term: !!kbLinkOf(mark.kb, 'term'), passage: !!kbLinkOf(mark.kb, 'passage') },
+    kbDone: kbDoneOf(mark.kb),
     icon: shellPrefs().toolbarStyle === 'icon',
   });
-  /* 想法为空、但有知识盒链接时气泡也要出：点划线的人可能就是来点那枚链接的 */
-  const bubble = mark.comment || mark.kb?.length ? markBubbleHtml(mark.comment ?? '', mark.kb, { markId: mark.id, bookId: book.id }) : '';
+  /* 划线浮层里只放「想法气泡 + 工具条」（2026-12-01 作者定）。
+     知识盒**独立浮窗**不在浮层里出现；工具条上那颗「查看名词」是允许的
+     ——它是入口本身，点它走知识盒预览。想法为空时不画气泡。 */
+  const comment = String(mark.comment ?? '');
+  const bubble = comment.trim() ? markBubbleHtml(comment, { markId: mark.id, bookId: book.id }) : '';
   const mobile = isMobileEnv();
   const stack = mobile ? `${toolbar}${bubble}` : `${bubble}${toolbar}`;
   return bareFloat(
@@ -854,6 +857,8 @@ function textDialog(inner: string): string {
  *
  * **手机**：正文单独进遮罩弹窗，工具条不参与。屏幕窄，一块地方只放得下
  * 一样；而且弹窗要能滚、要能被键盘顶起来，贴着字反而两头不讨好。
+ * 例外是 AI 的二级菜单（`stickToToolbar`，2026-11-30）：它必须贴着刚点的
+ * 那条工具条，所以手机上也走「工具条 + 面板」这一列，只是顺序相反。
  *
  * `acts` 跟着「有没有具体这条划线」走：有 markId 就是 hl*（删除、复制都有
  * 对象），没有就退回 sel*（刚划完的选区，此时不该出现删除）。
@@ -874,15 +879,32 @@ function textPanel(
      * 还会挡在刚摆好的卡片下面。定住那一刻就不再画它。
      */
     noToolbar?: boolean;
+    /**
+     * 手机上也贴着工具条（2026-11-30）。
+     *
+     * AI 的二级菜单要「放到文字工具条下面或上面」，不能屏幕居中；它是
+     * 少数需要和工具条叠成一列一起贴字的手机面板。其余文字面板（想法 /
+     * 书摘 / AI 对话）仍走居中弹窗：键盘、滚动都更适合一整屏。
+     */
+    stickToToolbar?: boolean;
   } = {},
 ): string {
-  if (isMobileEnv()) {
+  const mobile = isMobileEnv();
+  if (mobile && !opts.stickToToolbar) {
     return textDialog(`<div class="bzs-float is-dialog ${cls}" data-role="float">${body}</div>`);
   }
   const attrs = opts.markId ? `data-id="${esc(opts.markId)}" data-book="${esc(opts.bookId ?? '')}"` : '';
   const marked = opts.markId ? markById(opts.markId, opts.bookId)?.mark : undefined;
+  /* 划词进来时没有 markId，但这段字可能已经存过名词 / 段落：按 CFI 再找一次，
+     和 reader-view 的划词条用同一个 `savedHighlight`。少这一下，菜单旁边那条
+     工具条会写「存为名词」，点下去却走「已存在就打开」的分支——按钮在说谎。 */
+  const cfi = String(RT.sel?.cfiRange ?? '').trim();
+  const kbBook = cfi ? bookById(opts.bookId || getState().bookId || '') : undefined;
+  const saved = savedHighlight(kbBook, marked, cfi);
   const toolbar = toolbarHtml({
     marked: opts.marked ?? true,
+    /* 手机上这条工具条就是划词条的同款：三颗主路径 + 「⋯」 */
+    compact: mobile,
     color: opts.color,
     colors: HIGHLIGHT_COLORS,
     kb: can('ai') && bzEntryReady(getShellSource()?.app),
@@ -896,15 +918,18 @@ function textPanel(
        书摘 / AI / 存为名词 / 存为段落 / 复制都不该出现（2026-11-15 真机：
        框选写想法时下面那排又露全了）。普通划线不受影响。 */
     only: onlyForRegion(marked?.cfiRange),
-    kbDone: { term: !!kbLinkOf(marked?.kb, 'term'), passage: !!kbLinkOf(marked?.kb, 'passage') },
+    kbDone: kbDoneOf(saved?.kb),
     icon: shellPrefs().toolbarStyle === 'icon',
   });
   /* 外壳透明，底板交给 `${cls}-body`：工具条要露在卡片外面，
      不能跟卡片共用一个底——两层白底叠起来像套了个相框。 */
+  const panelBody = `<div class="bzs-panel-body ${cls}-body">${body}</div>`;
+  /* 两端的默认顺序相反（见 styles/overlay.css 的 is-up / is-down）：
+     桌面面板在上、工具条在下；手机工具条在上（贴着划线）、面板在下。
+     整块翻边时由 placeAnchored 加类反转。 */
+  const stack = mobile ? `${toolbar}${panelBody}` : `${panelBody}${toolbar}`;
   return bareFloat(
-    `<div class="bzs-tb-stack"><div class="bzs-panel-body ${cls}-body">${body}</div>${
-      opts.noToolbar ? '' : toolbar
-    }</div>`,
+    `<div class="bzs-tb-stack${mobile ? ' is-mobile' : ''}">${opts.noToolbar ? panelBody : stack}</div>`,
     /* `cls` 同时挂在浮层上：样式要按「里面装的是哪张卡」分支
        （AI 卡要内部滚动），用类名比 `:has()` 便宜得多。 */
     `${cls} has-stack`,
@@ -954,11 +979,12 @@ function overlayAi(markId?: string, bookId?: string): string {
       color: markId ? markById(markId, bookId)?.mark.color : undefined,
     };
     if (menu) {
-      html = textPanel(
-        aiMenuHtml(shellPrefs().toolbarStyle === 'icon' ? 'icon' : 'text'),
-        'bzs-ai-menu',
-        opts,
-      );
+      /* 手机上这五项菜单也贴着工具条（2026-11-30），不再居中弹窗：
+         `stickToToolbar` 让手机走「工具条 + 菜单」那一列。 */
+      html = textPanel(aiMenuHtml(shellPrefs().toolbarStyle === 'icon' ? 'icon' : 'text'), 'bzs-ai-menu', {
+        ...opts,
+        stickToToolbar: true,
+      });
     } else {
       /* 定住后工具条撤掉（2026-11-16）：卡片已经是独立窗口，工具条再挂着
          既分家又挡正文。手机上那边本来就没有工具条，也一并收起。 */

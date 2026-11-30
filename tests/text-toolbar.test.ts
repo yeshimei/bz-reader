@@ -327,30 +327,30 @@ describe('toolbarHtml · 知识库两颗的 data-act', () => {
 });
 
 /**
- * 已经存过的两颗：**文案变成「看名词 / 看段落」，动作名不变**。
+ * 已经存过的两颗：**文案变成「查看名词 / 查看段落」，动作名不变**。
  *
  * 动作名不变是刻意的：同一个 data-act 在动作表里自己判断「存过就打开、没存过就录入」，
  * 这样旧 DOM、旧点击路径都不需要重学一遍；按钮上换的只是字。
  */
 describe('toolbarHtml · 存过之后变「看」', () => {
-  it('存过名词：那颗写「看名词」，另一颗照旧', () => {
+  it('存过名词：那颗写「查看名词」，另一颗照旧', () => {
     const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, kbDone: { term: true } });
-    expect(labels(html)).toContain('看名词');
+    expect(labels(html)).toContain('查看名词');
     expect(labels(html)).toContain('存为段落');
     expect(html).toContain('data-act="hlterm"');
   });
 
-  it('存过段落：那颗写「看段落」', () => {
+  it('存过段落：那颗写「查看段落」', () => {
     const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, kbDone: { passage: true } });
-    expect(labels(html)).toContain('看段落');
+    expect(labels(html)).toContain('查看段落');
     expect(labels(html)).toContain('存为名词');
     expect(html).toContain('data-act="hlpassage"');
   });
 
   it('两颗都存过：两颗都变「看」', () => {
     const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, kbDone: { term: true, passage: true } });
-    expect(labels(html)).toContain('看名词');
-    expect(labels(html)).toContain('看段落');
+    expect(labels(html)).toContain('查看名词');
+    expect(labels(html)).toContain('查看段落');
     expect(labels(html)).not.toContain('存为名词');
   });
 
@@ -362,14 +362,14 @@ describe('toolbarHtml · 存过之后变「看」', () => {
       acts: MARK_ACTS,
       kbDone: { term: true },
     });
-    expect(menuLabels(html)).toEqual(['看名词', '存为段落']);
+    expect(menuLabels(html)).toEqual(['查看名词', '存为段落']);
   });
 
   it('没存过时一颗都不变（老样子）', () => {
     const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS });
     expect(labels(html)).toContain('存为名词');
     expect(labels(html)).toContain('存为段落');
-    expect(labels(html)).not.toContain('看名词');
+    expect(labels(html)).not.toContain('查看名词');
   });
 });
 
@@ -428,6 +428,80 @@ describe('toolbarHtml · 图标模式', () => {
       expect(item.icon, item.act).toBeTruthy();
     }
     expect(DELETE_ITEM.icon).toBeTruthy();
+  });
+});
+
+/**
+ * 图标模式（2026-11-30）：存过之后按钮只剩一枚图标，文案进 sr-only——
+ * 界面上看不出「这一格已经有东西了」。存过的名词 / 段落各给自己的图标
+ * 加一点铜色微亮，扫一眼就知道这里可以查看、不是再次录入。
+ *
+ * 断言的是 `is-kb-done` 这个类：它没有可观察的行为，唯一作用就是给 CSS
+ * 一个钩子；node 里没有布局可测，类名就是这条契约本身。
+ */
+describe('toolbarHtml · 图标模式下「已存」微亮', () => {
+  const markedAct = (html: string, act: string): boolean =>
+    new RegExp(`class="[^"]*is-kb-done[^"]*" data-act="${act}"`).test(html);
+
+  it('存过名词：名词那颗微亮，段落那颗照旧', () => {
+    const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, icon: true, kbDone: { term: true } });
+    expect(markedAct(html, 'hlterm')).toBe(true);
+    expect(markedAct(html, 'hlpassage')).toBe(false);
+    expect(html).toContain('<span class="bzs-sr-only">查看名词</span>');
+  });
+
+  it('存过段落：段落那颗微亮', () => {
+    const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, icon: true, kbDone: { passage: true } });
+    expect(markedAct(html, 'hlpassage')).toBe(true);
+    expect(html).toContain('<span class="bzs-sr-only">查看段落</span>');
+  });
+
+  it('两颗都存过：两颗都微亮', () => {
+    const html = toolbarHtml({
+      marked: true,
+      kb: true,
+      acts: MARK_ACTS,
+      icon: true,
+      kbDone: { term: true, passage: true },
+    });
+    expect(markedAct(html, 'hlterm')).toBe(true);
+    expect(markedAct(html, 'hlpassage')).toBe(true);
+  });
+
+  it('没存过：一颗都不亮', () => {
+    const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, icon: true });
+    expect(html).not.toContain('is-kb-done');
+  });
+
+  /* 手机默认只露三颗，名词 / 段落常年在「⋯」里跑不到上面那条规则——
+     菜单项本身也要看得出「已存」，否则默认布局下微亮等于没做。 */
+  it('图标模式 + 收进「⋯」的已存按钮：菜单项也微亮', () => {
+    const html = toolbarHtml({
+      marked: true,
+      kb: true,
+      narrow: true,
+      acts: MARK_ACTS,
+      icon: true,
+      kbDone: { term: true },
+    });
+    expect(menuLabels(html)).toEqual(['查看名词', '存为段落']);
+    expect(html).toMatch(/class="bzs-tb-mi is-kb-done" data-act="hlterm"/);
+    expect(html).toMatch(/class="bzs-tb-mi" data-act="hlpassage"/);
+  });
+
+  /* 文字模式：按钮上已经写着「查看名词」，菜单项同样不加铜色——
+     强调只属于图标模式（作者 2026-11-30 的口径）。 */
+  it('文字模式收进「⋯」：只换文案，不加微亮', () => {
+    const html = toolbarHtml({ marked: true, kb: true, narrow: true, acts: MARK_ACTS, kbDone: { term: true } });
+    expect(menuLabels(html)).toEqual(['查看名词', '存为段落']);
+    expect(html).not.toContain('is-kb-done');
+  });
+
+  /* 文字模式下按钮本身已经写着「查看名词」，再加一层底色整排会花。 */
+  it('文字模式不加微亮，只换文案', () => {
+    const html = toolbarHtml({ marked: true, kb: true, acts: MARK_ACTS, kbDone: { term: true } });
+    expect(html).not.toContain('is-kb-done');
+    expect(labels(html)).toContain('查看名词');
   });
 });
 
