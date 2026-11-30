@@ -11,9 +11,7 @@
  * 想法 470/12、确认条 470/10、划线气泡 430/10。
  */
 
-import type { KbLink } from '../data/schema';
 import { t, type MsgKey } from '../i18n';
-import { kbLinksHtml } from './kb-links';
 import {
   aiFloatMessages,
   type AiBubble,
@@ -278,9 +276,9 @@ export function ideaConfirmHtml(): string {
  * 只显示想法本身：原文就在屏幕上那段高亮里，再抄一遍是纯噪音。
  * 气泡在上、换色胶囊在下（见 text-toolbar.ts）。
  *
- * 2026-11-08 起多一行知识盒标签：存过名词 / 段落的那条划线，这里显示成
- * 一枚可点按钮（`data-act="kbopen"`）。想法为空、只有链接时气泡照样出现——
- * 用户点划线就是想找那条链接，不能因为没写想法就把它藏掉。
+ * 知识盒**不进这张气泡**（2026-12-01 作者定）：存过名词 / 段落的那条划线，
+ * 查看入口只在文字工具条与侧栏划线列表；气泡里放一行「查看名词」会让人
+ * 以为名词被写进了想法。想法为空时这张卡根本不画（调用方按 comment 判断）。
  *
  * 2026-11-09 起版式照脚注卡走：左侧一枚「想」字小印（CSS 的 ::before，
  * 与「注」同一套），正文单独一块可滚区。500 / 1000 字的想法只在气泡里
@@ -306,11 +304,21 @@ export interface MarkBubbleOpts {
   bookId?: string;
 }
 
-export function markBubbleHtml(comment: string, kb?: KbLink[], opts: MarkBubbleOpts = {}): string {
+/**
+ * 想法气泡：**只放用户自己写的那段字**（2026-12-01）。
+ *
+ * 知识盒的「查看名词 / 查看段落」曾经塞在这张气泡的最下面；气泡带「想」印章，
+ * 用户看到就以为「存名词把内容写进了想法」。现在它是气泡外面独立的一行，
+ * 由 overlay 的 hltools 那一列摆位——想法和知识盒彻底分开。
+ */
+export function markBubbleHtml(comment: string, opts: MarkBubbleOpts = {}): string {
   const idea = comment ? esc(comment) : '';
+  /* 没有想法就没有这张卡：调用方已经按 comment 判断过，这里再守一道，
+     免得有人直接调它拿到一张只有「想」印章的空壳。 */
+  if (!idea.trim()) return '';
   /* 没有 markId 就不给出口：按钮点下去不知道该开哪一条 */
-  const long = !!idea && ideaNeedsExpand(comment) && !!opts.markId;
-  const body = `<div class="scroll">${idea ? `<div class="tx">${idea}</div>` : ''}${kbLinksHtml(kb)}</div>`;
+  const long = ideaNeedsExpand(comment) && !!opts.markId;
+  const body = `<div class="scroll"><div class="tx">${idea}</div></div>`;
   const foot = long
     ? `<div class="foot"><button type="button" class="bzs-idea-more" data-act="ideaexpand" data-id="${esc(
         opts.markId ?? '',

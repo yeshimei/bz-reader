@@ -25,6 +25,7 @@ import {
   colorCss,
   highlightsOf,
   findHighlight,
+  savedHighlight,
   toggleBookmark,
 } from '../data/notes';
 import { beginReadthrough } from '../data/reading-log';
@@ -5208,9 +5209,9 @@ export class ReaderView extends ItemView {
     const book = this.book;
     const marked = live && book ? findHighlight(book, live) : undefined;
     /* 划词时 `marked` 是空的（选中不落线），可这段字可能已经存过名词/段落：
-       按 CFI 再找一次，那两颗才会写「看名词 / 看段落」。以前只看 marked，
+       按 CFI 再找一次，那两颗才会写「查看名词 / 查看段落」。以前只看 marked，
        刚存完再选中同一段，按钮还写「存为名词」，点下去却打开了笔记。 */
-    const saved = marked ?? (book && info.cfiRange ? findHighlight(book, info.cfiRange) : undefined);
+    const saved = savedHighlight(book, marked, info.cfiRange);
     /* 划词时色点也要亮出「当前用哪个色」：设置页那行和这里读的是同一份
        state.pen。以前只按 marked 判，划词时四个色点都不亮，用户看不出
        上次选的颜色还记着。点已有划线时仍按那条线的颜色亮。 */
@@ -5241,7 +5242,7 @@ export class ReaderView extends ItemView {
            矩形的颜色从色点改（点色点即划线，落盘走 `pdf/<页>/r=…` 定位串，渲染时
            直接画矩形）。书摘 / AI / 存为名词 / 存为段落都要原文，一颗都不出现。 */
         only: info.region ? REGION_ACTS : undefined,
-        /* 存的这本划线已经存过名词 / 段落：那两颗显示成「看名词 / 看段落」 */
+        /* 存的这本划线已经存过名词 / 段落：那两颗显示成「查看名词 / 查看段落」 */
         kbDone: kbDoneOf(saved?.kb),
         /* 已经在计划里的划线：按钮按下次复习日期显示「去复习 / 已排期」 */
         reviewPlanned: reviewReady && !!live && markReviewPlanned(book?.id, live),

@@ -7,6 +7,7 @@ import {
   findHighlight,
   removeHighlight,
   removeHighlights,
+  savedHighlight,
   setHighlightComment,
   setHighlightKb,
   toggleBookmark,
@@ -158,5 +159,33 @@ describe('批量删除（标注多选的操作面）', () => {
     book.updatedAt = 1;
     removeHighlights(book, new Set([a.id]));
     expect(book.updatedAt).toBeGreaterThan(1);
+  });
+});
+
+/**
+ * 划词入口认哪条线（2026-11-30）：`marked` 与按 CFI 兜底合成一处。
+ *
+ * reader-view 的划词条与 overlay 里那条工具条共用它——两边判据一旦分叉，
+ * 「刚存完再选中同一段」就会一边写「查看」、另一边还写「存为」。
+ */
+describe('savedHighlight · 划词入口认哪条线', () => {
+  it('给了 marked 就直接用它，不再按 CFI 找', () => {
+    const book = oldBook();
+    const h = addHighlight(book, { text: '划线', cfiRange: 'cfi-a' });
+    expect(savedHighlight(book, h, 'cfi-b')).toBe(h);
+  });
+
+  it('没有 marked 时按 CFI 找回同一条', () => {
+    const book = oldBook();
+    const h = addHighlight(book, { text: '划线', cfiRange: 'cfi-a' });
+    expect(savedHighlight(book, undefined, 'cfi-a')?.id).toBe(h.id);
+  });
+
+  it('两样都对不上就是空（按钮照旧写「存为」）', () => {
+    const book = oldBook();
+    addHighlight(book, { text: '划线', cfiRange: 'cfi-a' });
+    expect(savedHighlight(book, undefined, 'cfi-x')).toBeUndefined();
+    expect(savedHighlight(book, undefined, '')).toBeUndefined();
+    expect(savedHighlight(undefined, undefined, 'cfi-a')).toBeUndefined();
   });
 });

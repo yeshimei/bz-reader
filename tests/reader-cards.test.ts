@@ -220,14 +220,14 @@ describe('markBubbleHtml · 划线气泡', () => {
  */
 describe('markBubbleHtml · 长想法与展开全文', () => {
   it('短想法不出现「展开全文」', () => {
-    const html = markBubbleHtml('一句话', undefined, { markId: 'm1', bookId: 'b1' });
+    const html = markBubbleHtml('一句话', { markId: 'm1', bookId: 'b1' });
     expect(html).not.toContain('ideaexpand');
     expect(html).not.toContain('is-long');
   });
 
   it('超过上限的想法带一枚「展开全文」，并记住是哪条标注', () => {
     const long = '长'.repeat(IDEA_BUBBLE_MAX_CHARS + 1);
-    const html = markBubbleHtml(long, undefined, { markId: 'm1', bookId: 'b1' });
+    const html = markBubbleHtml(long, { markId: 'm1', bookId: 'b1' });
 
     expect(html).toContain('is-long');
     expect(html).toContain('data-act="ideaexpand"');
@@ -258,29 +258,30 @@ describe('ideaFullHtml · 只读全文', () => {
 });
 
 /**
- * 知识盒链接（2026-11-08）：气泡里单独一行可点标签，不再混进想法正文。
+ * 想法气泡只装想法（2026-12-01 作者定）。
  *
- * 用户原话是「正常显示而不是纯文本，点击可以打开对应笔记」——所以这里要的是
- * 一枚带 data-act 的按钮，不是 `[[…]]` 那几个字符。
+ * 上一版把知识盒的「查看名词 / 查看段落」塞在气泡最下面；气泡带「想」印章，
+ * 用户看到就以为「存名词把内容写进了想法」。现在按钮是气泡外面单独的一行
+ * （见 text-panel-stack 的用例），气泡里永远只有用户自己写的字。
  */
-describe('markBubbleHtml · 知识盒标签', () => {
-  it('没有链接：输出里没有 kbopen，也没有多余的空行容器', () => {
-    const html = markBubbleHtml('想法');
+describe('markBubbleHtml · 气泡只放想法', () => {
+  it('想法里有字就渲染这段字，不出现知识盒入口', () => {
+    const html = markBubbleHtml('只写想法', { markId: 'm1' });
+    expect(html).toContain('只写想法');
     expect(html).not.toContain('kbopen');
-    expect(html).toContain('想法');
+    expect(html).not.toContain('查看名词');
   });
 
-  it('存过名词：带一枚可点标签（类型 + 笔记名 + 路径）', () => {
-    const html = markBubbleHtml('想法', [{ kind: 'term', path: '文献/心流.md', at: 1 }]);
-    expect(html).toContain('data-act="kbopen"');
-    expect(html).toContain('data-path="文献/心流.md"');
-    expect(html).toContain('心流');
-    expect(html).toContain('名词');
+  it('长想法仍给「展开全文」出口', () => {
+    const long = '很长的想法。'.repeat(40);
+    const html = markBubbleHtml(long, { markId: 'm1' });
+    expect(html).toContain('bzs-idea-more');
+    expect(html).toContain('ideaexpand');
   });
 
-  it('只有链接、没有想法：气泡仍显示这一行', () => {
-    const html = markBubbleHtml('', [{ kind: 'passage', path: '文献/注意力.md', at: 1 }]);
-    expect(html).toContain('data-act="kbopen"');
-    expect(html).toContain('段落');
+  it('空想法 / 纯空白：不画卡（调用方按 comment 判断，这里也守住）', () => {
+    expect(markBubbleHtml('')).toBe('');
+    expect(markBubbleHtml('   ')).toBe('');
+    expect(markBubbleHtml('')).not.toContain('bzs-mark-bubble');
   });
 });

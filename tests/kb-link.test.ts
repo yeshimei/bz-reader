@@ -5,7 +5,7 @@ import { kbDoneOf, kbLinkLabel, kbLinkOf, upsertKbLink, type KbLink } from '../s
  * 知识盒双链：**存在划线自己身上，不写进想法**。
  *
  * 一条划线最多两格：名词一格、段落一格。同一格再存一次（比如名词笔记改了名
- * 又存一遍）是替换，不是叠加——否则工具条上会同时出现两个「看名词」。
+ * 又存一遍）是替换，不是叠加——否则工具条上会同时出现两个「查看名词」。
  */
 const term = (path: string, at = 1): KbLink => ({ kind: 'term', path, at });
 const passage = (path: string, at = 2): KbLink => ({ kind: 'passage', path, at });
@@ -63,13 +63,13 @@ describe('kbLinkLabel · 显示名', () => {
 });
 
 /**
- * 按钮文案：这一格存过就该写「看名词 / 看段落」。
+ * 按钮文案：这一格存过就该写「查看名词 / 查看段落」。
  *
  * 不按 `RT.selMarkId` 判：划词时那个是空的（选中不落线），刚存完名词再选中
  * 同一段，按钮还写「存为名词」，点下去却打开了笔记——按钮在说谎。
  */
-describe('kbDoneOf · 两颗按钮该不该变「看」', () => {
-  it('都存过：两颗都变「看」', () => {
+describe('kbDoneOf · 两颗按钮该不该变「查看」', () => {
+  it('都存过：两颗都变「查看」', () => {
     const list = [...upsertKbLink([], term('文献/心流.md')), ...upsertKbLink([], passage('文献/注意力.md'))];
     expect(kbDoneOf(list)).toEqual({ term: true, passage: true });
   });
@@ -78,7 +78,7 @@ describe('kbDoneOf · 两颗按钮该不该变「看」', () => {
     expect(kbDoneOf([term('a.md')])).toEqual({ term: true, passage: false });
   });
 
-  it('空 / 没存过：都不是「看」', () => {
+  it('空 / 没存过：都不是「查看」', () => {
     expect(kbDoneOf(undefined)).toEqual({ term: false, passage: false });
     expect(kbDoneOf([])).toEqual({ term: false, passage: false });
   });

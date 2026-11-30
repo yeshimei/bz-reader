@@ -175,6 +175,23 @@ export function findHighlight(book: ReaderBook, idOrCfi: string): Highlight | un
 }
 
 /**
+ * 划词入口的「这一段到底是哪条划线」。
+ *
+ * 先认已经查到的 `marked`，没有再按 CFI 兜一次。两处调用必须同源：
+ * reader-view 的划词条与 overlay 里那条工具条——否则「刚存完再选中同一段」
+ * 会在一边写「查看」、另一边还写「存为」，按钮点下去的行为也对不上。
+ */
+export function savedHighlight(
+  book: ReaderBook | null | undefined,
+  marked: Highlight | undefined,
+  cfiRange?: string | null,
+): Highlight | undefined {
+  if (marked) return marked;
+  const cfi = String(cfiRange ?? '').trim();
+  return book && cfi ? findHighlight(book, cfi) : undefined;
+}
+
+/**
  * 落一条线，同位置已有就复用（2026-11-10）。
  *
  * 「双链 / 存为名词 / 存为段落」点下去要顺手标出这段字，可用户可能**已经**
@@ -209,7 +226,7 @@ export function setHighlightComment(book: ReaderBook, id: string, comment: strin
  * 记一条知识盒链接（2026-11-08）。
  *
  * 与想法分家：**不碰 `comment`**。名词 / 段落各一格，同类型再存是替换——
- * 名词笔记改名后再存一次，不该同时出现两个「看名词」。
+ * 名词笔记改名后再存一次，不该同时出现两个「查看名词」。
  *
  * 空路径也返回 true（动作本身成功，只是没有东西可写），由 upsertKbLink 保住旧链接。
  */

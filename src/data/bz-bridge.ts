@@ -262,7 +262,7 @@ export function bzEntryReady(app: App | null | undefined): boolean {
  * 知识盒有没有「按路径打开预览」这个出口（bz 1.42+）。
  *
  * 与 bzEntryReady 分开：录入和打开是两件事，老版本 bz 能存不能放，
- * 界面据此决定「看名词」是开弹窗还是打开笔记。
+ * 界面据此决定「查看名词」是开弹窗还是打开笔记。
  */
 export function bzPreviewReady(app: App | null | undefined): boolean {
   return typeof probeBz(app).knowledge?.openPreview === 'function';

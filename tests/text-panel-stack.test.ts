@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { overlayHtml } from '../src/shell/overlay';
+import { RT } from '../src/shell/runtime';
 import { DEFAULT_SHELL_STATE, setState } from '../src/shell/state';
 import { setShellSource, type ShellSource } from '../src/shell/source';
 import { DEFAULT_SETTINGS } from '../src/data/settings';
@@ -10,10 +11,11 @@ import { makeApp, makeStore, testBook } from './helpers/plugin-harness';
 /**
  * 工具条合并后的浮层形状（S11 定稿）。
  *
- * 定下来的四件事，每一条在这里都有一个断言：
+ * 定下来的几件事，每一条在这里都有一个断言：
  *   1. 桌面点划线：想法气泡在**上**、工具条在**下**，整块再贴到划线上面；
  *   2. 桌面想法 / 书摘 / AI：正文在上、同一枚工具条在下，工具条不因换面板而换位置；
- *   3. 手机：不摆工具条、也不摆想法气泡，面板独立成遮罩弹窗（不跟工具条走）；
+ *   3. 手机：面板独立成遮罩弹窗（不跟工具条走）；例外是 AI 的二级菜单——
+ *      它要贴着刚点的工具条，手机上也叠成「工具条 + 菜单」一列（2026-11-30）；
  *   4. 手机删除确认与书摘 / AI 同一张遮罩弹窗，桌面维持原来的浮卡。
  *
  * 只断言「有没有这一块、谁在谁前面」，不断言具体 class 拼写之外的东西。
@@ -37,13 +39,28 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
 
 afterEach(() => {
   flags.mobile = false;
+  RT.sel = null;
   setShellSource(null);
   setState({ ...DEFAULT_SHELL_STATE });
 });
 
-function install(books: unknown[]): void {
+function install(books: unknown[], withBz = false): void {
+  const app = makeApp();
+  /* 知识盒两颗只在 bz 门面就绪时出现。这组测试里要验它们的文案，
+     所以按需给一份最小门面；不传的用例保持「没装 bz」。 */
+  if (withBz) {
+    (app as unknown as Record<string, unknown>).plugins = {
+      plugins: {
+        bz: {
+          manifest: { version: '9.9.9' },
+          knowledge: { openTermNote: () => undefined, openPassageNote: () => undefined },
+        },
+      },
+      manifests: { bz: { version: '9.9.9' } },
+    };
+  }
   setShellSource({
-    app: makeApp(),
+    app,
     repo: {
       all: () => books,
       byId: (id: string) => (books as Array<{ id: string }>).find((b) => b.id === id),
@@ -206,14 +223,93 @@ describe('AI 落到下方：工具条在上、面板在下', () => {
     expect(html.indexOf('bzs-aimenu')).toBeLessThan(html.indexOf('class="bzs-tb"'));
   });
 
-  it('样式：AI 那一列认 is-down，落到下方时反转', () => {
+  /* 翻转只发生在真实布局里（node 测不到行高与翻边结果），这里锁的是
+     「哪一端认哪个类」这条契约——CSS 是它唯一的落点，master 上这条测试
+     已经按同样方式写过，所以沿用 readFileSync 而不是硬造 DOM。 */
+  it('样式：桌面落在下方反转，手机落在上方反转', () => {
     const css = readFileSync(new URL('../src/shell/styles/overlay.css', import.meta.url), 'utf8');
     const flat = css.replace(/\s+/g, ' ');
-    for (const cls of ['.bzs-ai-panel', '.bzs-ai-menu']) {
-      const at = flat.indexOf(`${cls} .bzs-tb-stack.is-down`);
-      expect(at, cls).toBeGreaterThan(-1);
-      expect(flat.slice(at, at + 80), cls).toContain('column-reverse');
+    const at = flat.indexOf('.bzs-ai-panel .bzs-tb-stack.is-down');
+    expect(at).toBeGreaterThan(-1);
+    expect(flat.slice(at, at + 160)).toContain('column-reverse');
+    /* 桌面默认「菜单在上、工具条在下」：落到下方时反转。
+       手机默认「工具条在上、菜单在下」：落到上方时才反转。
+       两条必须分开写，否则手机落在下方会跟着桌面规则一起翻。 */
+    expect(flat).toContain('.bzs-ai-menu .bzs-tb-stack:not(.is-mobile).is-down');
+    expect(flat).toContain('.bzs-ai-menu .bzs-tb-stack.is-mobile.is-up');
+  });
+});
+
+/**
+ * 手机上的 AI 菜单（2026-11-30）：以前走遮罩弹窗、落在屏幕正中，离刚点的
+ * 工具条很远。现在和桌面一样贴条——工具条在上、五项菜单从它下面展开，
+ * 下方放不下就翻到上方（顺序交给 is-up 反转）。
+ *
+ * 只改菜单；选了某一项之后的 AI 对话卡仍是居中的整屏弹窗。
+ */
+describe('手机：AI 菜单贴工具条，不居中', () => {
+  function menuHtml(): string {
+    flags.mobile = true;
+    const { book, markId } = marked();
+    install([book]);
+    setState({
+      ...DEFAULT_SHELL_STATE,
+      bookId: 'b1',
+      overlay: { kind: 'ai', menu: true, text: '划线原文一段', bookId: 'b1', markId },
+    });
+    return overlayHtml();
+  }
+
+  it('不压遮罩、不是居中弹窗', () => {
+    const html = menuHtml();
+    expect(html).not.toContain('bzs-scrim');
+    expect(html).not.toContain('is-dialog');
+  });
+
+  it('工具条与菜单叠成一列：工具条在前（贴着划线），菜单在后', () => {
+    const html = menuHtml();
+    expect(html).toContain('bzs-aimenu');
+    expect(html).toContain('class="bzs-tb"');
+    expect(html.indexOf('class="bzs-tb"')).toBeLessThan(html.indexOf('bzs-aimenu'));
+    /* 手机默认顺序靠这个标记区分：翻到划线上方时才反转 */
+    expect(html).toContain('class="bzs-tb-stack is-mobile"');
+  });
+
+  it('五项菜单一项不少，仍是同一份数据', () => {
+    const html = menuHtml();
+    for (const task of ['explain', 'translate', 'summarize', 'follow', 'book']) {
+      expect(html, task).toContain(`data-task="${task}"`);
     }
+  });
+
+  it('手机上的工具条用手机布局（三颗主路径 + ⋯）', () => {
+    const html = menuHtml();
+    expect(html).toContain('data-act="more"');
+  });
+
+  /* 从划词进来没有 markId：这段字可能已经存过名词。判据要和 showSelbar /
+     knowledgeEntry 一样按 CFI 找，不能只看 markId——否则按钮写「存为名词」，
+     点下去却走「已存在就打开」的分支。 */
+  it('从划词打开菜单、这段已按 CFI 存过：工具条写「查看名词」', () => {
+    flags.mobile = true;
+    const { book } = marked();
+    book.notes.highlights[0].kb = [{ kind: 'term', path: '文献/心流.md', at: 1 }];
+    install([book], true);
+    RT.sel = {
+      anchor: { left: 0, top: 0, width: 10, height: 10 },
+      text: '划线原文一段',
+      bookId: 'b1',
+      chapterTitle: '第一章',
+      cfiRange: 'cfi1',
+    };
+    setState({
+      ...DEFAULT_SHELL_STATE,
+      bookId: 'b1',
+      overlay: { kind: 'ai', menu: true, text: '划线原文一段', bookId: 'b1' },
+    });
+    const html = overlayHtml();
+    expect(html).toContain('查看名词');
+    expect(html).not.toContain('存为名词');
   });
 });
 
@@ -412,5 +508,39 @@ describe('想法全文：单独一张只读弹窗', () => {
       overlay: { kind: 'ideaall', markId: 'gone', bookId: 'b1' },
     });
     expect(overlayHtml()).toContain('找不到这条标注');
+  });
+});
+
+
+/**
+ * 划线浮层里不出现知识的独立浮窗（2026-12-01 作者定）。
+ *
+ * 「查看名词 / 查看段落」只出现在文字工具条与侧栏划线列表；浮层里多一张
+ * 小卡、或者把按钮塞进带「想」印章的气泡，都会被读成「名词写进了想法」。
+ * 工具条上那颗是入口本身，允许出现。
+ */
+describe('划线浮层：不出现知识盒查看浮窗', () => {
+  it('没有想法、只有链接：不画「想」气泡，也不出现独立查看浮窗', () => {
+    flags.mobile = true;
+    const { book, markId } = marked();
+    book.notes.highlights[0].kb = [{ kind: 'term', path: '文献/心流.md', at: 1 }];
+    install([book], true);
+    const html = render('hltools', markId);
+    expect(html).not.toContain('bzs-mark-bubble');
+    expect(html).not.toContain('bzs-kbviews');
+  });
+
+  it('有想法 + 链接：气泡里只有想法，查看按钮不进气泡', () => {
+    const { book, markId } = marked('我的想法');
+    book.notes.highlights[0].kb = [{ kind: 'term', path: '文献/心流.md', at: 1 }];
+    install([book], true);
+    const html = render('hltools', markId);
+    /* 气泡是三层 div：bubble > scroll > tx；整块里不许出现知识盒字样 */
+    const bubble = html.match(/<div class="bzs-mark-bubble[^"]*">[\s\S]*?<\/div><\/div><\/div>/)?.[0] ?? '';
+    expect(bubble).toContain('我的想法');
+    expect(bubble).not.toContain('查看名词');
+    expect(bubble).not.toContain('kbopen');
+    /* 入口仍在工具条上（点它才走知识盒预览） */
+    expect(html).toContain('data-act="hlterm"');
   });
 });
