@@ -112,3 +112,26 @@ describe('书摘卡「存笔记」（A-10）', () => {
     expect(md).not.toContain('<!-- bz-reader:export -->');
   });
 });
+
+describe('编辑书籍信息的返回目标（R17）', () => {
+  it('从详情点编辑进来的，点「取消」回详情，不是掉回书架', () => {
+    installSource({ books: [testBook('b1', '书')] });
+    setState({
+      ...DEFAULT_SHELL_STATE,
+      overlay: { kind: 'editmeta', bookId: 'b1', back: { kind: 'detail', bookId: 'b1' } },
+    });
+
+    dispatchAction('close', el());
+
+    expect(getState().overlay?.kind).toBe('detail');
+  });
+
+  it('书卡右键进编辑（没有返回目标）的，取消后直接关', () => {
+    installSource({ books: [testBook('b1', '书')] });
+    setState({ ...DEFAULT_SHELL_STATE, overlay: { kind: 'editmeta', bookId: 'b1' } });
+
+    dispatchAction('close', el());
+
+    expect(getState().overlay).toBeNull();
+  });
+});

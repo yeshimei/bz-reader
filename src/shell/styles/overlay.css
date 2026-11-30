@@ -3165,6 +3165,14 @@ textarea.idea:focus {
   line-height: 1.8;
 }
 
+/* 编辑弹层的两条提醒：待还原 / 有未保存修改（2026-11-30） */
+.bzs-meta2-warn {
+  margin: 8px 0 0;
+  color: var(--vermilion);
+  font-size: 11.5px;
+  line-height: 1.8;
+}
+
 .bzs-meta2-reset {
   padding: 0;
   border: none;

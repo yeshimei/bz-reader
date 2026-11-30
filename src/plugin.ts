@@ -36,6 +36,7 @@ import { ReaderStore, verifyCopiedJson } from './data/store';
 import { backupFileName, buildBackup, parseBackup, replaceWithBackup } from './data/backup';
 import { pickJsonFile } from './core/file-pick';
 import { copyTree, dirHasFiles, findDataDirs, removeTree } from './data/migrate';
+import { remapCoverPathsAfterMove } from './data/cover-name';
 import { planMove } from './core/move-plan';
 import { collectDataDirCandidates, pickDataDir } from './core/data-dir-pick';
 import { normalizePrefs, pickPrefs, type ReaderPrefs } from './data/prefs';
@@ -1237,11 +1238,11 @@ export function createPlugin(cfg: PluginConfig) {
         /* 封面缓存写在旧数据目录的 `covers/` 里，迁移完那些 `meta.coverPath`
            全是死路径：书架自己还能重解，外部（bz 书库）拿它当图片读就是一片
            空白，而且会一直空白下去。释放内存里的 objectURL 并清掉路径，
-           让下一次取封面在新目录重新落一份。 */
+           让下一次取封面在新目录重新落一份。
+           用户上传的自定义封面文件跟着 covers/ 一起搬过去了：路径改到新
+           目录，不能连它一起清掉（2026-11-30 review R5）。 */
         releaseCovers();
-        for (const b of books) {
-          if (b.meta.coverPath) delete b.meta.coverPath;
-        }
+        remapCoverPathsAfterMove(books, to);
         this.store.touch();
 
         const removed = await removeTree(this.app, from);

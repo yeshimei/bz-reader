@@ -21,6 +21,27 @@ export interface MetaEditInput {
 
 export type CoverSource = 'custom' | 'builtin' | 'none';
 
+/* 输入上限：粘贴一段几万字的简介会把数据文件撑大、详情与导出变慢。
+   前端 maxlength 挡正常输入，纯函数里再截一次兜底（脚本 / 导入路径）。 */
+export const META_TITLE_MAX = 200;
+export const META_AUTHOR_MAX = 200;
+export const META_DESC_MAX = 2000;
+
+/** 按字符截断（Array.from 让 emoji / 合成字符不被切成半个） */
+function clipText(value: string, max: number): string {
+  const chars = Array.from(String(value ?? '').trim());
+  return chars.length > max ? chars.slice(0, max).join('') : chars.join('');
+}
+
+/** 三个输入统一去空白 + 截断，写库前必过 */
+export function clampMetaInput(input: MetaEditInput): MetaEditInput {
+  return {
+    title: clipText(input.title, META_TITLE_MAX),
+    author: clipText(input.author, META_AUTHOR_MAX),
+    description: clipText(input.description, META_DESC_MAX),
+  };
+}
+
 /**
  * 从书文件路径推出默认书名：去掉目录与扩展名。
  * 剪藏本是虚拟书（vaultPath 为空），返回空串——调用方保留当前书名。
@@ -40,9 +61,7 @@ export function titleFromPath(book: ReaderBook): string {
  * - 三项都没变时返回 false，调用方免去重绘与落盘。
  */
 export function applyMetaEdit(book: ReaderBook, input: MetaEditInput): boolean {
-  const title = input.title.trim();
-  const author = input.author.trim();
-  const description = input.description.trim();
+  const { title, author, description } = clampMetaInput(input);
   let changed = false;
 
   if (title && book.meta.title !== title) {
@@ -97,4 +116,50 @@ export function coverSourceOf(book: ReaderBook): CoverSource {
   if (isCustomCover(book)) return 'custom';
   if (book.fileRef.format === 'txt') return 'none';
   return 'builtin';
+}
+
+/**
+ * 「还原默认信息」时填进弹层的草稿（2026-11-30 review R2/R3）。
+ *
+ * 草稿式还原：点「还原默认信息」只把这三个值填进输入框、不写数据；
+ * 用户点「保存」才真正落盘，点「取消」则什么都没发生。
+ */
+export function restoreDraftOf(book: ReaderBook): MetaEditInput {
+  const fromPath = titleFromPath(book);
+  return {
+    /* 剪藏本没有文件名：书名保持当前值（与 restoreMetaDefaults 同口径） */
+    title: fromPath && book.meta.clipBook !== true ? fromPath : book.meta.title ?? '',
+    author: '',
+    description: '',
+  };
+}
+
+/**
+ * 弹层里有没有还没保存的修改。
+ *
+ * `pendingRestore` 也算脏：用户点了「还原默认信息」但还没点保存，
+ * 这时关掉弹层同样会丢掉他的操作。关闭前的二次确认靠它。
+ */
+export function isMetaDirty(book: ReaderBook, draft: MetaEditInput, pendingRestore = false): boolean {
+  if (pendingRestore) return true;
+  return (
+    String(draft.title ?? '').trim() !== String(book.meta.title ?? '').trim() ||
+    String(draft.author ?? '').trim() !== String(book.meta.author ?? '').trim() ||
+    String(draft.description ?? '').trim() !== String(book.meta.description ?? '').trim()
+  );
+}
+
+/**
+ * 保存编辑信息（点「保存」时调用）。
+ *
+ * 待还原状态（`pendingRestore`）下先还原默认信息（清三个标记），再把输入框
+ * 里的值按普通编辑写回：用户还原后又改了字，改的那项会重新打上「已自定义」；
+ * 没再改就保持「默认信息」。
+ */
+export function commitMetaEdit(book: ReaderBook, input: MetaEditInput, pendingRestore = false): boolean {
+  if (!pendingRestore) return applyMetaEdit(book, input);
+  restoreMetaDefaults(book);
+  applyMetaEdit(book, input);
+  /* 还原本身（清标记 / 改书名）就是一次写盘，调用方必须落盘 */
+  return true;
 }

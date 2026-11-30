@@ -11,11 +11,13 @@
  * 选图用浏览器自己的 `input[type=file]`：桌面弹文件对话框，手机弹相册，
  * 一套代码两端都能用。
  * ============================================================ */
-import { extOfMime } from '../data/cover-name';
+import { uploadExtFor, uploadExtFromName } from '../data/cover-name';
 
 /** 压缩阈值：最长边与目标体积 */
 const MAX_EDGE = 1400;
 const MAX_BYTES = 1_200_000;
+/** 源文件体积上限：手机相册原图几十 MB，读进内存再压之前先拒掉 */
+const MAX_SOURCE_BYTES = 40 * 1024 * 1024;
 
 export interface PreparedCover {
   buf: ArrayBuffer;
@@ -28,12 +30,17 @@ export interface PreparedCover {
 /**
  * 读图并（必要时）压缩。非图片、读不出来返回 null。
  *
- * 小图原样保存（不重编码，避免把一张干净 PNG 压出色块）；
- * 大图等比缩到最长边 1400 后转 JPEG。
+ * 小图且格式浏览器能直接显示（JPEG/PNG/WebP/GIF/SVG/AVIF）：原样保存，
+ * 不重编码，避免把一张干净 PNG 压出色块；
+ * 其余情况（太大 / 认不出的格式）：等比缩到最长边 1400 后转 JPEG。
+ * 转码也解不开（HEIC/BMP/TIFF…）就返回 null——**绝不把解不了的字节原样存
+ * 成 .jpg**，否则用户看到「已替换」却是破图（2026-11-30 review R10/R14）。
  */
 export async function prepareCoverImage(file: File): Promise<PreparedCover | null> {
   const type = String(file.type || '');
   if (type && !type.startsWith('image/')) return null;
+  if (!Number(file.size)) return null;
+  if (Number(file.size) > MAX_SOURCE_BYTES) return null;
   let raw: ArrayBuffer;
   try {
     raw = await file.arrayBuffer();
@@ -41,11 +48,11 @@ export async function prepareCoverImage(file: File): Promise<PreparedCover | nul
     return null;
   }
   if (!raw.byteLength) return null;
-  const ext = extOfMime(type || file.name.split('.').pop() || 'jpg');
-  if (raw.byteLength <= MAX_BYTES) return { buf: raw, ext };
+  const keep = type ? uploadExtFor(type) : uploadExtFromName(file.name);
+  if (keep && raw.byteLength <= MAX_BYTES) return { buf: raw, ext: keep };
 
   const shrunk = await shrinkCover(raw, type);
-  return shrunk ? { buf: shrunk, ext: 'jpg' } : { buf: raw, ext };
+  return shrunk ? { buf: shrunk, ext: 'jpg' } : null;
 }
 
 async function shrinkCover(buf: ArrayBuffer, mime: string): Promise<ArrayBuffer | null> {

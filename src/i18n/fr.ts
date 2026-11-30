@@ -113,8 +113,6 @@ export const FR: Record<MsgKey, string> = {
   /* ── Notifications : actions de la bibliothèque ─────────── */
   'notice.fav.on': 'Ajouté aux favoris',
   'notice.fav.off': 'Retiré des favoris',
-  'notice.rename.empty': 'Un titre est requis',
-  'notice.rename.done': 'Titre modifié',
   'notice.book.archived': '« {title} » retiré de l’étagère — données conservées',
   'notice.book.revived': '{n} livre(s) restauré(s) — progression et surlignages conservés',
   'notice.missing.found': 'Trouvé : {path}',
@@ -1893,4 +1891,6 @@ export const FR: Record<MsgKey, string> = {
   'settings.toolbar.up': '[TODO] settings.toolbar.up',
   'settings.toolbar.down': '[TODO] settings.toolbar.down',
   'settings.autoMark': '[TODO] settings.autoMark',
+  'editmeta.restore.pending': '[TODO] editmeta.restore.pending',
+  'editmeta.dirty': '[TODO] editmeta.dirty',
 };

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { applyMetaEdit, coverSourceOf, isCustomCover, restoreMetaDefaults } from '../src/data/book-edit';
+import {
+  applyMetaEdit,
+  clampMetaInput,
+  commitMetaEdit,
+  coverSourceOf,
+  isCustomCover,
+  isMetaDirty,
+  META_AUTHOR_MAX,
+  META_DESC_MAX,
+  META_TITLE_MAX,
+  restoreDraftOf,
+  restoreMetaDefaults,
+} from '../src/data/book-edit';
 import { applyEngineMeta } from '../src/data/book-meta';
 import type { ReaderBook } from '../src/data/schema';
 
@@ -137,5 +149,101 @@ describe('封面来源', () => {
     const b = book({ coverEdited: true });
     expect(isCustomCover(b)).toBe(false);
     expect(coverSourceOf(b)).toBe('builtin');
+  });
+});
+
+/* ── 2026-11-30 review 修复 ───────────────────────────────────
+ * 下面这几组钉住三件事：
+ *   1. 输入超长时截断，别让 JSON / 详情被一段粘贴撑爆；
+ *   2. 「还原默认信息」改成草稿式：点了只改输入框，保存才落盘；
+ *   3. 换数据目录时自定义封面路径要跟着走，不能连标记一起丢。 */
+
+describe('输入长度上限（R18）', () => {
+  it('书名、作者、简介超长时截断后再写', () => {
+    const b = book();
+    applyMetaEdit(b, {
+      title: '长'.repeat(500),
+      author: '作'.repeat(500),
+      description: '介'.repeat(5000),
+    });
+    expect(b.meta.title!.length).toBe(META_TITLE_MAX);
+    expect(b.meta.author!.length).toBe(META_AUTHOR_MAX);
+    expect(b.meta.description!.length).toBe(META_DESC_MAX);
+  });
+
+  it('clampMetaInput 先去空白再截断', () => {
+    const out = clampMetaInput({
+      title: '  书名  ',
+      author: `  ${'a'.repeat(META_AUTHOR_MAX + 10)}  `,
+      description: '   ',
+    });
+    expect(out.title).toBe('书名');
+    expect(out.author.length).toBe(META_AUTHOR_MAX);
+    expect(out.description).toBe('');
+  });
+});
+
+describe('还原默认信息的草稿（R2/R3）', () => {
+  it('普通书：书名是文件名，作者与简介为空', () => {
+    const b = book({ title: '我改的名字', author: '我填的', description: '我写的' });
+    expect(restoreDraftOf(b)).toEqual({ title: '三体', author: '', description: '' });
+  });
+
+  it('剪藏本没有文件名：书名保留当前值', () => {
+    const b = book({ title: '剪藏本', clipBook: true }, '', 'txt');
+    expect(restoreDraftOf(b).title).toBe('剪藏本');
+  });
+
+  it('isMetaDirty：草稿与数据不同才算脏；待还原一律算脏', () => {
+    const b = book({ title: '原名', author: '作者', description: '' });
+    expect(isMetaDirty(b, { title: '新名', author: '作者', description: '' })).toBe(true);
+    expect(isMetaDirty(b, { title: '原名', author: '作者', description: '' })).toBe(false);
+    /* 还原还没保存：哪怕输入框显示的正好是「已还原的样子」，也还没落盘 */
+    expect(isMetaDirty(b, { title: '原名', author: '作者', description: '' }, true)).toBe(true);
+  });
+});
+
+describe('还原默认信息：点保存才生效（R2/R3）', () => {
+  it('保存时没再改：清掉三个标记，书名回文件名、作者简介清空', () => {
+    const b = book({
+      title: '我改的',
+      titleEdited: true,
+      author: '我填的',
+      authorEdited: true,
+      description: '我写的',
+      descriptionEdited: true,
+    });
+    const changed = commitMetaEdit(b, restoreDraftOf(b), true);
+    expect(changed).toBe(true);
+    expect(b.meta.title).toBe('三体');
+    expect(b.meta.author).toBe('');
+    expect(b.meta.description).toBe('');
+    expect(b.meta.titleEdited).toBeUndefined();
+    expect(b.meta.authorEdited).toBeUndefined();
+    expect(b.meta.descriptionEdited).toBeUndefined();
+  });
+
+  it('还原后又改了字：以输入为准，重新打「已自定义」标记', () => {
+    const b = book({
+      title: '我改的',
+      titleEdited: true,
+      author: '我填的',
+      authorEdited: true,
+      description: '',
+      descriptionEdited: true,
+    });
+    commitMetaEdit(b, { title: '另一个名字', author: '', description: '' }, true);
+    expect(b.meta.title).toBe('另一个名字');
+    expect(b.meta.titleEdited).toBe(true);
+    expect(b.meta.author).toBe('');
+    /* 作者还原后本就是空、输入也是空：不算手改，不留标记 */
+    expect(b.meta.authorEdited).toBeUndefined();
+  });
+
+  it('不是待还原状态时按普通保存走', () => {
+    const b = book({ title: '原名' });
+    expect(commitMetaEdit(b, { title: '新名', author: '', description: '' }, false)).toBe(true);
+    expect(b.meta.title).toBe('新名');
+    expect(b.meta.titleEdited).toBe(true);
   });
 });

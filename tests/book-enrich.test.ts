@@ -272,3 +272,17 @@ describe('buildEnrichMessages · enrich', () => {
     expect(all).not.toContain('【片段】');
   });
 });
+
+/* ── 用户手改过的简介不许被 AI 补回（R7，2026-11-30 review） ──
+ * 编辑书籍信息把人写的简介清空，是「我不要简介」的表态。
+ * 补全信息只该填「从来没人写过」的空白，不该越过 descriptionEdited。 */
+describe('补全信息不覆盖用户手改过的简介', () => {
+  it('descriptionEdited 为真时 mergeMetaPatch 不写简介', () => {
+    const out = mergeMetaPatch(meta({ descriptionEdited: true }), { description: 'AI 写的简介' });
+    expect(out.description).toBeUndefined();
+  });
+
+  it('descriptionEdited 为真时 enrichNeeds 不再把简介算成缺', () => {
+    expect(enrichNeeds(meta({ descriptionEdited: true })).description).toBe(false);
+  });
+});

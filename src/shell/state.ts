@@ -100,7 +100,7 @@ export type OverlayKind =
   | 'search' | 'typography' | 'ttsvoices' | 'ttsclear' | 'ttsofflineclear' | 'ttsofflinedel' | 'export' | 'bookmap'
   | 'quote' | 'idea' | 'hltools' | 'ai' | 'dict' | 'poster'
   | 'setgoal' | 'reset' | 'detail' | 'unlock' | 'movedir' | 'finish' | 'footnote'
-  | 'rename' | 'removebook' | 'removebooks' | 'confirmdel' | 'notedrop' | 'missing' | 'ack' | 'ptclean'
+  | 'removebook' | 'removebooks' | 'confirmdel' | 'notedrop' | 'missing' | 'ack' | 'ptclean'
   /* 编辑书籍信息（2026-11-25）：书名 / 作者 / 简介 / 封面上传与还原。
      取代原来只改书名的「改名」弹层。 */
   | 'editmeta'
@@ -228,8 +228,28 @@ export interface OverlayState {
    *
    * 上传/还原封面会触发整张弹层重绘；不把输入框里的现值带过来，
    * 用户刚改了一半的书名 / 作者 / 简介就会被冲掉。保存或关弹层即丢弃。
+   * 输入时实时写入（不广播），这样任何一次重绘（包括点按钮引起的）
+   * 都能回填最新值。
    */
   draft?: { title: string; author: string; description: string };
+  /**
+   * 「还原默认信息」已经点了、但还没保存（只给 kind='editmeta' 用）。
+   *
+   * 还原是草稿式的：点按钮只把默认值填进输入框，点「保存」才真正写数据，
+   * 点「取消」什么都不发生。
+   */
+  pendingRestore?: boolean;
+  /**
+   * 关弹层前的「有未保存修改」提示已经亮过（只给 kind='editmeta' 用）。
+   *
+   * 点遮罩 / 按 Esc 第一次只亮提示不关，再点一次才丢弃关闭。
+   */
+  metaConfirm?: boolean;
+  /**
+   * 从哪个弹层进来的（只给 kind='editmeta' 用）：
+   * 从「书籍详情」点编辑进来的，保存或取消后回详情，而不是掉回书架。
+   */
+  back?: OverlayState;
   /**
    * 划词 AI 的那一行五项菜单（只给 kind='ai' 用）。
    *
@@ -272,6 +292,8 @@ export function overlayKey(o?: OverlayState | null): string {
     o.menu ? 'menu' : '',
     /* 定住只是同一张卡上多一个状态，但按钮长相要变，所以进渲染键 */
     o.pinned ? 'pin' : '',
+    /* 「有未保存修改」提示条是同一张弹层里的可见变化，不进键就画不出来 */
+    o.metaConfirm ? 'warn' : '',
     o.anchor ? `${o.anchor.left},${o.anchor.top}` : '',
     String(o.rev ?? 0),
   ].join('|');
@@ -732,6 +754,17 @@ export function closeOverlay(opts?: { force?: boolean }): void {
     s.ideaConfirm = false;
     s.ideaDraft = null;
   });
+}
+
+/**
+ * 关编辑书籍信息弹层时的出口（2026-11-30 review R17）。
+ *
+ * 从「书籍详情」点进来的回详情；其余直接关。保存、取消/×、遮罩/Esc
+ * 三个入口都走这一条，别各写一份。
+ */
+export function closeOrBackTo(o?: OverlayState | null): void {
+  if (o?.kind === 'editmeta' && o.back) openOverlay(o.back);
+  else closeOverlay();
 }
 
 /** 想法里的字变了：只有真的打了字才算「未保存」 */
