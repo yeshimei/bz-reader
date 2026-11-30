@@ -15,9 +15,10 @@ export interface ToggleState {
   embedReview: boolean;
   /** 剧透门（AI 组）：全书问答只答到当前阅读位置，默认关 */
   aiSpoiler: boolean;
-  /* 曾经这里还有 aiKnowledge：2026-11-07 改成自动识别，开关撤掉，
-     判断在 data/bz-bridge（bz 在不在）。2026-11-13 抽进 bz 组后
-     仍然没有它——知识盒那一行只报状态。 */
+  /** 全书问答带上知识库的笔记（bz 组）：默认开 */
+  aiKbShare: boolean;
+  /** 划线与想法同步进知识库（bz 组）：默认开 */
+  kbSync: boolean;
 }
 
 /** 返回翻转后的补丁；未知 key 返回 null（不重绘、不写盘） */
@@ -33,6 +34,12 @@ export function flipSetting(current: ToggleState, key: string): Partial<ToggleSt
       return { embedReview: !current.embedReview };
     case 'aiSpoiler':
       return { aiSpoiler: !current.aiSpoiler };
+    /* 2026-11-30 补回知识库的两颗开关（上面注释里撤掉的是「连不连」那颗，
+       现在拆成「提问带不带笔记」和「划线想法写不写进去」两件事） */
+    case 'aiKbShare':
+      return { aiKbShare: !current.aiKbShare };
+    case 'kbSync':
+      return { kbSync: !current.kbSync };
     default:
       return null;
   }
