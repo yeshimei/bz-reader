@@ -259,11 +259,9 @@
 
 切换后界面立即生效；命令名需重启 Obsidian 才更新。繁体不是简体的字形转换，是另一套台湾用语（設定 / 預設 / 匯入 / 匯出 / 檔案）。**更新日志是唯一的例外**：它每次发版手写，只做中文与英文两版，其余六种语言显示英文条目。
 
-## 网络访问
+## 网络与隐私
 
-AI、支持者名单与激活码停用名单之外完全离线。AI 请求走你配置的 OpenAI 兼容端点（插件无自建服务器），Key 存本地、仅作为请求头发往该端点。建画像时正文分块发往 bz 配的嵌入服务或你配的对话接口；提问只发命中依据、书名章名与最近 6 条历史；划词只发选区，语义搜只发查询文本，字面搜不出网。支持者名单取 GitHub、GitHub 反代（gh-proxy.com）与码云上的公开静态 JSON，按这个顺序依次尝试，不发送个人信息、不统计，本机缓存 24 小时。
-
-**激活码停用名单**：激活时核对一次，之后每天最多核对一次（24 小时内不重复），用来拦下退款或公开分享出去的码。名单是 GitHub、GitHub 反代与码云上的公开 JSON，只有码号，**不含激活码原文**；请求不携带任何个人信息，也不做使用统计。拉不到名单时按原状放行，离线使用不受影响。**已吊销的码号还会随每个版本内置进插件**，断网、清缓存、屏蔽这三个域名都绕不过内置那份。
+无需账号，笔记与配置都保存在你自己的库里。少数功能需要联网，其余离线可用。
 
 ## 常见问题
 
@@ -493,15 +491,9 @@ The free edition covers everyday reading. Pro features require a paid license ke
 - **Offline listening**: copy the whole package folder (audio + manifest) into `bz-reader/offline/` inside the vault. Only one level is scanned, matched by book title and then book ID; copying mp3 files alone will not be detected. Playback slices by byte ranges, or falls back to whole-chapter audio with a time axis; edited text is realigned and the next chapter starts automatically.
 - **Resume**: only the latest position is kept, written when playback stops, at sentence granularity. Recovery goes same-chapter offset → whole-chapter search → page start. Positions do not follow you to another device.
 
-### Network access
+### Network and privacy
 
-Only the AI features and the supporter list in **Support the author** go online; everything else works fully offline.
-
-- Requests go to the OpenAI-compatible endpoint you configure (your own server or a third-party API). The plugin has no server of its own.
-- Building the whole-book index sends the book's text to your embedding service in chunks; a question only sends the few retrieved chunks, plus the book title, chapter name, and the last few turns when needed. Vectors and the index stay in the plugin folder and are never uploaded.
-- Embeddings come from the bz (second brain) plugin: without it there is no vector search, only the compressed-key-points path.
-- Your API key is stored with the rest of your settings in `data.json` inside the plugin folder. It is never sent to the plugin author; it only travels to the endpoint you configured, as a request header.
-- Opening **Support the author** (or the changelog) reads a public supporter list: the same static JSON from GitHub and Gitee is requested at the same time, and whichever answers first is used. Only that list is fetched — no personal data, no analytics. It is cached locally; if both sources fail, "couldn't load" and a retry button appear. The list is public data, identical in both plugins.
+No account is needed. Your notes, settings and data stay in your own vault. A few features go online; everything else works offline.
 
 ### FAQ
 
