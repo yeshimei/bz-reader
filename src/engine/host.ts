@@ -1877,6 +1877,11 @@ export class EngineHost {
           `var(--_column-count, 2)`；旧版自定义元素（插件重载后页面上还留着
           上一份定义）认这条。缺了它，默认值 2 会让单栏永远显示成双栏。 */
     if (pag) {
+      /* 移动端松手后的吸附/回弹要有一段过渡（微信读书手感）；上游只有
+         `animated` 属性在时才走动画，且所有 `smooth` 的翻页共用它。
+         桌面端（含并排双页）保持瞬时跳页，这次不动。 */
+      if (isMobileShell()) pag.setAttribute?.('animated', '');
+      else pag.removeAttribute?.('animated');
       const cols = String(eff.columns);
       pag.setCssProps?.({ '--_column-count': cols });
       if (pag.getAttribute?.('max-column-count') !== cols) pag.setAttribute?.('max-column-count', cols);
