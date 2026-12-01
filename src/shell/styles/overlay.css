@@ -1332,6 +1332,7 @@ body.theme-dark .bzs-tb .div {
    `.bzs-shell`，而气泡挂在 body 下、不在壳层里，套了前缀这条规则就永远不命中。 */
 .bzs-toolbar-tip.tooltip {
   z-index: calc(var(--z-toast) + 1);
+}
 
 /* 图标模式 + 这一格已经存过（2026-11-30）：图标转铜色、外圈一道淡铜描边。
    「微微发亮」而不是高亮——它只是提示这里能「查看」，不是当前打开的面板
