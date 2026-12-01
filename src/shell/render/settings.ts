@@ -267,8 +267,16 @@ function grp(
  * 一枚铜色小横杠的标题，把「这一堆在讲什么」直接写出来。
  * `cls` 给 PDF 的锁定态用（`is-locked` 只包住要解锁的两块）。
  */
+/**
+ * 组内的一块。
+ *
+ * 2026-12-02：分区小标题（「文字」「页面」这类 11px 旁注）去掉——用户说
+ * 「只去掉小标题」，别的都别动。标题不再画，但 title 仍当 aria-label，
+ * 读屏还能听出这一块是什么；块与块之间只靠 10px 空隙分开。
+ */
 function sub(title: string, body: string, cls = '', attr = ''): string {
-  return `<div class="bzs-sub${cls ? ` ${cls}` : ''}"${attr}>${title ? `<div class="bzs-subh">${title}</div>` : ''}${body}</div>`;
+  const label = title ? ` aria-label="${title.replace(/"/g, '&quot;')}"` : '';
+  return `<div class="bzs-sub${cls ? ` ${cls}` : ''}"${attr}${label}>${body}</div>`;
 }
 
 /**
