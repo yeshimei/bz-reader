@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
  * 细到十三条：位置写入（scrollTo）、翻页（pageTurn）、吸附（snap）、重排
  * （render）、换章（chapter）、原始选区（selRaw）、拖选（selDrag）、抬手
  * 判定（touchEnd）、原生滚动（scrollSel）、吸回（snapBack）——删掉任何
- * 一条，真机日志就会缺一段因果。
+ * 一条，真机日志就会缺一段因果。2026-12-01 补第十五条：轻扫翻页
+ * （swipeTurn），移动端「划几下才翻过去」全靠它和 touchEnd 的净位移对账。
  *
  * 同一天定稿：上游的「拖选越界自动翻页」整段删掉（真机日志里两次跳章都是
  * 它），粗指针拖选时把容器吸回整页（页面完全不动）。
@@ -33,10 +34,11 @@ const KEYS = [
   'snapBack',
   'snapGo',
   'turnPage',
+  'swipeTurn',
 ];
 
 describe('paginator 调试埋点', () => {
-  it('十四条关键路径都接上了全局钩子', () => {
+  it('十五条关键路径都接上了全局钩子', () => {
     for (const key of KEYS) {
       expect(src).toContain(`__bzrDbg?.('${key}'`);
     }
