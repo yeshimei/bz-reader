@@ -246,6 +246,26 @@ describe('桌面点击翻页', () => {
 });
 
 /**
+ * 翻页动画（2026-12-01）。
+ *
+ * 关掉后左右滑动、点击翻页、松手吸附都直接到位；按住拖动仍跟手
+ * （touchmove 直接 scrollBy，不经过 #scrollTo 的动画分支）。
+ * 默认关：升级前后观感一致，要动画的人自己开。
+ */
+describe('翻页动画', () => {
+  it('默认关，老数据（没有这一项）也是关', () => {
+    expect(DEFAULT_PREFS.pageAnimation).toBe(false);
+    expect(normalizePrefs({}).pageAnimation).toBe(false);
+  });
+
+  it('只认显式 true，脏值一律当关', () => {
+    expect(normalizePrefs({ pageAnimation: true }).pageAnimation).toBe(true);
+    expect(normalizePrefs({ pageAnimation: '1' } as unknown as Record<string, unknown>).pageAnimation).toBe(false);
+    expect(normalizePrefs({ pageAnimation: 1 } as unknown as Record<string, unknown>).pageAnimation).toBe(false);
+  });
+});
+
+/**
  * 划线排序（2026-11-26）。
  *
  * 默认「按时间」= 升级前的行为，老用户看不出变化；切「按原文」才按书里

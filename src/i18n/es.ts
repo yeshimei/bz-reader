@@ -1900,4 +1900,5 @@ export const ES: Record<MsgKey, string> = {
   'settings.lic.clearBody': '[TODO] settings.lic.clearBody',
   'notice.license.cleared': '[TODO] notice.license.cleared',
   'notice.license.noCode': '[TODO] notice.license.noCode',
+  'settings.pageAnimation': '[TODO] settings.pageAnimation',
 };

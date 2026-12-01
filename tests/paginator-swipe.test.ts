@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  *   2. 上游只认「页中心过半 + 抬手速度」，慢速轻扫要拖过半屏才翻。
  *
  * 修法：按下与滑动时清掉折叠插入点；抬手时净横向位移够一段就直接翻页；
- * 吸附动画按抬手速度定长（`animated` 只在移动端打开）。
+ * 吸附动画按抬手速度定长（`animated` 由「翻页动画」设置项控制，默认关）。
  *
  * 升级 foliate 或重装依赖冲掉补丁时，这里先红。
  */
@@ -119,8 +119,8 @@ describe('吸附动画', () => {
     expect(src).toContain("await this.#scrollToPage(clamped, 'page', true, this.#snapDuration)");
   });
 
-  it('animated 只在移动端打开', () => {
-    expect(host).toContain("if (isMobileShell()) pag.setAttribute?.('animated', '')");
+  it('animated 由翻页动画开关控制（默认关）', () => {
+    expect(host).toContain("if (prefs.pageAnimation) pag.setAttribute?.('animated', '')");
     expect(host).toContain("pag.removeAttribute?.('animated')");
   });
 });
