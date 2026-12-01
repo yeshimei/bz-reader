@@ -176,6 +176,14 @@ export interface ReaderPrefs {
    */
   desktopTapTurn: boolean;
   /**
+   * 翻页动画（2026-12-01）。
+   *
+   * 关掉后左右滑动、点击翻页、松手吸附都直接到位，不播放翻页过程；
+   * 按住拖动仍跟手（touchmove 直接 scrollBy，不经过动画通道）。
+   * 默认**关**：老用户升级前后观感一致，要动画的人自己开。
+   */
+  pageAnimation: boolean;
+  /**
    * 点书里的图片放大查看（2026-11-17）。默认**关**：点图放大是主动需求，
    * 默认开会和「点图翻页 / 点链接」抢手势。要看图自己开。
    */
@@ -295,6 +303,8 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   pageLabel: 'book',
   chapterLabel: true,
   desktopTapTurn: false,
+  /* 翻页动画默认关：升级前后翻页观感一致，要动画的人自己开 */
+  pageAnimation: false,
   imageZoom: false,
   /* 选中自动划线默认关：老库升级后「选中只出工具条」的行为不变 */
   autoMark: false,
@@ -554,6 +564,8 @@ export function normalizePrefs(raw: unknown): ReaderPrefs {
     chapterLabel: p.chapterLabel !== false,
     /* 桌面点按翻页：只认显式 true——新默认是关，老数据里没有这一项自然也是关 */
     desktopTapTurn: p.desktopTapTurn === true,
+    /* 翻页动画：只认显式 true——新默认是关，老数据里没有这一项也是关 */
+    pageAnimation: p.pageAnimation === true,
     imageZoom: p.imageZoom === true,
     /* 选中自动划线：只认显式 true——新默认是关，老数据里没有这一项也是关 */
     autoMark: p.autoMark === true,

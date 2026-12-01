@@ -2998,6 +2998,8 @@ export function dispatchAction(
       if (d.k === 'chapterLabel') src.setPrefs({ chapterLabel: !el.classList.contains('on') });
       /* 桌面点正文翻页（2026-11-12）：默认关，要用的人自己打开 */
       if (d.k === 'desktopTapTurn') src.setPrefs({ desktopTapTurn: !el.classList.contains('on') });
+      /* 翻页动画（2026-12-01）：默认关；关掉后翻页直接到位，按住拖动仍跟手 */
+      if (d.k === 'pageAnimation') src.setPrefs({ pageAnimation: !el.classList.contains('on') });
       /* 点书里的图片放大查看（2026-11-17）：默认关，要用的人自己开 */
       if (d.k === 'imageZoom') src.setPrefs({ imageZoom: !el.classList.contains('on') });
       /* 选中自动划线（2026-11-29，QQ 群）：默认关，开了才在选区停稳后落线 */

@@ -1119,6 +1119,7 @@ export const ZH = {
   'settings.columns.2': '双栏',
   'settings.desktopTapTurn': '点击翻页',
   'settings.desktopTapTurn.hint': '桌面端点击正文左右两侧翻页。触屏笔记本想用手指点就打开；默认关。',
+  'settings.pageAnimation': '翻页动画',
   'settings.imageZoom': '点图放大',
   'settings.keepAwake': '阅读时屏幕常亮',
   'settings.imageZoom.hint': '点书里的图片放大查看，滚轮缩放、按住拖动；默认关。',

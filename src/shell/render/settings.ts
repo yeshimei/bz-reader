@@ -385,6 +385,7 @@ export function viewSettings(v: SettingsView): string {
            只有桌面有这一项——手机那儿点按就是唯一的翻页手势，没有开关可关。 */
         mobile ? '' : prefToggle('desktopTapTurn', p.desktopTapTurn === true, t('settings.desktopTapTurn'))
       }
+      ${prefToggle('pageAnimation', p.pageAnimation === true, t('settings.pageAnimation'))}
       ${prefToggle('imageZoom', p.imageZoom === true, t('settings.imageZoom'))}
       ${prefToggle('keepAwake', p.keepAwake === true, t('settings.keepAwake'))}`,
       ),
