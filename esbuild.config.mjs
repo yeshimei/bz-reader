@@ -1,6 +1,7 @@
 import esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { cssProblems } from "./scripts/css-balance.mjs";
 
 // 只出一个包：完整功能版（等价于原来的 pro）。
 // 功能是否可用由激活码在运行期判定（can() → entitlement().unlocked），
@@ -52,14 +53,24 @@ const DEV =
   VAULT_PLUGIN_DIRS.length === 1 &&
   path.resolve(VAULT_PLUGIN_DIRS[0]) === path.resolve(VAULTS.test);
 
-const DIST = path.join(process.cwd(), "dist");
+/**
+ * 仓库根 = 这个脚本所在的目录，**不看 cwd**。
+ *
+ * 以前一律用 `process.cwd()`：从别的目录调用时，产物里的分界注释会变成
+ * `../bz-reader/src/…`，同一份源码在两个平台 / 两种调用方式下拼出的
+ * styles.css 字节不同，Release 资产与 CI 构建的 attestation 就对不上
+ * （同 LF、同路径分隔符那两条）。构建本来就该在仓库根跑，钉死更省心。
+ */
+const ROOT = import.meta.dirname;
+
+const DIST = path.join(ROOT, "dist");
 
 /* 版本号只有一个来源：manifest.json。构建时再拼上时间戳，
    真机角标/日志里读到的就是「这一包到底是哪次构建」，不用手改常量。
    **发布构建必须是确定性的**（Obsidian 审核会用自己的构建核对产物，时间戳会让
    每次构建的 main.js 都不同，永远对不上）：默认只用版本号；要打临时构建标记
    就显式给 BZ_BUILD_TAG，不设就不含时间。 */
-const MANIFEST = JSON.parse(fs.readFileSync(path.join(process.cwd(), "manifest.json"), "utf8"));
+const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
 const BUILD_TAG = process.env.BZ_BUILD_TAG || MANIFEST.version;
 
 /**
@@ -145,19 +156,60 @@ function buildStyles() {
      Release 资产与 CI 构建的 attestation 就对不上（2026-11-09）。 */
   const readCss = (p) => fs.readFileSync(p, "utf8").replace(/\r\n?/g, "\n");
 
-  const legacy = [
-    path.join(process.cwd(), "src/core/ui/tokens.css"),
-    path.join(process.cwd(), "src/styles.css"),
-  ]
-    .filter((p) => fs.existsSync(p))
-    .map(readCss);
+  /* 路径分隔符统一成 `/`：Windows 的 `\` 会让同一份源码在两个平台拼出不同的
+     styles.css 字节，Release 资产与 CI 构建的 attestation 就对不上（同 LF 那条）。
+     缓存一次：同一个文件在「报错」与「分界注释」两处都要用到这个相对路径。 */
+  const relCache = new Map();
+  const relOf = (p) => {
+    let rel = relCache.get(p);
+    if (rel === undefined) {
+      rel = path.relative(ROOT, p).split(path.sep).join("/");
+      relCache.set(p, rel);
+    }
+    return rel;
+  };
 
-  const shell = SHELL_STYLES.map((f) => path.join(process.cwd(), "src/shell/styles", f))
-    .filter((p) => fs.existsSync(p))
-    .map((p) => scopeShellStyles(readCss(p)));
+  /**
+   * 拼接前先给全部源样式做一次体检。
+   *
+   * 为什么逐文件、且必须在拼接前：漏掉的 `{` 会被后面文件的 `}` 抵消，
+   * 拼接后的全局计数看起来是平衡的——2026-12-01 的事故就是这么漏过的
+   * （overlay.css 少一个 `}`，浏览器把后面 29% 的规则当成嵌套吞掉，
+   * overlay 后半 + changelog + support + update + 整份 mobile.css 一起失效）。
+   *
+   * 浏览器不会为此报错，esbuild 的 CSS 解析器也容错，所以只能在这里挡：
+   * 宁可让构建失败，也不要产出一份「只加载了一半」的样式表。
+   */
+  const sources = [
+    path.join(ROOT, "src/core/ui/tokens.css"),
+    path.join(ROOT, "src/styles.css"),
+    ...SHELL_STYLES.map((f) => path.join(ROOT, "src/shell/styles", f)),
+  ].filter((p) => fs.existsSync(p));
+
+  const textOf = new Map(sources.map((p) => [p, readCss(p)]));
+  const problems = cssProblems(sources.map((p) => ({ file: relOf(p), css: textOf.get(p) })));
+  if (problems.length) {
+    for (const p of problems) console.error(`[css] ${p.file}：${p.message}`);
+    throw new Error("样式表花括号不配对，构建中止");
+  }
+
+  /* 拼进去的每个文件留一行分界：392KB 的产物出问题时，看注释就知道是哪一段，
+     不用拿行号反查源码。它排在文件自己的注释之前，不影响任何规则。 */
+  const markFile = (p, css) => `/* ===== ${relOf(p)} ===== */\n${css}`;
+
+  const legacy = [
+    path.join(ROOT, "src/core/ui/tokens.css"),
+    path.join(ROOT, "src/styles.css"),
+  ]
+    .filter((p) => textOf.has(p))
+    .map((p) => markFile(p, textOf.get(p)));
+
+  const shell = SHELL_STYLES.map((f) => path.join(ROOT, "src/shell/styles", f))
+    .filter((p) => textOf.has(p))
+    .map((p) => markFile(p, scopeShellStyles(textOf.get(p))));
 
   const css = [...legacy, ...shell].join("\n\n");
-  fs.writeFileSync(path.join(process.cwd(), "styles.css"), css, "utf8");
+  fs.writeFileSync(path.join(ROOT, "styles.css"), css, "utf8");
   return css;
 }
 
@@ -172,7 +224,10 @@ for (const target of TARGETS) {
   fs.mkdirSync(outDir, { recursive: true });
 
   const ctx = await esbuild.context({
-    entryPoints: [`src/entry/${target}.ts`],
+    /* 入口也用 ROOT 拼：相对路径按 cwd 解析，从别的目录调用会直接
+       「Could not resolve」——既然所有产物路径都已经钉在脚本目录上，
+       这一处不钉就等于要求必须在仓库根跑。 */
+    entryPoints: [path.join(ROOT, "src/entry", `${target}.ts`)],
     bundle: true,
     external: ["obsidian", "electron", "@codemirror/*", "os", "node:fs", "node:path"],
     format: "cjs",
@@ -202,7 +257,7 @@ function copyStatic() {
   buildStyles();
   for (const { outDir } of contexts) {
     for (const file of ["manifest.json", "styles.css"]) {
-      const src = path.join(process.cwd(), file);
+      const src = path.join(ROOT, file);
       if (fs.existsSync(src)) fs.copyFileSync(src, path.join(outDir, file));
     }
   }
@@ -212,7 +267,7 @@ function copyStatic() {
     const srcDir = path.join(DIST, ACTIVE);
     for (const file of ["main.js", "manifest.json", "styles.css"]) {
       const from = path.join(srcDir, file);
-      if (fs.existsSync(from)) fs.copyFileSync(from, path.join(process.cwd(), file));
+      if (fs.existsSync(from)) fs.copyFileSync(from, path.join(ROOT, file));
     }
   }
   // 同步到 vault：只同步当前激活的那一版
@@ -230,13 +285,56 @@ function copyStatic() {
   }
 }
 
+/**
+ * watch 模式下自己盯 CSS：esbuild 的依赖图里只有 main.js 那条链，
+ * src 下的样式文件改了它不会重建，样式与校验都会停在启动那一刻。
+ * 监听每个源文件，防抖后重拼一次（保存时常触发两三次事件）。
+ */
+function watchStyleSources(onChange) {
+  const files = [
+    path.join(ROOT, "src/core/ui/tokens.css"),
+    path.join(ROOT, "src/styles.css"),
+    ...SHELL_STYLES.map((f) => path.join(ROOT, "src/shell/styles", f)),
+  ].filter((p) => fs.existsSync(p));
+
+  let timer = null;
+  for (const file of files) {
+    fs.watch(file, () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        onChange();
+      }, 150);
+    });
+  }
+}
+
 if (mode === "watch") {
   for (const { ctx } of contexts) await ctx.watch();
-  copyStatic();
+  /**
+   * watch 下样式写坏不该把进程杀掉：打印问题、保留上一份能用的 styles.css，
+   * 继续等下一次保存。once / production 才直接失败退出。
+   */
+  const rebuildStyles = () => {
+    try {
+      copyStatic();
+      console.log("[css] 样式已重拼");
+    } catch (err) {
+      console.error(String((err && err.message) || err));
+      console.error("上一份 styles.css 保持不变，改好保存后会再试");
+    }
+  };
+  rebuildStyles();
+  watchStyleSources(rebuildStyles);
   console.log("watching for changes...");
 } else {
   for (const { ctx } of contexts) await ctx.rebuild();
-  copyStatic();
+  try {
+    copyStatic();
+  } catch (err) {
+    console.error(String((err && err.message) || err));
+    process.exit(1);
+  }
   for (const { ctx } of contexts) await ctx.dispose();
   process.exit(0);
 }
