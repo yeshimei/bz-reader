@@ -67,7 +67,10 @@ describe('AI 教程 · 设置页', () => {
     const out = settingsHtml();
     const start = out.indexOf('id="bz-set-ai"');
     expect(start, '有 AI 组').toBeGreaterThan(-1);
-    const grp = out.slice(start, start + 600);
+    /* 2026-12-02 折叠化之后组头前面多了一枚图标 svg，固定 600 字符的窗口
+       装不下——直接切到下一组开标签。 */
+    const end = out.indexOf('<div class="bzs-setgrp', start + 10);
+    const grp = out.slice(start, end < 0 ? undefined : end);
     expect(grp).toContain('data-act="aichattut"');
     expect(grp).toContain('看教程');
   });

@@ -316,18 +316,81 @@
 
   /* ── 设置 ── */
 
-  .bzs-set-page,
-  .bzs-set-grid,
-  .bzs-set-col {
+  .bzs-set-page {
     gap: 12px;
   }
 
-  .bzs-set-grid {
-    grid-template-columns: 1fr;
+  .bzs-set-folds {
+    gap: 7px;
   }
 
   .bzs-setgrp {
-    padding: 14px;
+    /* 内边距在 .bzs-foldhead / .bzs-foldinner 里各给一次，卡片本身不留 */
+    padding: 0;
+  }
+
+  /* 关于条在手机上折成两行：品牌 + 徽章一行，五个出口一行（排不下就
+     折成两行），按钮够大、点得到。 */
+  .bzs-about {
+    padding: 11px 13px;
+    gap: 9px;
+    row-gap: 8px;
+  }
+
+  .bzs-about-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .bzs-about-logo svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .bzs-about-t b {
+    font-size: 14px;
+  }
+
+  /* 昵称徽章可能很长（「Pomodoro…」）：收在 40% 宽里省略，别把品牌名挤走 */
+  .bzs-about-badge {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 五个出口挤进一行：图标压一档、字号收一档、省掉分隔点与群号。
+     群号只是「看得到」的方便，点一下仍会复制（data-act 与文本都在 DOM 里），
+     390px 下留着它整条要多占一行。 */
+  .bzs-about-links {
+    width: 100%;
+    gap: 2px 10px;
+  }
+
+  .bzs-about .dot {
+    display: none;
+  }
+
+  .bzs-about-link {
+    gap: 4px;
+    min-height: 24px;
+  }
+
+  .bzs-about-link svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .bzs-about-link b {
+    font-size: 11px;
+  }
+
+  .bzs-about-link i {
+    display: none;
+  }
+
+  .bzs-about .sp {
+    display: none;
   }
 
   /* 快捷键表在手机上按单列排：两列的 kbd 会挤成竖排 */
@@ -1126,8 +1189,8 @@
   }
 
   /* ── 设置 ── */
-  .bzs-setgrp h3 {
-    font-size: 17px;
+  .bzs-foldtx h3 {
+    font-size: 15.5px;
   }
 
   .bzs-setgrp .hint {

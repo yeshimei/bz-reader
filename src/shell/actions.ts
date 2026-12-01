@@ -126,6 +126,7 @@ import {
 } from '../data/ai-log';
 import { loadAiChat, newAiChat } from './ai-chat';
 import { exportTargets } from './render/history';
+import { FOLD_OPEN } from './render/settings';
 import { jumpTo, getToc } from '../view/toc-state';
 import { LIB_FILTERS, LIB_SORTS } from './render/study';
 import { copyQuoteCardImage } from './card-image';
@@ -4150,12 +4151,18 @@ export function dispatchAction(
       }
       window.open(AI_CHAT_TUTORIAL_URL, '_blank', 'noopener,noreferrer');
       break;
-    case 'setjump': {
-      /* 页内索引（2026-11-17）：滚到对应分组。
-         只在本次设置页容器里找，别去全文档捞——同一时间可能有两个书架视图。 */
-      const page = el.closest('.bzs-set-page');
-      const target = page?.querySelector<HTMLElement>(`#bz-set-${el.dataset.k || ''}`);
-      target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    case 'setfold': {
+      /* 折叠组（2026-12-02）：只切这一块的 class，不整页重绘。
+         重绘会重建整页 DOM，刚展开的那组立刻又收回去；FOLD_OPEN 记的是
+         「重绘之后还要不要再展开」，点开这一下本身靠 class 就地完成。 */
+      const card = el.closest<HTMLElement>('.bzs-setgrp');
+      const key = d.k || '';
+      if (!card || !key) break;
+      const open = !card.classList.contains('is-open');
+      card.classList.toggle('is-open', open);
+      card.querySelector('.bzs-foldhead')?.setAttribute('aria-expanded', String(open));
+      if (open) FOLD_OPEN.add(key);
+      else FOLD_OPEN.delete(key);
       break;
     }
     /* ── 更新提示条的三颗按钮（2026-11-26）──

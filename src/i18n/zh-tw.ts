@@ -1891,4 +1891,5 @@ export const ZH_TW: Record<MsgKey, string> = {
   'notice.license.cleared': '[TODO] notice.license.cleared',
   'notice.license.noCode': '[TODO] notice.license.noCode',
   'settings.pageAnimation': '[TODO] settings.pageAnimation',
+  'settings.fold.items': '[TODO] settings.fold.items {n}',
 };
