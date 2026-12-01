@@ -49,21 +49,20 @@ const LOCAL = { ttsEngine: 'local' as const };
 const SYSTEM = { ttsEngine: 'system' as const };
 
 describe('朗读组 · 三段排版', () => {
-  it('三段小标题按「连接 → 播放 → 缓存与离线」出现', () => {
+  it('三段从上到下是「连接 → 播放 → 缓存与离线」', () => {
     const grp = ttsGroup(out(LOCAL));
-    const conn = grp.indexOf('连接');
-    const play = grp.indexOf('播放');
-    const cache = grp.indexOf('缓存与离线');
+    const conn = grp.indexOf('data-k="ttsLocal.model"');
+    const play = grp.indexOf('data-k="ttsRate"');
+    const cache = grp.indexOf('data-k="ttsCacheMB"');
 
     expect(conn).toBeGreaterThan(-1);
     expect(play).toBeGreaterThan(conn);
     expect(cache).toBeGreaterThan(play);
   });
 
-  it('系统语音没有可连的服务，就不挂「连接」这个空标题', () => {
-    const grp = ttsGroup(out(SYSTEM));
-    expect(grp).not.toContain('aria-label="连接"');
-    expect(grp).toContain('aria-label="播放"');
+  it('系统语音没有可连的服务，就少一块「连接」', () => {
+    const count = (h: string) => (h.match(/class="bzs-sub[\s"]/g) ?? []).length;
+    expect(count(ttsGroup(out(SYSTEM)))).toBe(count(ttsGroup(out(LOCAL))) - 1);
   });
 
   it('模型、密钥、格式直接铺开，不再缩进折叠里', () => {

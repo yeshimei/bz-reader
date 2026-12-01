@@ -271,12 +271,11 @@ function grp(
  * 组内的一块。
  *
  * 2026-12-02：分区小标题（「文字」「页面」这类 11px 旁注）去掉——用户说
- * 「只去掉小标题」，别的都别动。标题不再画，但 title 仍当 aria-label，
- * 读屏还能听出这一块是什么；块与块之间只靠 10px 空隙分开。
+ * 「只去掉小标题」，别的都别动。标题不画也不再挂 aria-label（插件生成的
+ * DOM 一律不挂悬停气泡属性，见 AGENTS），块与块之间只靠 10px 空隙分开。
  */
-function sub(title: string, body: string, cls = '', attr = ''): string {
-  const label = title ? ` aria-label="${title.replace(/"/g, '&quot;')}"` : '';
-  return `<div class="bzs-sub${cls ? ` ${cls}` : ''}"${attr}${label}>${body}</div>`;
+function sub(_title: string, body: string, cls = '', attr = ''): string {
+  return `<div class="bzs-sub${cls ? ` ${cls}` : ''}"${attr}>${body}</div>`;
 }
 
 /**
