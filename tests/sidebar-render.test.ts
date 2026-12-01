@@ -370,12 +370,14 @@ describe('划线列表 · 查看按钮与单颗笔色点', () => {
     const html = view({ tab: 'highlights' }, withKb('term'));
     expect(html).toContain('data-act="kbopen"');
     expect(html).toContain('data-path="文献/心流.md"');
-    expect(html).toContain('查看名词 · 心流');
+    expect(html).toContain('>查看名词</button>');
+    expect(html).not.toContain('查看名词 ·');
   });
 
-  it('存过段落：写「查看段落」', () => {
+  it('存过段落：写「查看段落」，不带笔记名', () => {
     const html = view({ tab: 'highlights' }, withKb('passage', '文献/注意力.md'));
-    expect(html).toContain('查看段落 · 注意力');
+    expect(html).toContain('>查看段落</button>');
+    expect(html).not.toContain('查看段落 ·');
   });
 
   it('按钮排在想法下面：这一条先原文、再想法、最后查看', () => {
