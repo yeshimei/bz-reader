@@ -12,8 +12,15 @@
  *     名称 + 状态 + 一句话 + 动作，装没装、开没开一眼可见；
  *   · 说明文字不再成段出现（用户定稿）：能进 placeholder 的进 placeholder，
  *     状态进徽章，教程收进卡片底部，只有「现在会出什么岔子」这类实时提示
- *     还留一行小字；
- *   · 顶部加页内索引（.bzs-setnav）：组一多，滚起来就找不着北。
+ *     还留一行小字。
+ *
+ * 2026-12-02 折叠化（原型见 bz-private/settings-redesign 的 v4）：
+ *   · 两列列流与顶部胶囊索引一起退场，改成**一列折叠组**；组头一行交代
+ *     「图标 · 组名 · 当前值 · 项数 · 箭头」，收起时整页只剩十四行；
+ *   · 关于条改成品牌头：铜底书页图标 + bz Reader + 版本 + 授权徽章 +
+ *     五个出口（原先是「关于」两个字的标题 + 一串文字链接）；
+ *   · 展开状态记在模块级 FOLD_OPEN：改任一设置都会整页 repaint，状态
+ *     若挂在 DOM 上会被冲掉。
  *
  * 写入分两条线：
  *   prefs    → 版式与正文纸色（改完立刻重排版面）
@@ -144,28 +151,6 @@ export const KEY_COMMANDS: Array<{ id: string; key: MsgKey; builtin?: string }> 
   { id: 'bz-reader:pdf-region-card', key: 'key.pdfRegionCard' },
 ];
 
-/**
- * 页内索引的条目：与两列摊平后的顺序逐项对应。
- *
- * 顺序就是窄屏叠成一列时的阅读顺序，也是索引条从左到右的顺序——
- * 两处不同步会让人在索引里点到一个跟预期差一屏的位置。
- */
-const NAV: Array<[string, MsgKey]> = [
-  ['ui', 'settings.grp.ui'],
-  ['layout', 'settings.grp.layout'],
-  ['look', 'settings.grp.look'],
-  ['marks', 'settings.grp.marks'],
-  ['data', 'settings.grp.data'],
-  ['pdf', 'settings.grp.pdf'],
-  ['tts', 'settings.grp.tts'],
-  ['ai', 'settings.grp.ai'],
-  ['bz', 'settings.grp.bz'],
-  ['review', 'settings.grp.review'],
-  ['lic', 'settings.grp.lic'],
-  ['header', 'settings.grp.header'],
-  ['keys', 'settings.grp.keys'],
-];
-
 function seg(name: string, opts: Array<[string, string]>, cur: string, act = 'setpref', cls = 'bzs-seg'): string {
   return segHtml(
     opts.map(([v, k]) => ({ v, k })),
@@ -204,25 +189,75 @@ function prefToggle(k: string, on: boolean, label: string): string {
 }
 
 /**
- * 一张设置卡（组）。
+ * 折叠组的图标（2026-12-02）：每组头前一枚内置描边图标，形状对应「这组
+ * 管什么」，与原型 v4 定的分配一致。全部取自 html.ts 的 ico()，不引外部
+ * 图标集——插件在离线环境里也要画得出来。
+ */
+const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
+  ui: 'theme',
+  layout: 'read',
+  look: 'sparkle',
+  marks: 'pen',
+  data: 'folder',
+  pdf: 'note',
+  manga: 'grid',
+  tts: 'cloud',
+  ai: 'ai',
+  bz: 'shelf',
+  review: 'review',
+  lic: 'seal',
+  header: 'list',
+  keys: 'board',
+};
+
+/**
+ * 展开着的组（2026-12-02）。
  *
- * `id` 是页内索引的落点，固定 `bz-set-<id>`；`tut` 给了就在标题那一行右侧
- * 挂一颗「看教程」（PDF / 朗读 / AI 三组）。
+ * 折叠状态放在模块级 Set 里，不放 prefs：它只是「这次浏览看到哪」的
+ * 临时状态，不该落盘（换台设备不该继承另一半的翻阅位置）。放模块级的
+ * 理由：改任一设置都会 repaint() 整页重绘，状态若挂在 DOM 上会被一起
+ * 冲掉——用户刚点开一组、改个开关，整页又全收起来了。
+ *
+ * **默认全收起**：设置项多，一屏先看 14 个组名比先看一堵墙好。
+ */
+export const FOLD_OPEN = new Set<string>();
+
+/**
+ * 一张设置卡（组 → 折叠组，2026-12-02）。
+ *
+ * `id` 是折叠组的落点，固定 `bz-set-<id>`；`tut` 给了就在组头右侧挂一颗
+ * 「看教程」（PDF / 朗读 / AI / 漫画四组）。`summary` 是收起时也看得见的
+ * 当前值（版式写「书宋 · 26px · 1.7」），组一收起，整页仍读得出各组的现状。
  *
  * 标题保持纯文本：别把按钮塞进 <h3>，按 `<h3>` 认组的地方（分组断言、
  * 窄屏摊平顺序）会把按钮字一起读成组名。
+ *
+ * 锁着的组（`attr` 带 data-act="unlock"）**也折叠**：先展开看清里面有什么，
+ * 再决定买不买——这正是「设置项多、先看组名」想要的读法。点组体空白处仍
+ * 冒泡到组 div 的 unlock 弹层；组头自己有 setfold，closest 优先命中它。
  */
 function grp(
   id: string,
   title: string,
   body: string,
-  opts: { tut?: string; wide?: boolean; cls?: string; attr?: string } = {},
+  opts: { tut?: string; wide?: boolean; cls?: string; attr?: string; summary?: string } = {},
 ): string {
-  const head = opts.tut
-    ? `<div class="bzs-setgrp-head"><h3>${title}</h3>${opts.tut}</div>`
-    : `<h3>${title}</h3>`;
-  const cls = ['bzs-setgrp', opts.wide ? 'wide' : '', opts.cls || ''].filter(Boolean).join(' ');
-  return `<div class="${cls}" id="bz-set-${id}"${opts.attr || ''}>${head}${body}</div>`;
+  const rows = (body.match(/class="bzs-setrow|class="bzs-cap[ "]/g) ?? []).length;
+  const open = FOLD_OPEN.has(id);
+  const cls = ['bzs-setgrp', 'bzs-fold', open ? 'is-open' : '', opts.wide ? 'wide' : '', opts.cls || '']
+    .filter(Boolean)
+    .join(' ');
+  const sum = opts.summary || '';
+  return `<div class="${cls}" id="bz-set-${id}"${opts.attr || ''}>
+    <div class="bzs-foldhead" role="button" tabindex="0" data-act="setfold" data-k="${id}" aria-expanded="${open}">
+      <span class="bzs-foldico">${ico(FOLD_ICON[id] ?? 'gear')}</span>
+      <div class="bzs-foldtx"><h3>${title}</h3>${sum ? `<span class="bzs-foldsum">${esc(sum)}</span>` : ''}</div>
+      ${opts.tut || ''}
+      <span class="bzs-foldnum">${rows}</span>
+      <span class="bzs-foldchev">${ico('chevron')}</span>
+    </div>
+    <div class="bzs-foldbody"><div class="bzs-foldinner"><div class="bzs-foldpad">${body}</div></div></div>
+  </div>`;
 }
 
 /**
@@ -237,12 +272,19 @@ function sub(title: string, body: string, cls = '', attr = ''): string {
 }
 
 /**
- * 设置页顶部那条「关于」（横跨两栏）。
+ * 设置页顶部那条「关于」（2026-12-02 改成品牌头）。
  *
- * 版本号与授权徽章紧跟「关于」后面：「我这是哪一版」「我买没买」是同一类
- * 问题，不该让人先翻到页尾的授权组再回来。五个出口都是「离开设置页去别处」
- * 的入口，不是设置项——这也是它横跨两栏的理由：它是整页的题头，不是两列
- * 里的又一个方框。
+ * 左边一枚铜底书页图标（不是「bz」两个字母：页面上已经写着 bz Reader，
+ * 字母方块是第三遍重复），右接品牌名与版本号；再右是授权徽章；最右是
+ * 五个出口。
+ *
+ * 版本号与授权徽章紧跟品牌名：「我这是哪一版」「我买没买」是同一类
+ * 问题，不该让人先翻到页尾的授权组再回来。五个出口都是「离开设置页去
+ * 别处」的入口，不是设置项——这也是它横跨整栏的理由：它是整页的题头，
+ * 不是列表里的又一个方框。
+ *
+ * `<h3>关于</h3>` 保留但视觉隐藏：读屏与按 h3 认组的断言都还要它，
+ * 屏幕上则由品牌名承担标题的角色。
  */
 function aboutBar(version: string, paid: boolean, patron: boolean, name?: string): string {
   const ver = version ? `v${esc(version)}` : t('settings.about.version');
@@ -258,11 +300,16 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
   const hint = patron ? t('settings.about.patron') : t('settings.about.paid');
   const seal = paid ? ico('seal', 'bzs-badge-seal') : '';
   const sr = paid ? `<span class="bzs-sr-only">${hint}</span>` : '';
-  const badge = `<span class="bzs-about-badge${paid ? '' : ' is-base'}${paid && patron ? ' is-patron' : ''}">${seal}${sr}${label}</span>`;
+  /* 文字单独包一层：徽章是 inline-flex，直接塞文本节点时 overflow /
+     text-overflow 都管不到它——长昵称会顶出胶囊（2026-12-02 真机）。 */
+  const badge = `<span class="bzs-about-badge${paid ? '' : ' is-base'}${paid && patron ? ' is-patron' : ''}">${seal}${sr}<span class="bzs-about-badgetx">${label}</span></span>`;
   return `<div class="bzs-setgrp wide bzs-about">
       <h3>${t('settings.about')}</h3>
-      <span class="bzs-about-meta"><span class="bzs-about-ver">${ver}</span>${badge}</span>
+      <span class="bzs-about-logo">${ico('read')}</span>
+      <span class="bzs-about-t"><b>bz Reader</b><span class="bzs-about-ver">${ver}</span></span>
+      ${badge}
       <span class="sp"></span>
+      <span class="bzs-about-links">
       <button class="bzs-about-link" data-act="aboutgithub"><span class="bzs-sr-only">${t('settings.about.repo')}</span>
         ${githubIcon(15)}<b>GitHub</b>
       </button>
@@ -282,6 +329,7 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
       <button class="bzs-about-link" data-act="changelog"><span class="bzs-sr-only">${t('settings.about.changelogTip')}</span>
         ${ico('history')}<b>${t('settings.about.changelog')}</b>
       </button>
+      </span>
     </div>`;
 }
 
@@ -331,6 +379,7 @@ export function viewSettings(v: SettingsView): string {
           `<button class="${String(s.language) === o[0] ? 'on' : ''}" data-act="setlang" data-k="language" data-v="${o[0]}">${o[1]}</button>`,
       )
       .join('')}</div></div>`,
+    { summary: s.language === 'auto' ? t('settings.language.auto') : LOCALE_NAMES[s.language] },
   );
 
   /* 版式分两块：文字（字号 / 行高 / 边距 / 对齐）与页面（方向 / 分栏 / 翻页）。
@@ -344,6 +393,10 @@ export function viewSettings(v: SettingsView): string {
         'fontFamily',
         FONT_FAMILIES.map((f) => [f.value, fontLabel(f.value)] as [string, string]),
         p.fontFamily,
+        'setpref',
+        /* 四档在手机窄栏里会被 flex 挤成「3 + 1」（最后档独占一整行）：
+           改两列网格，2×2 排。见 study.css 的 .bzs-seg-2。 */
+        'bzs-seg bzs-seg-wrap bzs-seg-2',
       )}</div>
       ${range('fontSize', t('settings.fontSize'), p.fontSize, FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max, FONT_SIZE_RANGE.step, (x) => `${x}px`)}
       ${range('lineHeight', t('settings.lineHeight'), p.lineHeight, LINE_HEIGHT_RANGE.min, LINE_HEIGHT_RANGE.max, LINE_HEIGHT_RANGE.step, (x) => x.toFixed(1))}
@@ -389,6 +442,7 @@ export function viewSettings(v: SettingsView): string {
       ${prefToggle('imageZoom', p.imageZoom === true, t('settings.imageZoom'))}
       ${prefToggle('keepAwake', p.keepAwake === true, t('settings.keepAwake'))}`,
       ),
+    { summary: `${fontLabel(p.fontFamily)} · ${p.fontSize}px · ${p.lineHeight.toFixed(1)}` },
   );
 
   /* 外观只剩强调色一项：底色与文字跟随 Obsidian，不再有皮肤可挑。
@@ -486,6 +540,7 @@ export function viewSettings(v: SettingsView): string {
         ],
         p.footnote,
       )}</div>`,
+    { summary: accentLabel(p.accent) },
   );
 
   /* 标注组只剩能动手的三项：画笔、导出目录、带想法。「摘录链接」那一行没有
@@ -559,6 +614,7 @@ export function viewSettings(v: SettingsView): string {
         </button></div>
       ${toggle('exportComments', s.exportComments, t('settings.exportComments'))}
       ${tplBlock}`,
+    { summary: colorLabel(v.pen) },
   );
 
   /* 数据组分三块：目录 / 备份与恢复 / 排查。
@@ -596,6 +652,7 @@ export function viewSettings(v: SettingsView): string {
           <button class="bzs-btn sm" data-act="debugcopy">${t('settings.debugLog.copy')}</button>
         </div>`,
       ),
+    { summary: (s.exportDir || '/').replace(/\/+$/, '').split('/').pop() || '/' },
   );
 
   /* PDF 单独一组：翻页 / 单双页 / 缩放 / 批注 / 反链 / 导出倍率 / 自动复制 /
@@ -738,7 +795,7 @@ export function viewSettings(v: SettingsView): string {
         <span class="bzs-mini" data-role="ocrprobe-out" style="margin-left:8px"></span>
       </div>`,
       ),
-    { tut: tutBtn('pdftut', 'settings.bz.tut'), cls: 'bzs-setgrp-pdf' },
+    { tut: tutBtn('pdftut', 'settings.bz.tut'), cls: 'bzs-setgrp-pdf', summary: p.pdfFlow === 'paged' ? t('pdf.layout.paged') : t('pdf.layout.scroll') },
   );
 
   /* 漫画（2026-11-15 转正）：这里是全局默认，正在读的那本可以单独覆盖，
@@ -758,11 +815,18 @@ export function viewSettings(v: SettingsView): string {
   /* 教程按钮只在中文界面出现；没有按钮时别留一个空的组头容器，
      与 grp() 的处理保持一致。 */
   const mangaTut = tutBtn('mangatut', 'settings.bz.tut');
-  const mangaHead = mangaTut
-    ? `<div class="bzs-setgrp-head"><h3>${t('settings.grp.manga')}</h3>${mangaTut}</div>`
-    : `<h3>${t('settings.grp.manga')}</h3>`;
-  const manga = `<div class="bzs-setgrp${mangaLock ? ` ${mangaLock}` : ''}"${mangaLockAttr}>${mangaLockSr}
-      ${mangaHead}
+  const mangaFlowText =
+    mp.flow === 'paged'
+      ? t('settings.manga.flow.paged')
+      : mp.flow === 'vertical'
+        ? t('settings.manga.flow.vertical')
+        : mp.flow === 'horizontal'
+          ? t('settings.manga.flow.horizontal')
+          : t('settings.manga.flow.webtoon');
+  const manga = grp(
+    'manga',
+    t('settings.grp.manga'),
+    `${mangaLockSr}
       <div class="bzs-setrow is-segrow"><label>${t('settings.manga.direction')}</label>${seg(
         'manga.direction',
         [
@@ -807,8 +871,9 @@ export function viewSettings(v: SettingsView): string {
       ${mangaSwitch('crop', mp.crop, 'settings.manga.crop')}
       ${mangaSwitch('thumbs', mp.thumbs, 'settings.manga.thumbs')}
       ${mangaSwitch('tapReverse', mp.tapReverse, 'settings.manga.tapReverse')}
-      <div class="bzs-mini" style="margin-top:2px">${t('settings.manga.hint')}</div>
-    </div>`;
+      <div class="bzs-mini" style="margin-top:2px">${t('settings.manga.hint')}</div>`,
+    { tut: mangaTut, cls: mangaLock, attr: mangaLockAttr, summary: mangaFlowText },
+  );
 
   /* 阅读页右上角图标：可排序、可收起。收起的进 ⋮；移动端最多露 3 颗。
      手机上不提供的那几项（并排 / 对照书籍 / 朗读）不列出来——
@@ -844,7 +909,11 @@ export function viewSettings(v: SettingsView): string {
     t('settings.grp.header'),
     `<div class="bzs-mini bzs-subnote">${t('settings.header.hint')}</div>
       <div class="bzs-icrows">${headerRows}</div>`,
-    { wide: true, cls: 'bzs-setgrp-header' },
+    {
+      wide: true,
+      cls: 'bzs-setgrp-header',
+      summary: t('settings.fold.items', { n: String(listed.length) }),
+    },
   );
 
   /* 朗读（2026-11-14 二轮重做）：三张引擎卡，选中哪张只展开那张的字段。
@@ -1001,7 +1070,16 @@ export function viewSettings(v: SettingsView): string {
         </div>
         ${prefToggle('ttsPackFirst', p.ttsPackFirst, t('settings.ttsPackFirst'))}`,
       )}`,
-    { tut: tutBtn('ttstut', 'settings.bz.tut') },
+    {
+      tut: tutBtn('ttstut', 'settings.bz.tut'),
+      summary: `${
+        p.ttsEngine === 'online'
+          ? t('settings.ttsEngine.online')
+          : p.ttsEngine === 'local'
+            ? t('settings.ttsEngine.local')
+            : t('settings.ttsEngine.system')
+      } · ${p.ttsRate.toFixed(1)}×`,
+    },
   );
 
   /* AI 组（2026-11-23）：解释 / 翻译 / 摘要下放基础版后，用户必须能填自己的
@@ -1107,6 +1185,7 @@ export function viewSettings(v: SettingsView): string {
       /* 2026-11-23：配置区向基础版开放，不再整组灰掉弹对照表。 */
       cls: '',
       attr: '',
+      summary: t(desc.labelKey),
     },
   );
 
@@ -1275,11 +1354,24 @@ export function viewSettings(v: SettingsView): string {
      · 「bz」组 = bz 状态卡 + 剪藏本 + AI 知识库；
      · 「bz review」组 = bz review 状态卡 + 书架内显示复习。
      下载入口就在功能旁边，不再有单独的「插件」组。 */
-  const bzGrp = grp('bz', t('settings.grp.bz'), `${bzCard}${bzNote}${clipCard}${kbCard}`);
+  const bzGrp = grp('bz', t('settings.grp.bz'), `${bzCard}${bzNote}${clipCard}${kbCard}`, {
+    summary: bzOk
+      ? t('settings.plugin.bz.enabled')
+      : bzGrpState === 'disabled'
+        ? t('settings.plugin.bz.disabled')
+        : t('settings.cap.missing'),
+  });
   const reviewGrp = grp(
     'review',
     t('settings.grp.review'),
     `${reviewCard}${reviewNote}${embedCard}`,
+    {
+      summary: reviewOk
+        ? t('settings.plugin.review.enabled')
+        : reviewState === 'disabled'
+          ? t('settings.plugin.review.disabled')
+          : t('settings.cap.missing'),
+    },
   );
 
   /* 激活之后这组变成「凭证」：码只读，日常不让人误改。
@@ -1358,6 +1450,7 @@ export function viewSettings(v: SettingsView): string {
         <button class="bzs-btn sm" data-act="unlock">${t('settings.lic.compare')}</button>
         <button class="bzs-btn sm pri" data-act="buy">${t('unlock.buy')}</button></span></div>`
       }`,
+    { summary: tierText(ent) },
   );
 
   /* 快捷键不是我们自己的一张表，而是宿主里那些命令的当前绑定：
@@ -1374,21 +1467,17 @@ export function viewSettings(v: SettingsView): string {
   /* 手机没有物理键盘、也没有那一页设置，整组收起。 */
   const keysGrp = mobile
     ? ''
-    : grp('keys', t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`, { wide: true });
+    : grp('keys', t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`, {
+        wide: true,
+        summary: t('settings.fold.items', { n: String(v.hotkeys.length) }),
+      });
 
-  /* 页内索引跟着组走（2026-11-22 原型）：原来的「插件」组拆成
-     「bz」「bz review」两个组，索引也是这两颗。 */
-  const nav = `<div class="bzs-setnav">${NAV.map(
-    ([id, key]) => `<button class="bzs-setnav-i" data-act="setjump" data-k="${id}">${t(key)}</button>`,
-  ).join('')}</div>`;
+  /* 单列折叠（2026-12-02）：原来是「两条列流 + 顶部胶囊索引」——14 个组
+     各占一屏，索引条自己又长得像第二排页签。现在改成一列折叠组：组头一行
+     交代「叫什么、现在是什么值、有几项」，点开才铺内容；组与组之间只隔
+     8px，一屏能扫完所有组名。
+     顺序沿用原型 v4：本机怎么显示 → 读什么格式 → 接什么服务 → 页尾杂项。 */
+  const folds = `${languageGrp}${layoutGrp}${lookGrp}${marksGrp}${dataGrp}${pdfGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${licGrp}${headerGrp}${keysGrp}`;
 
-  /* 两列各自成流（布局说明见 study.css 的 .bzs-set-page）。
-     2026-11-17 按「本机怎么显示 / 接什么服务」重排：
-       左列 = 界面 · 版式 · 外观 · 标注 · 数据 · PDF（含扫描页识别）· 漫画
-       右列 = 朗读 · AI 助手 · bz · bz review · 授权
-     2026-11-22 原型：下载与功能并组，原来的「插件」组拆进 bz / bz review。 */
-  const leftCol = `${languageGrp}${layoutGrp}${lookGrp}${marksGrp}${dataGrp}${pdfGrp}${manga}`;
-  const rightCol = `${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${licGrp}`;
-
-  return `<div class="bzs-set-page">${aboutBar(v.version || '', paid, ent.patron, ent.name)}${nav}<div class="bzs-set-grid"><div class="bzs-set-col">${leftCol}</div><div class="bzs-set-col">${rightCol}</div></div>${headerGrp}${keysGrp}</div>`;
+  return `<div class="bzs-set-page">${aboutBar(v.version || '', paid, ent.patron, ent.name)}<div class="bzs-set-folds">${folds}</div></div>`;
 }

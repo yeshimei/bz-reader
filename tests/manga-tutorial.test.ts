@@ -66,9 +66,11 @@ describe('漫画教程 · 设置页', () => {
     expect(at, '有漫画教程按钮').toBeGreaterThan(-1);
 
     /* 按钮必须在组头那一行，不能塞进 <h3>：按 h3 认组的地方会把按钮字
-       一起读成组名 */
-    const head = out.slice(Math.max(0, at - 260), at + 20);
-    expect(head).toContain('bzs-setgrp-head');
+       一起读成组名。2026-12-02 折叠化之后组头叫 .bzs-foldhead。 */
+    const start = out.lastIndexOf('id="bz-set-manga"', at);
+    expect(start).toBeGreaterThan(-1);
+    const head = out.slice(start, at + 20);
+    expect(head).toContain('bzs-foldhead');
     expect(head).toContain('<h3>漫画</h3>');
   });
 

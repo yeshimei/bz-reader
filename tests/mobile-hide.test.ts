@@ -289,24 +289,19 @@ describe('手机形态（桌面 force-mobile 验收）也要收起', () => {
 });
 
 /**
- * 朗读组的位置（2026-11-11 用户要求）：右列、AI 组的正上方。
- * 左列只留界面 / 版式 / 外观 / PDF。
+ * 朗读组的位置（2026-11-11 用户要求）：紧挨在 AI 组正上方。
+ * 2026-12-02 单列折叠之后不再分左右列，改用组标题的先后顺序钉位置。
  */
-describe('朗读组排在右列 AI 之上', () => {
-  it('朗读紧跟 AI 前面，且不在左列', () => {
+describe('朗读组排在 AI 之上', () => {
+  it('朗读紧跟 AI 前面：两组之间不再夹别的组', () => {
     const out = settingsHtml(false);
-    const a = out.indexOf('<div class="bzs-set-col">');
-    const b = out.indexOf('<div class="bzs-set-col">', a + 1);
-    const left = out.slice(a, b);
-    const right = out.slice(b, out.indexOf('<h3>阅读页图标</h3>', b));
-    expect(left).not.toContain('<h3>朗读</h3>');
-    expect(right).toContain('<h3>朗读</h3>');
-    /* 右列里朗读紧挨在 AI 之前：中间不再夹别的组 */
-    const ttsAt = right.indexOf('<h3>朗读</h3>');
-    const aiAt = right.indexOf('<h3>AI 助手</h3>');
-    const between = right.slice(ttsAt, aiAt);
+    const ttsAt = out.indexOf('<h3>朗读</h3>');
+    const aiAt = out.indexOf('<h3>AI 助手</h3>');
     expect(ttsAt).toBeGreaterThan(-1);
     expect(aiAt).toBeGreaterThan(ttsAt);
+    const between = out.slice(ttsAt, aiAt);
     expect(between.match(/<h3>/g) ?? []).toHaveLength(1);
+    /* 朗读在 PDF / 漫画之后：PDF 属于「本机设置」，朗读属于「接服务」 */
+    expect(ttsAt).toBeGreaterThan(out.indexOf('<h3>PDF</h3>'));
   });
 });

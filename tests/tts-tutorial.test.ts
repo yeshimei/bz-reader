@@ -75,8 +75,10 @@ describe('朗读教程 · 设置页', () => {
     const out = settingsHtml();
     const start = out.indexOf('id="bz-set-tts"');
     expect(start, '有朗读组').toBeGreaterThan(-1);
-    /* 组头就在 id 之后不远：标题 + 教程链接，取一段窗口够用 */
-    const grp = out.slice(start, start + 600);
+    /* 组头就在 id 之后不远：标题 + 教程链接。2026-12-02 折叠化之后组头
+       前面多了一枚图标 svg，固定 600 字符不够用——切到下一组为止。 */
+    const end = out.indexOf('<div class="bzs-setgrp', start + 10);
+    const grp = out.slice(start, end < 0 ? undefined : end);
 
     expect(grp).toContain('data-act="ttstut"');
     expect(grp).toContain('看教程');

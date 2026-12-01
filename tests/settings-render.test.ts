@@ -618,77 +618,28 @@ describe('授权组 · 重新激活', () => {
 });
 
 /**
- * 两列各自成流（2026-11-05），页尾两组通栏（2026-11-11）。
+ * 单列折叠（2026-12-02）：两列列流与页内索引条一起退场。
  *
- * 原来是一条 grid 里两两配对：矮组和高组同行，行高按高者算，矮组下方
- * 就空出一大块——「界面」贴着「版式」空约 400px，「外观」贴着「阅读页
- * 图标」又空约 400px，最后「授权」右边还空一格。改成左、右两条独立的
- * 列流后，卡片在列内紧贴，空白只会落在两列末端，不再出现在页面中间。
- *
- * 「阅读页图标」原先在左列末尾，与快捷键隔着一整页：调图标顺序的人滚到
- * 页尾发现快捷键在眼前、图标表却在上头。现在它跟快捷键一样是页尾通栏
- * 组，且紧挨快捷键上方。
- *
- * 这一组钉的是「谁在左、谁在右」和「关于 / 阅读页图标 / 快捷键仍在列外
- * 通栏」：挪错一组，列高就会重新歪掉。
+ * 原来是「两列各自成流 + 顶部胶囊索引」：14 个组各占一屏，索引条又长得
+ * 像第二排页签。现在一列折叠组，组头一行交代「组名 · 现状 · 项数」，
+ * 收起时整页只剩十四行。这一组钉两件事：
+ *   · 只有一个折叠容器，不再有列；
+ *   · 组的先后顺序（= 逐个展开后的阅读顺序）与原型 v4 一致。
  */
-describe('设置页 · 两列各自成流', () => {
-  const COL = '<div class="bzs-set-col">';
-
-  /** 左列范围 [第一个 col, 第二个 col)；右列范围 [第二个 col, 阅读页图标组之前) */
-  function splitCols(out: string): [string, string] {
-    const a = out.indexOf(COL);
-    const b = out.indexOf(COL, a + COL.length);
-    expect(a, '有左列').toBeGreaterThan(-1);
-    expect(b, '有右列').toBeGreaterThan(a);
-    const headerAt = out.indexOf('<h3>阅读页图标</h3>', b);
-    expect(headerAt, '阅读页图标排在两列之后').toBeGreaterThan(b);
-    return [out.slice(a, b), out.slice(b, headerAt)];
-  }
-
-  it('最外层是设置页容器，两列在它里面', () => {
+describe('设置页 · 单列折叠顺序', () => {
+  it('最外层是设置页容器，组都装在单列折叠容器里', () => {
     const out = html();
     expect(out.startsWith('<div class="bzs-set-page">')).toBe(true);
-    expect((out.match(/class="bzs-set-col"/g) ?? []).length).toBe(2);
+    expect((out.match(/class="bzs-set-folds"/g) ?? []).length).toBe(1);
+    expect(out).not.toContain('class="bzs-set-col"');
+    expect(out).not.toContain('class="bzs-set-grid"');
   });
 
-  it('左列六组：界面、版式、外观、标注、数据、PDF', () => {
-    const [left] = splitCols(html());
-    for (const h of ['界面', '版式', '外观', '标注', '数据', 'PDF']) expect(left, h).toContain(`<h3>${h}</h3>`);
-    for (const h of ['阅读页图标', '朗读', 'AI 助手', 'bz', 'bz review', '授权'])
-      expect(left, h).not.toContain(`<h3>${h}</h3>`);
-  });
-
-  /* 2026-11-22：下载与功能并组——「插件」组拆成「bz」「bz review」，
-     右列变成五组；bz 组不再按装没装隐藏（没装时功能卡灰着、可点回安装卡）。 */
-  it('右列五组：朗读、AI 助手、bz、bz review、授权', () => {
-    const [, right] = splitCols(html());
-    for (const h of ['朗读', 'AI 助手', 'bz', 'bz review', '授权']) expect(right, h).toContain(`<h3>${h}</h3>`);
-    expect(right, '不再有单独的插件组').not.toContain('<h3>插件</h3>');
-    for (const h of ['界面', '版式', '外观', '标注', '数据', 'PDF', '阅读页图标'])
-      expect(right, h).not.toContain(`<h3>${h}</h3>`);
-  });
-
-  /* 关于条是题头，阅读页图标与快捷键是页脚，三者都横跨两栏：
-     关进列里会被挤成半宽，也会把两列的高度重新带歪。 */
-  it('关于、阅读页图标与快捷键都在两列之外', () => {
-    const out = html();
-    const gridAt = out.indexOf('<div class="bzs-set-grid">');
-    const gridEnd = out.lastIndexOf('<h3>授权</h3>');
-    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(gridAt);
-    expect(out.indexOf('<h3>界面</h3>')).toBeGreaterThan(gridAt);
-    /* 右列最后一组是授权，页脚两组的标题都排在它后面 */
-    expect(out.indexOf('<h3>阅读页图标</h3>')).toBeGreaterThan(gridEnd);
-    expect(out.indexOf('<h3>快捷键</h3>')).toBeGreaterThan(out.indexOf('<h3>阅读页图标</h3>'));
-  });
-
-  /* 窄屏会把两列叠成一列：「左列全部 → 右列全部」就是线性阅读顺序。
-     朗读 2026-11-11 从「PDF 之后」挪到「AI 之上」（用户要求放在右列），
-     所以它在序号里往后走了一格，其余顺序不动。
-bz 组 2026-11-13 从 AI 组里抽出来，紧跟在 AI 之后、授权之前；
-2026-11-22 下载与功能并组，原来的「插件」组拆成 bz 与 bz review。
-扫描页识别 2026-11-11 紧跟 PDF：它是 PDF 的一个子话题（同一组控件口径）。 */
-  it('摊平后的组分顺序：左边本机设置、右边接服务', () => {
+  /* 顺序就是逐个展开后的阅读顺序：本机设置 → 读什么格式 → 接什么服务
+     → 页尾杂项。朗读 2026-11-11 从「PDF 之后」挪到「AI 之上」；bz 组
+     2026-11-13 从 AI 组里抽出来；2026-11-22 下载与功能并组，原来的
+     「插件」组拆成 bz 与 bz review。 */
+  it('组分顺序：本机设置、读什么格式、接什么服务、页尾杂项', () => {
     const out = html();
     const order = [...out.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
     expect(order).toEqual([
@@ -710,6 +661,17 @@ bz 组 2026-11-13 从 AI 组里抽出来，紧跟在 AI 之后、授权之前；
     ]);
     /* 扫描页识别并进 PDF 之后不再单独成组（2026-11-17） */
     expect(order).not.toContain('扫描页识别');
+  });
+
+  it('关于条排在第一组之前，阅读页图标与快捷键是页尾两组', () => {
+    const out = html();
+    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(out.indexOf('<h3>界面</h3>'));
+    expect(out.indexOf('<h3>阅读页图标</h3>')).toBeGreaterThan(out.indexOf('<h3>授权</h3>'));
+    expect(out.indexOf('<h3>快捷键</h3>')).toBeGreaterThan(out.indexOf('<h3>阅读页图标</h3>'));
+  });
+
+  it('不再有单独的「插件」组（已拆成 bz / bz review）', () => {
+    expect(html()).not.toContain('<h3>插件</h3>');
   });
 });
 
@@ -784,8 +746,17 @@ describe('多档位选项 · 窄窗按格子下限排行', () => {
 
   it('两档的单行分段不挂 wrap：两端 / 居左仍平分一行', () => {
     const g = group(html(), '版式');
-    expect(g).not.toContain('bzs-seg-wrap');
-    expect(g).toContain('class="bzs-seg"');
+    const alignRow = g.slice(g.indexOf('>对齐<'), g.indexOf('>方向<'));
+    expect(alignRow).not.toContain('bzs-seg-wrap');
+    expect(alignRow).toContain('class="bzs-seg"');
+  });
+
+  /* 2026-12-02：字体四档是例外——手机窄栏里 flex 会排成「3 + 1」，
+     改挂 wrap + bzs-seg-2，宽栏一行四档、窄栏 2×2。 */
+  it('字体四档挂 bzs-seg-2：窄栏 2×2，不再挤成 3 + 1', () => {
+    const g = group(html(), '版式');
+    const fontRow = g.slice(g.indexOf('>字体<'), g.indexOf('>字号<'));
+    expect(fontRow).toContain('bzs-seg-wrap bzs-seg-2');
   });
 });
 
@@ -877,8 +848,10 @@ describe('赞助人徽章', () => {
     entState.patron = true;
     entState.name = '"><b>x';
     const g = aboutGroup(html());
-    expect(g).not.toContain('"><b>');
-    expect(g).toContain('&quot;&gt;&lt;b&gt;');
+    /* 断言带尾字 x：2026-12-02 起品牌头里有一枚合法的 <b>bz Reader</b>，
+       只查 `"><b>` 子串会被它误报；注入串是 `"><b>x`，整串必须不出现。 */
+    expect(g).not.toContain('"><b>x');
+    expect(g).toContain('&quot;&gt;&lt;b&gt;x');
     entState.name = '';
     entState.patron = false;
     entState.unlocked = false;
@@ -1062,16 +1035,35 @@ describe('设置页 · 2026-11-17 重排', () => {
     return src.slice(start, next < 0 ? undefined : next);
   }
 
-  it('顶部页内索引：13 个组各一颗，落点 id 都在', () => {
+  it('顶部不再有页内索引条：每个组自己就是一头折叠组，落点 id 都在', () => {
     const src = out();
-    const jumps = [...src.matchAll(/data-act="setjump" data-k="([a-z]+)"/g)].map((m) => m[1]);
-    expect(jumps).toEqual(['ui', 'layout', 'look', 'marks', 'data', 'pdf', 'tts', 'ai', 'bz', 'review', 'lic', 'header', 'keys']);
-    for (const id of jumps) expect(src, id).toContain(`id="bz-set-${id}"`);
+    /* 2026-12-02：胶囊索引与两列一起退场，改成组的折叠头——组名自己
+       就是入口，不再有第二套导航。 */
+    expect(src).not.toContain('data-act="setjump"');
+    const folds = [...src.matchAll(/data-act="setfold" data-k="([a-z]+)"/g)].map((m) => m[1]);
+    expect(folds).toEqual([
+      'ui',
+      'layout',
+      'look',
+      'marks',
+      'data',
+      'pdf',
+      'manga',
+      'tts',
+      'ai',
+      'bz',
+      'review',
+      'lic',
+      'header',
+      'keys',
+    ]);
+    for (const id of folds) expect(src, id).toContain(`id="bz-set-${id}"`);
   });
 
   it('「插件」组拆成 bz / bz review 之后，索引里没有 plugins 那颗', () => {
     const src = out();
     expect(src).not.toContain('data-act="setjump" data-k="plugins"');
+    expect(src).not.toContain('id="bz-set-plugins"');
   });
 
   it('大组切成小分区，行数少的组保持平铺', () => {
