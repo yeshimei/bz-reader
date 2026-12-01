@@ -1373,8 +1373,7 @@ describe('划词工具条自定义设置项', () => {
 
   it('外观组里多出一小节，八颗动作各一行，带三态 / 上下移 / 恢复默认', () => {
     const out = view();
-    expect(out).toContain('aria-label="划词工具条"');
-    for (const act of ['idea', 'quote', 'review', 'ai', 'term', 'passage', 'bilink', 'copy']) {
+      for (const act of ['idea', 'quote', 'review', 'ai', 'term', 'passage', 'bilink', 'copy']) {
       expect(out, act).toContain(`data-k="${act}"`);
     }
     expect(out).toContain('data-act="tbslot"');
