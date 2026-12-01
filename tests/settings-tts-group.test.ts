@@ -62,8 +62,8 @@ describe('朗读组 · 三段排版', () => {
 
   it('系统语音没有可连的服务，就不挂「连接」这个空标题', () => {
     const grp = ttsGroup(out(SYSTEM));
-    expect(grp).not.toContain('bzs-subh">连接');
-    expect(grp).toContain('bzs-subh">播放');
+    expect(grp).not.toContain('aria-label="连接"');
+    expect(grp).toContain('aria-label="播放"');
   });
 
   it('模型、密钥、格式直接铺开，不再缩进折叠里', () => {

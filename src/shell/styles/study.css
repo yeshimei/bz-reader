@@ -1407,6 +1407,9 @@
   flex-direction: column;
   gap: 14px;
   max-width: 820px;
+  /* 2026-12-02：加 auto 边距——原来只有 max-width，页面在宽窗口里贴着
+     左边走，右边空一大片（用户真机指出「页面居中吧」）。 */
+  margin: 0 auto;
   /* 设置页自己当容器：书架在侧栏打开、窗口分栏时只有几百宽，视口宽
      不代表这里宽。 */
   container-type: inline-size;
@@ -1988,46 +1991,22 @@
   content: '▾ ';
 }
 
-/* ── 组内分区（2026-11-17） ─────────────────────────────────
-   6 行以上的大组按用途切成小块。小块自己是一层浅底：卡片（--surface）
-   里再嵌一层（--sunken），「这几行是一件事」不用靠读。
-   标题前一枚铜色小横杠，比再加一层边框轻，也比一条通栏细线更像分块。
+/* ── 组内分块（2026-11-17，2026-12-02 去掉标题与浅底） ────────────
+   6 行以上的大组按用途切成小块。原先每块自己是一层浅底、上面顶一行
+   11px 的小标题（「文字」「页面」）；用户说小标题难看、只去掉小标题，
+   于是标题与浅底一起撤了——块之间只留 10px 空隙。
 
    规矩：行数少的组不切——分区本身也是视觉噪音。 */
 .bzs-sub {
   margin-top: 10px;
-  padding: 1px 12px 7px;
-  border-radius: 8px;
-  background: var(--sunken);
 }
 
 .bzs-sub + .bzs-sub {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
-.bzs-subh {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 0 5px;
-  font-size: 11px;
-  color: var(--t3);
-  letter-spacing: .1em;
-}
-
-.bzs-subh::before {
-  content: "";
-  width: 11px;
-  height: 1.5px;
-  border-radius: 2px;
-  background: var(--copper);
-  opacity: .65;
-  flex: none;
-}
-
-/* 紧跟标题的那一行不再画上边框，免得两条线叠一起 */
-.bzs-subh + .bzs-setrow,
-.bzs-subh + .bzs-mini {
+/* 没有标题之后，块里第一行不再画上边框（否则每块顶上都悬一条线） */
+.bzs-sub > .bzs-setrow:first-child {
   border-top: 0;
 }
 
