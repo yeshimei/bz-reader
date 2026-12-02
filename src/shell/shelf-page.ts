@@ -17,10 +17,10 @@ import type { ShellState } from './state';
 import { getShellSource, shellPrefs, shellSettings } from './source';
 import { bzSnapshot } from '../data/bz-bridge';
 import { findReviewApi, reviewEmbedReady, reviewInstallState } from '../data/review-bridge';
-import { viewLibrary, type StudyCounts } from './render/study';
+import { attachLibraryAuto, viewLibrary, type StudyCounts } from './render/study';
 import { viewSearch } from './render/search';
-import { viewNotes } from './render/notes';
-import { historyConfirmLayer, viewHistory, type AiKindFilter } from './render/history';
+import { viewNotes, attachNotesAuto } from './render/notes';
+import { attachHistoryAuto, historyConfirmLayer, viewHistory, type AiKindFilter } from './render/history';
 import { aiSessionCount, aiSessions } from '../data/ai-session';
 import { viewStats, viewStatsLocked } from './render/stats';
 import { getStatsUi } from './stats-ui';
@@ -32,6 +32,11 @@ export interface ShelfPage {
   counts: StudyCounts;
   /** 复习页签是否可见（开关开 + 装了支持嵌入的 Review），由 studyShell 决定是否列出 */
   reviewTab: boolean;
+  /**
+   * 纯 HTML 画完后挂 DOM 的钩子：长列表只画第一批，靠它接自动加载。
+   * 返回值在下次重绘 / 销毁时调用，用来断开 observer。
+   */
+  afterMount?: (root: HTMLElement) => (() => void) | null;
   /**
    * 页面级图层（盖住整个书架的一层，比如对话页的导出确认）。
    *
@@ -192,19 +197,22 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
        data-role 名称是跨侧契约（reviewhost / reviewacts），别改。 */
     case 'review':
       return { body: '<div class="bzs-review-host" data-role="reviewhost"></div>', counts, reviewTab };
-    case 'notes':
+    case 'notes': {
+      const notesView = {
+        marks: allMarks(books),
+        filter: state.noteFilter,
+        kw: state.noteKw,
+        reviewIdx: state.reviewIdx,
+        select: state.noteSelect,
+        picked: state.noteSel,
+      };
       return {
-        body: viewNotes({
-          marks: allMarks(books),
-          filter: state.noteFilter,
-          kw: state.noteKw,
-          reviewIdx: state.reviewIdx,
-          select: state.noteSelect,
-          picked: state.noteSel,
-        }),
+        body: viewNotes(notesView),
         counts,
         reviewTab,
+        afterMount: (root) => attachNotesAuto(root, notesView),
       };
+    }
     /* 对话（2026-11-16）：按书 / 按时间、类型筛选、搜索、展开、归档、导出。
        导出目录跟笔记页同一个设置：写进「笔记」的那批 .md，而不是另起一处。 */
     case 'ai': {
@@ -212,17 +220,19 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
          页签与点击入口在 render / actions 里已各拦一次。 */
       if (!can('aiLog')) return buildShelfPage({ ...state, studyPage: 'library' }, books, compact);
       const dir = String(shellSettings().exportDir ?? 'bz-reader/notes');
+      const historyView = {
+        sessions,
+        kind: state.aiKind as AiKindFilter,
+        kw: state.aiKw,
+        group: state.aiGroup,
+        open: state.aiOpen,
+        dir,
+      };
       return {
-        body: viewHistory({
-          sessions,
-          kind: state.aiKind as AiKindFilter,
-          kw: state.aiKw,
-          group: state.aiGroup,
-          open: state.aiOpen,
-          dir,
-        }),
+        body: viewHistory(historyView),
         counts,
         reviewTab,
+        afterMount: (root) => attachHistoryAuto(root, historyView),
         layer: state.aiExport
           ? historyConfirmLayer(state.aiExport.title, state.aiExport.ids, sessions, dir)
           : '',
@@ -285,14 +295,15 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
     default: {
       /* 行映射（配色 / 日期文案 / 封面地址）只在书库页做：别的页用不上，
          每画一页都算一遍是白烧 CPU（D4）。 */
-      const rows = app ? toRows(app, books) : [];
+      const rowsAll = app ? toRows(app, books) : [];
+      const rows = filterRows(rowsAll, state);
       /* 「是不是空库」按库里的书算，不按当前筛选源算（2026-11-25）：
          「已归档」筛选下 books 只有归档书，归档为空时整页会被判成空库，
          筛选栏一起收走，用户再点不回「全部」（真机 27 本在架却显示空）。 */
       const all = getShellSource()?.repo.all() ?? books;
       return {
         body: viewLibrary({
-          rows: filterRows(rows, state),
+          rows,
           total: all.length,
           archived: all.filter((b) => typeof b.archivedAt === 'number').length,
           state,
@@ -301,6 +312,7 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
         }),
         counts,
         reviewTab,
+        afterMount: (root) => attachLibraryAuto(root, rows, state),
       };
     }
   }

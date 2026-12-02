@@ -60,6 +60,8 @@ export class ShelfPanel {
   private moreOutsideBound = false;
   /** 设置页拖动排序：正在拖的动作名（dragstart 记、drop / dragend 清） */
   private tbDragFrom = '';
+  /** 页面挂载钩子的清理函数（长列表 observer）；重绘 / 销毁时先调用 */
+  private pageCleanup: (() => void) | null = null;
 
   /** @param host 挂载点，ItemView 传 contentEl */
   constructor(private host: HTMLElement) {}
@@ -96,6 +98,8 @@ export class ShelfPanel {
   }
 
   destroy(): void {
+    this.pageCleanup?.();
+    this.pageCleanup = null;
     this.teardownSubPage();
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -218,13 +222,17 @@ export class ShelfPanel {
     this.memoScroll();
     this.memoFocus();
 
-    const { body, counts, layer, reviewTab } = buildShelfPage(state, books, compact);
+    const page = buildShelfPage(state, books, compact);
+    const { body, counts, layer, reviewTab } = page;
 
     root.dataset.bzaccent = shellPrefs().accent;
     /* reviewTab 是第 5 个参数：页签是否列出由 shelf-page 现探算好，
        studyShell 保持纯函数（只认参数，不读设置、不探插件）。
        第 6 个是更新提示条，没有更新时是空串——壳层不自己判断。 */
+    this.pageCleanup?.();
+    this.pageCleanup = null;
     setHtml(root, studyShell(state.studyPage, body, counts, layer, reviewTab, notice));
+    this.pageCleanup = page.afterMount?.(root) ?? null;
 
     const scroller = root.querySelector<HTMLElement>('.bzs-stubody');
     if (scroller) {
