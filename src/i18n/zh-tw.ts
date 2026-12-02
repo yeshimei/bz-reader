@@ -529,9 +529,16 @@ export const ZH_TW: Record<MsgKey, string> = {
   'support.amountPatron': '贊助人',
   'support.codeAlt': '微信讚賞碼',
   'support.done': '知道了',
+  'announce.title': '公告',
+  'announce.close': '知道了',
+  'announce.onceNote': '只彈一次，可在更新日誌裡回看',
+  'announce.video': '開啟影片',
+  'announce.image': '公告圖片',
   'support.close': '關閉支持作者',
 
   /* ── 設定頁：分組標題 ────────────────────────────────────── */
+  'settings.fold.items': '{n} 項',
+
   'settings.grp.ui': '介面',
   'settings.grp.layout': '版式',
   'settings.grp.look': '外觀',

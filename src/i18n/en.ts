@@ -563,9 +563,16 @@ export const EN: Record<MsgKey, string> = {
   'support.amountPatron': 'Sponsor',
   'support.codeAlt': 'WeChat tip QR code',
   'support.done': 'Got it',
+  'announce.title': 'Announcement',
+  'announce.close': 'Got it',
+  'announce.onceNote': 'Shown once; revisit it in the changelog',
+  'announce.video': 'Open video',
+  'announce.image': 'Announcement image',
   'support.close': 'Close the support dialog',
 
   /* ── Settings: group headings ───────────────────────────── */
+  'settings.fold.items': '{n} items',
+
   'settings.grp.ui': 'Interface',
   'settings.grp.layout': 'Layout',
   'settings.grp.look': 'Appearance',

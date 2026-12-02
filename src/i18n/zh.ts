@@ -956,6 +956,11 @@ export const ZH = {
   'support.amountPatron': '赞助人',
   'support.codeAlt': '微信赞赏码',
   'support.done': '知道了',
+  'announce.title': '公告',
+  'announce.close': '知道了',
+  'announce.onceNote': '只弹一次，可在更新日志里回看',
+  'announce.video': '打开视频',
+  'announce.image': '公告图片',
   'support.close': '关闭支持作者',
 
   /* ── 授权状态（设置页状态行、解锁弹层共用） ──────────────── */

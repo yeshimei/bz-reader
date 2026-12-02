@@ -55,7 +55,7 @@ import { activateLicense as applyLicense, can, clearLicense, clearRevokedMark, e
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { refreshPatrons } from './data/patrons';
-import { refreshBzrData } from './data/bzr-data';
+import { currentAnnouncement, refreshBzrData } from './data/bzr-data';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -96,6 +96,7 @@ import { portraitBuilder } from './data/portrait-build';
 import { hrefCandidates, interceptableClick, wrapOpenLinkText } from './shell/link-postprocessor';
 import { CHANGELOG_RELEASES, pickReleaseFor, planChangelog, releaseEntryCount } from './shell/changelog';
 import { openChangelogNote } from './shell/changelog-note';
+import { openAnnouncementDialog } from './shell/announcement-dialog';
 import { ensureLatestVersion } from './data/plugin-update';
 
 export interface PluginConfig {
@@ -862,7 +863,8 @@ export function createPlugin(cfg: PluginConfig) {
         closeSidebar: () => this.closeTocSidebar(),
         clearSelection: () => this.activeReader()?.clearSelection(),
         syncVault: () => void this.syncShelf(),
-        maybeShowChangelog: () => void this.maybeShowChangelog(),
+        maybeShowChangelog: () => this.maybeShowChangelog(),
+        maybeShowAnnouncement: () => this.maybeShowAnnouncement(),
         openChangelog: () => this.openChangelog(),
         version: () => String(this.manifest?.version || ''),
         prefs: () => this.currentPrefs(),
@@ -1433,16 +1435,16 @@ export function createPlugin(cfg: PluginConfig) {
      * **先记账、写成功才弹**：弹了却没记住，就变成每次进书库都弹一次，
      * 用户会以为插件坏了。写不进去时把内存里的记录回滚，下次启动再试。
      */
-    async maybeShowChangelog(): Promise<void> {
+    async maybeShowChangelog(): Promise<boolean> {
       const plan = planChangelog({
         current: String(this.manifest?.version || ''),
         seen: String(this.cfg.changelogSeenVersion || ''),
         freshInstall: this.freshInstall,
       });
-      if (plan.action === 'skip' || this.changelogBusy) return;
+      if (plan.action === 'skip' || this.changelogBusy) return false;
       if (plan.action === 'record') {
         await this.markChangelogSeen(plan.version);
-        return;
+        return false;
       }
 
       this.changelogBusy = true;
@@ -1453,13 +1455,38 @@ export function createPlugin(cfg: PluginConfig) {
              否则每次进书库都要白算一遍。 */
           console.warn(`[bz-reader] 更新日志里没有 v${plan.version} 这一版（发版时漏加了？），本次不弹`);
           await this.markChangelogSeen(plan.version);
-          return;
+          return false;
         }
-        if (!(await this.markChangelogSeen(plan.version))) return;
+        if (!(await this.markChangelogSeen(plan.version))) return false;
         openChangelogNote(CHANGELOG_RELEASES, plan.version);
+        return true;
       } finally {
         this.changelogBusy = false;
       }
+    }
+
+    /**
+     * 公告：与更新日志同一份在线数据，按 id 只弹一次；过截止日不弹。
+     * 与更新日志同一次进书库时先让日志弹完，公告顺延到下次。
+     */
+    async maybeShowAnnouncement(): Promise<void> {
+      const announcement = currentAnnouncement();
+      if (!announcement) return;
+      if (announcement.id === String(this.cfg.announcementSeenId || '')) return;
+      const prev = this.cfg.announcementSeenId;
+      this.cfg.announcementSeenId = announcement.id;
+      if (this.cfgTimer !== null) {
+        window.clearTimeout(this.cfgTimer);
+        this.cfgTimer = null;
+      }
+      try {
+        await this.saveData(this.cfg);
+      } catch (e) {
+        this.cfg.announcementSeenId = prev;
+        console.warn('[bz-reader] announcement seen-id save failed:', (e as Error)?.message || e);
+        return;
+      }
+      openAnnouncementDialog(announcement);
     }
 
     /**

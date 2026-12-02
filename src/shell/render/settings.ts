@@ -47,7 +47,8 @@ import {
   resolveAiConfig,
   thinkingLevelsOf,
 } from '../../data/ai-providers';
-import { can, entitlement, GROUP_ID, tierText } from '../../data/entitlement';
+import { can, entitlement, tierText } from '../../data/entitlement';
+import { currentQqGroupNumber } from '../../data/bzr-data';
 import { revokedCheckedAt, revokedLastFailure } from '../../data/revoked';
 import { dataDirOf } from '../../core/plugin-path';
 import { isMobileShell } from '../../core/mobile';
@@ -326,7 +327,7 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
       </button>
       <span class="dot"></span>
       <button class="bzs-about-link" data-act="copygroup"><span class="bzs-sr-only">${t('settings.about.groupTip')}</span>
-        ${ico('group')}<b>${t('settings.about.group')}</b><i>${esc(GROUP_ID)}</i>
+        ${ico('group')}<b>${t('settings.about.group')}</b><i>${esc(currentQqGroupNumber())}</i>
       </button>
       <span class="dot"></span>` : ''}
       <button class="bzs-about-link" data-act="support"><span class="bzs-sr-only">${t('settings.about.supportTip')}</span>

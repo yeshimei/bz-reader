@@ -537,9 +537,16 @@ export const PT: Record<MsgKey, string> = {
   'support.amountPatron': 'Patrocinador',
   'support.codeAlt': 'QR code de gorjeta WeChat',
   'support.done': 'Entendi',
+  'announce.title': 'Aviso',
+  'announce.close': 'Entendi',
+  'announce.onceNote': 'Exibido uma vez; você pode revê-lo no registro de alterações',
+  'announce.video': 'Abrir vídeo',
+  'announce.image': 'Imagem do aviso',
   'support.close': 'Fechar a janela de apoio',
 
   /* ── Configurações: títulos de grupo ────────────────────── */
+  'settings.fold.items': '{n} itens',
+
   'settings.grp.ui': 'Interface',
   'settings.grp.layout': 'Composição',
   'settings.grp.look': 'Aparência',

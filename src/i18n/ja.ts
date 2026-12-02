@@ -530,9 +530,16 @@ export const JA: Record<MsgKey, string> = {
   'support.amountPatron': 'サポーター',
   'support.codeAlt': 'WeChat 賞賛コードの QR',
   'support.done': 'わかりました',
+  'announce.title': 'お知らせ',
+  'announce.close': 'わかりました',
+  'announce.onceNote': '一度だけ表示されます。更新履歴でいつでも確認できます',
+  'announce.video': '動画を開く',
+  'announce.image': 'お知らせ画像',
   'support.close': '支援ダイアログを閉じる',
 
   /* ── 設定：グループ見出し ───────────────────────────────── */
+  'settings.fold.items': '{n} 件',
+
   'settings.grp.ui': '表示',
   'settings.grp.layout': '組版',
   'settings.grp.look': '外観',
