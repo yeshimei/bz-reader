@@ -21,6 +21,18 @@
   border: 0;
 }
 
+/* 长列表底部哨兵：滚到底自动追加下一批，不占视觉 */
+.bzs-auto-sentinel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 1px;
+  padding: 10px 0;
+  font-size: 12px;
+  color: var(--text-faint, var(--text-muted));
+}
+.bzs-auto-sentinel.is-done { display: none; }
+
 /* 原型里的四条视觉规则（改动时别破）：
  *   1. 表面只有三层：#101014 底 / #16161C 卡片 / #1E1E26 浮层，
  *      层级靠「亮一档 + 1px 边框」，不靠阴影堆深度。

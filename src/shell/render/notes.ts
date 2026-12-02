@@ -15,6 +15,9 @@ import { filterMarks, fmtWhen, groupByBook } from '../domain';
 import { allPicked } from '../note-select';
 import { kbLinksHtml } from '../kb-links';
 import { MAG, esc, ico } from './html';
+import { AutoList } from '../../ui/autolist';
+import { NOTES_BATCH } from '../../ui/list-window';
+import { setHtml } from '../../ui/dom';
 
 export interface NotesView {
   marks: MarkRow[];
@@ -58,9 +61,6 @@ export function viewNotes(v: NotesView): string {
   const groups = groupByBook(shown);
   const select = v.select === true;
   const picked = v.picked ?? [];
-  /* Set 一遍：原来是每张卡都 `picked.includes(id)`，500 条标注时是 25 万次
-     字符串比较，切一次筛选就卡一下（D5）。 */
-  const pickedSet = new Set(picked);
   const shownIds = shown.map((m) => m.id);
 
   /* 每日回顾：只有写过想法的才值得回看。
@@ -113,10 +113,12 @@ export function viewNotes(v: NotesView): string {
       </div>`
     : '';
 
+  const pickedSet = new Set(picked);
   const body = groups.length
-    ? groups
-        .map(
-          (g) => `<div class="bzs-nbook">
+    ? shown.length <= NOTES_BATCH
+      ? groups
+          .map(
+            (g) => `<div class="bzs-nbook">
             <div class="bzs-nbook-h">
               <b>${esc(g.bookTitle)}</b><span class="bzs-mini">${t('notes.count', { n: g.items.length })}</span>
               <span class="sp"></span>
@@ -126,8 +128,9 @@ export function viewNotes(v: NotesView): string {
               .map((m) => noteCardHtml(m, !select, pickedSet.has(m.id), select))
               .join('')}</div>
           </div>`,
-        )
-        .join('')
+          )
+          .join('')
+      : '<div class="bzs-nbooks" data-role="notesroot"></div>'
     : `<div class="bzs-empty">${t('notes.empty')}</div>`;
 
   return `<div class="bzs-noteshead">
@@ -146,4 +149,86 @@ export function viewNotes(v: NotesView): string {
     ${selBar}
     ${review}
     ${body}`;
+}
+
+/**
+ * 笔记页挂载钩子：跨书标注先画两批，滚到底再追加。
+ * 书多时先分批追加「书」；单本书标注多时再对卡片分批，两层都不一次画完。
+ */
+export function attachNotesAuto(root: HTMLElement, v: NotesView): (() => void) | null {
+  const host = root.querySelector<HTMLElement>('[data-role="notesroot"]');
+  if (!host) return null;
+  const shown = filterMarks(v.marks, v.filter, v.kw);
+  const groups = groupByBook(shown);
+  if (!groups.length) return null;
+  const select = v.select === true;
+  const pickedSet = new Set(v.picked ?? []);
+  const autos: { destroy: () => void }[] = [];
+  let groupSentinel: HTMLElement | null = null;
+
+  const paintGroup = (g: (typeof groups)[number]): void => {
+    const block = createDiv();
+    block.className = 'bzs-nbook';
+    setHtml(
+      block,
+      `<div class="bzs-nbook-h">
+        <b>${esc(g.bookTitle)}</b><span class="bzs-mini">${t('notes.count', { n: g.items.length })}</span>
+        <span class="sp"></span>
+        <button class="bzs-btn sm" data-act="exportfile" data-id="${esc(g.bookId)}">${t('notes.exportThis')}</button>
+      </div><div class="bzs-ngrid"></div>`,
+    );
+    const grid = block.querySelector<HTMLElement>('.bzs-ngrid');
+    if (!grid) return;
+    let gridSentinel: HTMLElement | null = null;
+    const paintCards = (batch: readonly MarkRow[]): void => {
+      const temp = createDiv();
+      setHtml(temp, batch.map((m) => noteCardHtml(m, !select, pickedSet.has(m.id), select)).join(''));
+      while (temp.firstChild) {
+        if (gridSentinel) grid.insertBefore(temp.firstChild, gridSentinel);
+        else grid.appendChild(temp.firstChild);
+      }
+    };
+    paintCards(g.items.slice(0, NOTES_BATCH));
+    if (g.items.length > NOTES_BATCH) {
+      const sentinel = createDiv();
+      sentinel.className = 'bzs-auto-sentinel';
+      grid.appendChild(sentinel);
+      gridSentinel = sentinel;
+      const auto = new AutoList<MarkRow>({
+        host: grid,
+        sentinel,
+        items: g.items,
+        start: NOTES_BATCH,
+        batch: NOTES_BATCH,
+        render: paintCards,
+      });
+      autos.push(auto);
+    }
+    if (groupSentinel) host.insertBefore(block, groupSentinel);
+    else host.appendChild(block);
+  };
+
+  const paintGroups = (batch: readonly (typeof groups)[number][]): void => {
+    for (const g of batch) paintGroup(g);
+  };
+  paintGroups(groups.slice(0, NOTES_BATCH));
+  if (groups.length > NOTES_BATCH) {
+    const sentinel = createDiv();
+    sentinel.className = 'bzs-auto-sentinel';
+    host.appendChild(sentinel);
+    groupSentinel = sentinel;
+    autos.push(
+      new AutoList<(typeof groups)[number]>({
+        host,
+        sentinel,
+        items: groups,
+        start: NOTES_BATCH,
+        batch: NOTES_BATCH,
+        render: paintGroups,
+      }),
+    );
+  }
+  return () => {
+    for (const auto of autos) auto.destroy();
+  };
 }

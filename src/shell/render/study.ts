@@ -21,6 +21,9 @@ import { allPicked } from '../note-select';
 import type { ShellState, StudyPage } from '../state';
 import { MAG, barHtml, coverHtml, esc, ico } from './html';
 import { shelfLabel } from '../shelf-label';
+import { AutoList } from '../../ui/autolist';
+import { SHELF_BATCH } from '../../ui/list-window';
+import { setHtml } from '../../ui/dom';
 export interface StudyPageDef {
   value: StudyPage;
   key: MsgKey;
@@ -235,6 +238,83 @@ export interface LibraryView {
   compact?: boolean;
 }
 
+/** 书库卡片 / 行：首屏和后续批次共用，避免两套 HTML 走样 */
+function bookCardHtml(b: BookRow, select: boolean, pickedSet: Set<string>): string {
+  const picked = select && pickedSet.has(b.id);
+  const title = select ? t('shelf.select.tip') : b.missing ? t('shelf.missing.tip') : t('shelf.more');
+  return `<div class="bzs-bkcard${b.status === 'done' ? ' is-done' : ''}${b.missing ? ' is-missing' : ''}${b.clip ? ' is-clip' : ''}${picked ? ' is-picked' : ''}" data-act="${select ? 'libselpick' : 'openbook'}" data-id="${esc(b.id)}"
+          data-bookmenu="${esc(b.id)}" role="button" tabindex="0"><span class="bzs-sr-only">${title}</span>
+        ${select ? `<span class="bzs-bkpick${picked ? ' on' : ''}">${ico('check')}</span>` : ''}
+        ${
+          b.archived
+            ? `<span class="flag is-archived">${t('shelf.filter.archived')}</span>`
+            : b.missing
+              ? `<span class="flag is-missing">${t('shelf.missing')}</span>`
+              : b.clip
+                ? `<span class="flag is-clip">${t('clip.badge')}</span>`
+                : b.status === 'done'
+                  ? `<span class="flag">${t('shelf.badge.done')}</span>`
+                  : b.fav
+                    ? `<span class="flag">${t('shelf.filter.fav')}</span>`
+                    : ''
+        }
+        ${coverHtml(b)}
+        <div class="bi">
+          <b>${esc(b.title)}</b>
+          <span class="sub">${esc(b.author)}</span>
+          ${barHtml(b.percent)}
+          <div class="meta"><span>${b.missing ? t('shelf.missing') : `${b.clip ? t('clip.badge') : b.format} · ${esc(b.lastText)}`}</span><em>${b.percent > 0 ? b.percent + '%' : '—'}</em></div>
+        </div>
+      </div>`;
+}
+
+function bookRowHtml(b: BookRow, select: boolean, pickedSet: Set<string>): string {
+  const picked = select && pickedSet.has(b.id);
+  const title = select ? t('shelf.select.tip') : b.missing ? t('shelf.missing.tip') : t('shelf.more');
+  return `<div class="bzs-bkrow2${b.missing ? ' is-missing' : ''}${b.clip ? ' is-clip' : ''}${picked ? ' is-picked' : ''}" data-act="${select ? 'libselpick' : 'openbook'}" data-id="${esc(b.id)}" data-bookmenu="${esc(b.id)}" role="button" tabindex="0"><span class="bzs-sr-only">${title}</span>
+        ${select ? `<span class="bzs-bkpick${picked ? ' on' : ''}">${ico('check')}</span>` : ''}
+        ${coverHtml(b)}
+        <div class="bi"><b>${esc(b.title)}</b><div class="sub">${esc(b.author)} · ${esc(b.shelf)} · ${b.clip ? t('clip.badge') : b.format}${b.missing ? ` · <span class="miss">${t('shelf.missing')}</span>` : ''}</div></div>
+        ${barHtml(b.percent)}
+        <span class="pct">${b.percent > 0 ? b.percent + '%' : '—'}</span>
+        <span class="dt">${esc(b.lastText)}</span>
+      </div>`;
+}
+
+/**
+ * 书库网格 / 列表的自动加载：纯 HTML 只画前 SHELF_BATCH 本，挂载后
+ * 由这里把剩余书按批追加到哨兵前面，不整页重绘。
+ */
+export function attachLibraryAuto(
+  root: HTMLElement,
+  rows: readonly BookRow[],
+  state: ShellState,
+): (() => void) | null {
+  const sentinel = root.querySelector<HTMLElement>('[data-role="libsentinel"]');
+  const host = root.querySelector<HTMLElement>('.bzs-grid, .bzs-list');
+  if (!sentinel || !host) return null;
+  const select = state.libSelect;
+  const picked = select ? visiblePicked(state.libSel, rows.map((b) => b.id)) : [];
+  const pickedSet = new Set(picked);
+  const grid = host.classList.contains('bzs-grid');
+  const render = (batch: readonly BookRow[]): void => {
+    const html = batch.map((b) => (grid ? bookCardHtml(b, select, pickedSet) : bookRowHtml(b, select, pickedSet))).join('');
+    if (!html) return;
+    const temp = createDiv();
+    setHtml(temp, html);
+    while (temp.firstChild) host.insertBefore(temp.firstChild, sentinel);
+  };
+  const auto = new AutoList<BookRow>({
+    host,
+    sentinel,
+    items: rows,
+    start: SHELF_BATCH,
+    batch: SHELF_BATCH,
+    render,
+  });
+  return () => auto.destroy();
+}
+
 export function viewLibrary(v: LibraryView): string {
   const { rows, state } = v;
   const compact = v.compact === true;
@@ -282,10 +362,6 @@ export function viewLibrary(v: LibraryView): string {
         <button class="bzs-btn sm" data-act="libsel">${t('shelf.select.exit')}</button>
       </div>`
     : '';
-  const pickBox = (b: BookRow): string =>
-    select ? `<span class="bzs-bkpick${pickedSet.has(b.id) ? ' on' : ''}">${ico('check')}</span>` : '';
-  const cardTitle = (b: BookRow): string =>
-    select ? t('shelf.select.tip') : b.missing ? t('shelf.missing.tip') : t('shelf.more');
 
   const cont = recent
     ? `<div class="bzs-cont2">
@@ -386,49 +462,17 @@ export function viewLibrary(v: LibraryView): string {
       body = `<div class="bzs-empty">${t('shelf.empty.none')}</div>`;
     }
   } else if (state.libView === 'grid') {
-    body = `<div class="bzs-grid">${shown
-      .map(
-        /* 卡片上不再钉三颗按钮：点一下开书；文件失联时点它进「重新定位」，
-           右键（手机长按）出菜单，详情与其它动作都在里面。 */
-        (b) => `<div class="bzs-bkcard${b.status === 'done' ? ' is-done' : ''}${b.missing ? ' is-missing' : ''}${b.clip ? ' is-clip' : ''}${select && pickedSet.has(b.id) ? ' is-picked' : ''}" data-act="${select ? 'libselpick' : 'openbook'}" data-id="${esc(b.id)}"
-          data-bookmenu="${esc(b.id)}" role="button" tabindex="0"><span class="bzs-sr-only">${cardTitle(b)}</span>
-        ${pickBox(b)}
-        ${
-          b.archived
-            ? `<span class="flag is-archived">${t('shelf.filter.archived')}</span>`
-            : b.missing
-              ? `<span class="flag is-missing">${t('shelf.missing')}</span>`
-              : b.clip
-                ? `<span class="flag is-clip">${t('clip.badge')}</span>`
-                : b.status === 'done'
-                  ? `<span class="flag">${t('shelf.badge.done')}</span>`
-                  : b.fav
-                    ? `<span class="flag">${t('shelf.filter.fav')}</span>`
-                    : ''
-        }
-        ${coverHtml(b)}
-        <div class="bi">
-          <b>${esc(b.title)}</b>
-          <span class="sub">${esc(b.author)}</span>
-          ${barHtml(b.percent)}
-          <div class="meta"><span>${b.missing ? t('shelf.missing') : `${b.clip ? t('clip.badge') : b.format} · ${esc(b.lastText)}`}</span><em>${b.percent > 0 ? b.percent + '%' : '—'}</em></div>
-        </div>
-      </div>`,
-      )
-      .join('')}</div>`;
+    const first = shown.slice(0, SHELF_BATCH);
+    body = `<div class="bzs-grid">${first.map((b) => bookCardHtml(b, select, pickedSet)).join('')}${
+      shown.length > SHELF_BATCH
+        ? '<div class="bzs-auto-sentinel" data-role="libsentinel" style="grid-column:1/-1"></div>'
+        : ''
+    }</div>`;
   } else {
-    body = `<div class="bzs-list">${shown
-      .map(
-        (b) => `<div class="bzs-bkrow2${b.missing ? ' is-missing' : ''}${b.clip ? ' is-clip' : ''}${select && pickedSet.has(b.id) ? ' is-picked' : ''}" data-act="${select ? 'libselpick' : 'openbook'}" data-id="${esc(b.id)}" data-bookmenu="${esc(b.id)}" role="button" tabindex="0"><span class="bzs-sr-only">${cardTitle(b)}</span>
-        ${pickBox(b)}
-        ${coverHtml(b)}
-        <div class="bi"><b>${esc(b.title)}</b><div class="sub">${esc(b.author)} · ${esc(b.shelf)} · ${b.clip ? t('clip.badge') : b.format}${b.missing ? ` · <span class="miss">${t('shelf.missing')}</span>` : ''}</div></div>
-        ${barHtml(b.percent)}
-        <span class="pct">${b.percent > 0 ? b.percent + '%' : '—'}</span>
-        <span class="dt">${esc(b.lastText)}</span>
-      </div>`,
-      )
-      .join('')}</div>`;
+    const first = shown.slice(0, SHELF_BATCH);
+    body = `<div class="bzs-list">${first.map((b) => bookRowHtml(b, select, pickedSet)).join('')}${
+      shown.length > SHELF_BATCH ? '<div class="bzs-auto-sentinel" data-role="libsentinel"></div>' : ''
+    }</div>`;
   }
 
   return `${cont}${filters}${selBar}${shelfline}${body}`;

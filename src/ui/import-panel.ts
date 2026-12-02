@@ -30,6 +30,8 @@ import type { ReaderStore } from '../data/store';
 import { notify } from '../core/notice';
 import { t } from '../i18n';
 import { clear, el } from './dom';
+import { AutoList } from './autolist';
+import { IMPORT_BATCH, SHELF_BATCH } from './list-window';
 import {
   buildRows,
   checkedFresh,
@@ -75,6 +77,10 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
   const folderText = folder || '库根目录';
 
   const root = el('div', 'bzr-imp is-page' + (mobile ? ' is-mobile' : ''));
+
+  /** 两个列表的自动加载实例；重绘/卸载前销毁 */
+  let freshAuto: AutoList<ImportRow> | null = null;
+  let shelfAuto: AutoList<ImportRow> | null = null;
 
   const filterInput = el('input', 'bzr-imp-filter');
   filterInput.type = 'search';
@@ -203,6 +209,8 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
   }
 
   function renderShelf(sec: ImportSections): void {
+    shelfAuto?.destroy();
+    shelfAuto = null;
     clear(shelfBox);
     if (!sec.shelfTotal) {
       shelfBox.setCssProps({ display: 'none' });
@@ -235,7 +243,24 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
     if (!shelfOpen) return;
     const body = el('div', 'bzr-imp-shelfbody');
     if (!sec.onShelf.length) body.appendChild(el('div', 'bzr-imp-empty', NO_MATCH));
-    else for (const row of sec.onShelf) body.appendChild(buildShelfRow(row));
+    else {
+      const paint = (batch: readonly ImportRow[]): void => {
+        for (const row of batch) body.appendChild(buildShelfRow(row));
+      };
+      paint(sec.onShelf.slice(0, SHELF_BATCH));
+      if (sec.onShelf.length > SHELF_BATCH) {
+        const sentinel = el('div', 'bzs-auto-sentinel');
+        body.appendChild(sentinel);
+        shelfAuto = new AutoList<ImportRow>({
+          host: body,
+          sentinel,
+          items: sec.onShelf,
+          start: SHELF_BATCH,
+          batch: SHELF_BATCH,
+          render: paint,
+        });
+      }
+    }
     shelfBox.appendChild(body);
   }
 
@@ -247,12 +272,29 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
     selectAll.style.display = sec.freshTotal ? '' : 'none';
 
     clear(listWrap);
+    freshAuto?.destroy();
+    freshAuto = null;
     if (!sec.fresh.length) {
       listWrap.appendChild(
         el('div', 'bzr-imp-empty', keyword ? NO_MATCH : '库里的书都已经在书架上了'),
       );
     } else {
-      for (const row of sec.fresh) listWrap.appendChild(buildRow(row));
+      const paint = (batch: readonly ImportRow[]): void => {
+        for (const row of batch) listWrap.appendChild(buildRow(row));
+      };
+      paint(sec.fresh.slice(0, IMPORT_BATCH));
+      if (sec.fresh.length > IMPORT_BATCH) {
+        const sentinel = el('div', 'bzs-auto-sentinel');
+        listWrap.appendChild(sentinel);
+        freshAuto = new AutoList<ImportRow>({
+          host: listWrap,
+          sentinel,
+          items: sec.fresh,
+          start: IMPORT_BATCH,
+          batch: IMPORT_BATCH,
+          render: paint,
+        });
+      }
     }
     renderShelf(sec);
     syncConfirm();
@@ -371,6 +413,10 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
   });
 
   return () => {
+    freshAuto?.destroy();
+    shelfAuto?.destroy();
+    freshAuto = null;
+    shelfAuto = null;
     void store.flush();
     root.remove();
   };

@@ -26,6 +26,7 @@ import { getShellSource, liveBooks, shellPrefs, shellSettings } from '../shell/s
 import { RT } from '../shell/runtime';
 import {
   viewSidebar,
+  attachSidebarAuto,
   notePickerListHtml,
   type AiIndexView,
   type AiNoteRow,
@@ -151,6 +152,8 @@ export class SideView extends ItemView {
   private scrollTops: Record<string, number> = {};
   /** 全量重绘会换掉输入框，焦点与光标要还回去（设置页在侧栏里，边打字边丢焦点很难受） */
   private focusMemo: FocusMemo | null = null;
+  /** 侧栏长列表自动加载的清理函数；每次重绘先调用 */
+  private sidebarCleanup: (() => void) | null = null;
   /** 上一次全量渲染时的目录快照（判断「只是换高亮」还是「整棵树变了」） */
   private paintedItems: FoliateTOCItem[] | null = null;
   private paintedBook = '';
@@ -201,6 +204,8 @@ export class SideView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.sidebarCleanup?.();
+    this.sidebarCleanup = null;
     for (const off of this.unsubs) off();
     this.unsubs = [];
     this.offDoc?.();
@@ -475,6 +480,8 @@ export class SideView extends ItemView {
     /* 换到这本书：把上次那条对话读回侧栏（2026-11-16）。
        只改 RT、不在这里 repaint——这一帧正要按它画。 */
     if (state.sideTab === 'ai') restoreAiChat(bookId);
+    this.sidebarCleanup?.();
+    this.sidebarCleanup = null;
     setHtml(
       root,
       viewSidebar({
@@ -504,6 +511,12 @@ export class SideView extends ItemView {
         /* 划线排序跟着这台设备的阅读偏好走（桌面 / 手机各一份） */
         markSort: shellPrefs().markSort,
       }),
+    );
+    this.sidebarCleanup = attachSidebarAuto(
+      root,
+      book,
+      state.sideTab,
+      shellPrefs().markSort,
     );
     /* 侧栏里的 AI 答按 Markdown 渲染（2026-11-11）：模板只打标记，注入后统一换 */
     renderAiMarkdown(root);

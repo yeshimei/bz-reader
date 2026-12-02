@@ -30,6 +30,9 @@ import type { PortraitPlan, PortraitState } from '../../data/portrait';
 import { portraitEstimate } from './portrait';
 import { kbViewButtonsHtml } from '../kb-links';
 import { esc, ico, icoNative, MAG } from './html';
+import { AutoList } from '../../ui/autolist';
+import { SIDEBAR_BATCH } from '../../ui/list-window';
+import { setHtml } from '../../ui/dom';
 import {
   groupNotes,
   searchNotes,
@@ -226,6 +229,14 @@ function tocBody(
   return `<div class="bzs-sbsec">${t('side.toc.count', { n: total })}</div>${rows.join('')}`;
 }
 
+function bookmarkRowHtml(k: BmkRow): string {
+  return `<div class="bzs-mkrow" data-act="jumpbmk" data-id="${esc(k.id)}" role="button" tabindex="0">
+        <div class="hd"><span class="tt">${esc(k.label)}</span><span class="pc">${k.percent}%</span>
+        <button class="x" data-act="delbmk" data-id="${esc(k.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button></div>
+        <em>${esc(k.chapterTitle)}</em>
+      </div>`;
+}
+
 function bookmarksBody(rows: BmkRow[]): string {
   if (!rows.length) {
     return `<div class="bzs-empty">${t('side.bookmarks.empty')}<br>${t('side.bookmarks.emptyHint')}</div>`;
@@ -233,15 +244,20 @@ function bookmarksBody(rows: BmkRow[]): string {
   /* 两行：第一行书名 + 百分比 + 删除，第二行目录名。
      以前三个都在一行，侧栏 300px 里谁都被截；目录名本来就是「在哪」，
      和「叫什么、读到哪」不是一回事，分开放反而都读得全。 */
-  return `<div class="bzs-sbsec">${t('side.bookmarks.order')}</div><div class="bzs-timeline">${rows
-    .map(
-      (k) => `<div class="bzs-mkrow" data-act="jumpbmk" data-id="${esc(k.id)}" role="button" tabindex="0">
-        <div class="hd"><span class="tt">${esc(k.label)}</span><span class="pc">${k.percent}%</span>
-        <button class="x" data-act="delbmk" data-id="${esc(k.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button></div>
-        <em>${esc(k.chapterTitle)}</em>
-      </div>`,
-    )
-    .join('')}</div>`;
+  const body =
+    rows.length <= SIDEBAR_BATCH
+      ? rows.map(bookmarkRowHtml).join('')
+      : '';
+  return `<div class="bzs-sbsec">${t('side.bookmarks.order')}</div><div class="bzs-timeline" data-role="bmroot">${body}</div>`;
+}
+
+function highlightRowHtml(m: MarkRow): string {
+  return `<div class="bzs-hlit" style="--c:${m.css}" data-act="hljump" data-id="${esc(m.id)}" role="button" tabindex="0">
+              <span class="tx"><i class="dot" style="background:${m.css}"></i>${esc(m.text)}</span>
+              ${m.comment ? `<span class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></span>` : ''}
+              ${kbViewButtonsHtml(m.kb)}
+              <button class="x" data-act="delmark" data-id="${esc(m.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button>
+            </div>`;
 }
 
 function highlightsBody(rows: MarkRow[]): string {
@@ -250,23 +266,17 @@ function highlightsBody(rows: MarkRow[]): string {
   if (!rows.length) {
     return `<div class="bzs-empty">${t('side.highlights.empty')}<br>${t('side.highlights.emptyHint')}</div>`;
   }
-  return groupByChapter(rows)
-    .map(
-      (g) => `<div class="bzs-hlgroup">
+  if (rows.length <= SIDEBAR_BATCH) {
+    return groupByChapter(rows)
+      .map(
+        (g) => `<div class="bzs-hlgroup">
         <div class="bzs-hlg-h"><span>${esc(g.title)}</span><span class="n">${g.items.length}</span><span class="ln"></span></div>
-        ${g.items
-          .map(
-            (m) => `<div class="bzs-hlit" style="--c:${m.css}" data-act="hljump" data-id="${esc(m.id)}" role="button" tabindex="0">
-              <span class="tx"><i class="dot" style="background:${m.css}"></i>${esc(m.text)}</span>
-              ${m.comment ? `<span class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></span>` : ''}
-              ${kbViewButtonsHtml(m.kb)}
-              <button class="x" data-act="delmark" data-id="${esc(m.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button>
-            </div>`,
-          )
-          .join('')}
+        ${g.items.map(highlightRowHtml).join('')}
       </div>`,
-    )
-    .join('');
+      )
+      .join('');
+  }
+  return '<div data-role="hlroot"></div>';
 }
 
 /**
@@ -910,4 +920,90 @@ export function viewSidebar(v: SidebarView): string {
     <div class="bzs-sbhead"><b>${esc(title)}</b>${author}</div>
     <div class="bzs-sbbody${aiChat ? ' is-ai' : ''}">${body}</div>
   </div>`;
+}
+
+/**
+ * 侧栏书签 / 划线：纯 HTML 只给容器，挂载后按批追加。
+ * 划线先按章分批，单章再多再按条分批；书签直接按条分批。
+ */
+export function attachSidebarAuto(
+  root: HTMLElement,
+  book: ReaderBook | null,
+  tab: SideTab,
+  sort: MarkSort,
+): (() => void) | null {
+  if (!book) return null;
+  const autos: { destroy: () => void }[] = [];
+  const appendHtml = (host: HTMLElement, html: string, before: HTMLElement | null = null): void => {
+    if (!html) return;
+    const temp = createDiv();
+    setHtml(temp, html);
+    while (temp.firstChild) {
+      if (before) host.insertBefore(temp.firstChild, before);
+      else host.appendChild(temp.firstChild);
+    }
+  };
+
+  if (tab === 'bookmarks') {
+    const host = root.querySelector<HTMLElement>('[data-role="bmroot"]');
+    if (!host) return null;
+    const rows = bmksOf(book);
+    if (rows.length <= SIDEBAR_BATCH) return null;
+    const sentinel = createDiv();
+    sentinel.className = 'bzs-auto-sentinel';
+    host.appendChild(sentinel);
+    const paint = (batch: readonly BmkRow[]): void => appendHtml(host, batch.map(bookmarkRowHtml).join(''), sentinel);
+    paint(rows.slice(0, SIDEBAR_BATCH));
+    autos.push(new AutoList<BmkRow>({ host, sentinel, items: rows, start: SIDEBAR_BATCH, batch: SIDEBAR_BATCH, render: paint }));
+    return () => {
+      for (const auto of autos) auto.destroy();
+    };
+  }
+
+  if (tab !== 'highlights') return null;
+  const host = root.querySelector<HTMLElement>('[data-role="hlroot"]');
+  if (!host) return null;
+  const groups = groupByChapter(marksOf(book, sort));
+  let groupSentinel: HTMLElement | null = null;
+  const paintGroup = (g: (typeof groups)[number]): void => {
+    const block = createDiv();
+    block.className = 'bzs-hlgroup';
+    setHtml(
+      block,
+      `<div class="bzs-hlg-h"><span>${esc(g.title)}</span><span class="n">${g.items.length}</span><span class="ln"></span></div><div class="bzs-hlgrid"></div>`,
+    );
+    const grid = block.querySelector<HTMLElement>('.bzs-hlgrid');
+    if (!grid) return;
+    let gridSentinel: HTMLElement | null = null;
+    const paintRows = (batch: readonly MarkRow[]): void =>
+      appendHtml(grid, batch.map(highlightRowHtml).join(''), gridSentinel);
+    paintRows(g.items.slice(0, SIDEBAR_BATCH));
+    if (g.items.length > SIDEBAR_BATCH) {
+      const sentinel = createDiv();
+      sentinel.className = 'bzs-auto-sentinel';
+      grid.appendChild(sentinel);
+      gridSentinel = sentinel;
+      autos.push(
+        new AutoList<MarkRow>({ host: grid, sentinel, items: g.items, start: SIDEBAR_BATCH, batch: SIDEBAR_BATCH, render: paintRows }),
+      );
+    }
+    if (groupSentinel) host.insertBefore(block, groupSentinel);
+    else host.appendChild(block);
+  };
+  const paintGroups = (batch: readonly (typeof groups)[number][]): void => {
+    for (const g of batch) paintGroup(g);
+  };
+  paintGroups(groups.slice(0, SIDEBAR_BATCH));
+  if (groups.length > SIDEBAR_BATCH) {
+    const sentinel = createDiv();
+    sentinel.className = 'bzs-auto-sentinel';
+    host.appendChild(sentinel);
+    groupSentinel = sentinel;
+    autos.push(
+      new AutoList<(typeof groups)[number]>({ host, sentinel, items: groups, start: SIDEBAR_BATCH, batch: SIDEBAR_BATCH, render: paintGroups }),
+    );
+  }
+  return () => {
+    for (const auto of autos) auto.destroy();
+  };
 }

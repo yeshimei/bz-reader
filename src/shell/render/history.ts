@@ -18,6 +18,9 @@ import { aiKindLabel } from '../../data/ai-session';
 import { t, type MsgKey } from '../../i18n';
 import { safeName } from '../../data/export';
 import { MAG, esc } from './html';
+import { AutoList } from '../../ui/autolist';
+import { HISTORY_BATCH } from '../../ui/list-window';
+import { setHtml } from '../../ui/dom';
 
 export type AiGroupBy = 'book' | 'time';
 export type AiKindFilter = 'all' | AiSessionKind;
@@ -284,7 +287,7 @@ function cardHtml(s: AiSession, open: boolean, now: number): string {
   </article>`;
 }
 
-function bookGroupHtml(g: SessionBookGroup, open: ReadonlySet<string>, now: number): string {
+function bookGroupHtml(g: SessionBookGroup, open: ReadonlySet<string>, now: number, limit = Number.POSITIVE_INFINITY): string {
   const done = g.items.filter((s) => !!s.archivedAt).length;
   const cnt = done
     ? t('shelf.ai.turnCountArchived', { n: g.items.length, done })
@@ -297,15 +300,15 @@ function bookGroupHtml(g: SessionBookGroup, open: ReadonlySet<string>, now: numb
       <span class="bzs-aicnt">${cnt}</span>
       <button class="bzs-aiexp" data-act="aiexportbook" data-id="${esc(g.bookId)}">${t('shelf.ai.exportBook')}</button>
     </div>
-    <div class="bzs-aigrid">${g.items.map((s) => cardHtml(s, open.has(s.id), now)).join('')}</div>
+    <div class="bzs-aigrid">${g.items.slice(0, limit).map((s) => cardHtml(s, open.has(s.id), now)).join('')}</div>
   </section>`;
 }
 
-function dayGroupHtml(g: DayGroup, open: ReadonlySet<string>, now: number): string {
+function dayGroupHtml(g: DayGroup, open: ReadonlySet<string>, now: number, limit = Number.POSITIVE_INFINITY): string {
   const label = DAY_ORDER.find(([key]) => key === g.key)?.[1] ?? 'shelf.ai.older';
   return `<section class="bzs-aibook">
     <div class="bzs-athead"><b>${t(label)}</b><i></i><span>${t('shelf.ai.turnCount', { n: g.items.length })}</span></div>
-    <div class="bzs-aigrid">${g.items.map((s) => cardHtml(s, open.has(s.id), now)).join('')}</div>
+    <div class="bzs-aigrid">${g.items.slice(0, limit).map((s) => cardHtml(s, open.has(s.id), now)).join('')}</div>
   </section>`;
 }
 
@@ -326,9 +329,11 @@ export function viewHistory(v: HistoryView): string {
 
   const groups = v.group === 'time' ? groupSessionsByDay(shown, now) : groupSessionsByBook(shown);
   const body = groups.length
-    ? v.group === 'time'
-      ? (groups as DayGroup[]).map((g) => dayGroupHtml(g, open, now)).join('')
-      : (groups as SessionBookGroup[]).map((g) => bookGroupHtml(g, open, now)).join('')
+    ? shown.length <= HISTORY_BATCH
+      ? v.group === 'time'
+        ? (groups as DayGroup[]).map((g) => dayGroupHtml(g, open, now)).join('')
+        : (groups as SessionBookGroup[]).map((g) => bookGroupHtml(g, open, now)).join('')
+      : '<div data-role="histroot"></div>'
     : `<div class="bzs-aiempty">
         <div class="bzs-aimark" aria-hidden="true">“</div>
         <p>${t('shelf.ai.empty.1')}<br>${t('shelf.ai.empty.2')}</p>
@@ -368,6 +373,77 @@ export function viewHistory(v: HistoryView): string {
 
     ${body}
   </div>`;
+}
+
+/** 对话页挂载钩子：会话多时按组追加，避免一次画完整本历史 */
+export function attachHistoryAuto(root: HTMLElement, v: HistoryView): (() => void) | null {
+  const host = root.querySelector<HTMLElement>('[data-role="histroot"]');
+  if (!host) return null;
+  const now = v.now ?? Date.now();
+  const shown = sortByRecent(filterSessions(v.sessions, v.kind, v.kw));
+  const groups = v.group === 'time' ? groupSessionsByDay(shown, now) : groupSessionsByBook(shown);
+  if (!groups.length) return null;
+  const open = new Set(v.open);
+  const autos: { destroy: () => void }[] = [];
+  let sentinelEl: HTMLElement | null = null;
+  const paint = (batch: readonly (DayGroup | SessionBookGroup)[]): void => {
+    for (const g of batch) {
+      const html =
+        v.group === 'time'
+          ? dayGroupHtml(g as DayGroup, open, now, HISTORY_BATCH)
+          : bookGroupHtml(g as SessionBookGroup, open, now, HISTORY_BATCH);
+      const temp = createDiv();
+      setHtml(temp, html);
+      const section = temp.firstElementChild;
+      if (!(section instanceof HTMLElement)) continue;
+      if (sentinelEl) host.insertBefore(section, sentinelEl);
+      else host.appendChild(section);
+      /* 单组会话也多时，组内再分一层：组头先画，卡片滚到底续画 */
+      if (g.items.length <= HISTORY_BATCH) continue;
+      const grid = section.querySelector<HTMLElement>('.bzs-aigrid');
+      if (!grid) continue;
+      const innerSentinel = createDiv();
+      innerSentinel.className = 'bzs-auto-sentinel';
+      grid.appendChild(innerSentinel);
+      autos.push(
+        new AutoList<AiSession>({
+          host: grid,
+          sentinel: innerSentinel,
+          items: g.items,
+          start: HISTORY_BATCH,
+          batch: HISTORY_BATCH,
+          render: (rows) => {
+            const frag = createDiv();
+            setHtml(frag, rows.map((s) => cardHtml(s, open.has(s.id), now)).join(''));
+            while (frag.firstChild) grid.insertBefore(frag.firstChild, innerSentinel);
+          },
+        }),
+      );
+    }
+  };
+  paint(groups.slice(0, HISTORY_BATCH));
+  if (groups.length <= HISTORY_BATCH) {
+    const destroy = (): void => {
+      for (const auto of autos) auto.destroy();
+    };
+    return destroy;
+  }
+  const sentinel = createDiv();
+  sentinel.className = 'bzs-auto-sentinel';
+  host.appendChild(sentinel);
+  sentinelEl = sentinel;
+  const auto = new AutoList<DayGroup | SessionBookGroup>({
+    host,
+    sentinel,
+    items: groups,
+    start: HISTORY_BATCH,
+    batch: HISTORY_BATCH,
+    render: paint,
+  });
+  autos.push(auto);
+  return () => {
+    for (const item of autos) item.destroy();
+  };
 }
 
 /**
