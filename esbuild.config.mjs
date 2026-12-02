@@ -24,9 +24,10 @@ const TARGETS = ["pro"];
  * 2026-11-09：测试库从 `E:/Obsidian/测试` 换成 `E:/Obsidian/bz reader`。
  * 2026-11-29：作者更正——bz-reader 测试库仍是 `E:/Obsidian/bz reader`；此前
  * 误写成 `E:/Obsidian/bz review`（那是 bz-review 插件的测试库），现已改回。
+ * 2026-12-01：三个测试库从 E:/Obsidian/ 搬到 D:/ob/，测试库改成 D:/ob/bz reader。
  */
 const VAULTS = {
-  test: "E:/Obsidian/bz reader/.obsidian/plugins/bz-reader",
+  test: "D:/ob/bz reader/.obsidian/plugins/bz-reader",
   main: "E:/Obsidian/叫我包仔/.obsidian/plugins/bz-reader",
 };
 const VAULT_PLUGIN_DIRS = (() => {

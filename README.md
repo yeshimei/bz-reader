@@ -299,6 +299,8 @@
 
 ## English
 
+<p align="center"><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">Video tutorials</a> · a tour of the plugin, then one feature per video</sub></p>
+
 <p align="center">
   <img src="docs/images/en/shelf-desktop-light.webp" alt="Shelf: continue reading, search and filters, categories, cover wall">
 </p>

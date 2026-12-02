@@ -8,16 +8,50 @@
  *
  * 地址放这里而不是任一侧，是因为渲染层不能反向依赖动作层（会绕成
  * 环）——两边都只认这里的常量。
+ *
+ * 2026-12-01 起又加一层：推荐向那期按界面语言分去处，只有简体中文去
+ * B 站，其余语言去各自的 YouTube 合集，统一走 `videoTutorialUrl()`。
  * ============================================================ */
 import { requestUrl } from 'obsidian';
+import type { Locale } from '../i18n';
 
 /**
  * 设置页关于条与 README 顶部共用的推荐向视频。
  *
  * README 是 markdown，抄不了这个常量——`tests/readme-links.test.ts`
  * 盯着两份是否一致，换视频记得一起改。
+ *
+ * 2026-12-01 起这个地址只服务简体中文；其余语言走 `videoTutorialUrl()`。
  */
 export const VIDEO_TUTORIAL_URL = 'https://www.bilibili.com/video/BV1tK4E6KE1B';
+
+/**
+ * 繁体中文：YouTube 中文合集（2026-12-01 建）。
+ *
+ * 台湾 / 香港用户不逛 B 站、也常用不了它，但看中文讲解没问题，所以
+ * 他们的「视频教程」落到同一批片子的中文合集上，而不是英文那条。
+ */
+export const VIDEO_TUTORIAL_URL_TW = 'https://www.youtube.com/playlist?list=PLFpTGWaivSN4';
+
+/**
+ * 其他语言：YouTube 英文合集（2026-12-01 建）。
+ *
+ * 总览 + 每期功能一条，观众点进去能连着看完，比单条视频更适合当入口。
+ */
+export const VIDEO_TUTORIAL_URL_EN = 'https://www.youtube.com/playlist?list=PLHVZaKk9QgXA';
+
+/**
+ * 按界面语言取「视频教程」地址（2026-12-01 作者定）。
+ *
+ * 只有简体中文去 B 站，其余语言一律去 YouTube 合集：繁体走中文合集，
+ * 其他语言走英文合集。B 站在墙外用不了、YouTube 在墙内用不了，这条
+ * 线只能按语言分，不猜地区。
+ */
+export function videoTutorialUrl(lang: Locale): string {
+  if (lang === 'zh') return VIDEO_TUTORIAL_URL;
+  if (lang === 'zh-TW') return VIDEO_TUTORIAL_URL_TW;
+  return VIDEO_TUTORIAL_URL_EN;
+}
 
 /**
  * 侧栏 AI 页签「观看视频教程」专用：那一期讲 AI 知识库怎么建。

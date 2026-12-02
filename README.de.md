@@ -17,7 +17,7 @@
     <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-WIEDERHOLUNG-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review: Wiederholung"></a>
   </p>
 
-  <p><sub><a href="https://www.bilibili.com/video/BV1tK4E6KE1B">Video-Tutorial</a> · QQ-Gruppe 1130883117 · <a href="README.md#support">Autor unterstützen</a></sub></p>
+  <p><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">Video-Tutorial</a> · QQ-Gruppe 1130883117 · <a href="README.md#support">Autor unterstützen</a></sub></p>
 </div>
 
 <div align="center">

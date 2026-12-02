@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pdfOcrDeployPrompt } from '../src/core/pdf-ocr-deploy-prompt';
 
 const prompt = pdfOcrDeployPrompt({
-  vaultPath: 'E:/Obsidian/bz reader',
+  vaultPath: 'D:/ob/bz reader',
   configDir: '.obsidian',
 });
 
@@ -18,7 +18,7 @@ describe('扫描页识别 · 自部署提示词', () => {
   });
 
   it('要求 AI 把地址回填进这本书的 data.json，并把引擎切到外部服务', () => {
-    expect(prompt).toContain('E:/Obsidian/bz reader/.obsidian/plugins/bz-reader/data.json');
+    expect(prompt).toContain('D:/ob/bz reader/.obsidian/plugins/bz-reader/data.json');
     expect(prompt).toContain('pdfOcr.url');
     expect(prompt).toContain('pdfOcr.engine');
   });

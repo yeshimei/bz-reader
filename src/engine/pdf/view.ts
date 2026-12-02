@@ -2433,7 +2433,7 @@ export class PdfView {
         const target = parsePdfLocator(locator);
         if (target && target.end > target.start) {
           rects = this.rectsOfOffset(layer, target.start, target.end);
-          /* 偏移还原出来了也要拿原文核对（fb-20261129-qqg-01）：旧版落线时端点
+          /* 偏移还原出来了也要拿原文核对（fb-20261130-qqf-01）：旧版落线时端点
              落在元素节点上，存进去的终点会溢出到页尾——重进后高亮从起点一路铺
              到页脚，脚注和页码全被涂黄。偏移还原失败（终点超出层长）或原文对
              不上都按原文重新定位，并以原起点为锚，同页重复的句子才不会被挪到

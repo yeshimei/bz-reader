@@ -17,7 +17,7 @@
     <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-%E5%BE%A9%E7%BF%92-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：復習"></a>
   </p>
 
-  <p><sub><a href="https://www.bilibili.com/video/BV1tK4E6KE1B">動画チュートリアル</a> · QQ グループ 1130883117 · <a href="README.md#support">作者を支援</a></sub></p>
+  <p><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">動画チュートリアル</a> · QQ グループ 1130883117 · <a href="README.md#support">作者を支援</a></sub></p>
 </div>
 
 <div align="center">

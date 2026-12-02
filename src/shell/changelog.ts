@@ -69,6 +69,97 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.7.4',
+    date: '2026-12-01',
+    added: [
+      {
+        domain: { zh: '划词工具条', en: 'Selection toolbar' },
+        text: {
+          zh: '设置 → 外观新增「划词工具条」，按钮能自己排、自己收；桌面三态，手机两态，各存一份。',
+          en: 'The new Selection toolbar under Appearance lets you reorder and hide buttons: three states on desktop, two on mobile, each saved separately.',
+        },
+        qq: 'https://pd.qq.com/s/d006eo7oqa',
+      },
+      {
+        domain: { zh: '选中自动划线', en: 'Auto-highlight' },
+        text: {
+          zh: '桌面鼠标拖选、松手就落一条线，PDF 也能用；默认关，在标注里打开。',
+          en: 'On desktop, releasing a text selection drops a highlight right away, PDFs included. Off by default; turn it on under Annotations.',
+        },
+        qq: 'https://pd.qq.com/s/26t1xe646v',
+      },
+      {
+        domain: { zh: '知识库同步', en: 'Knowledge box sync' },
+        text: {
+          zh: '划线与想法自动写进 bz 知识库，全书问答也能带上知识库的笔记。',
+          en: 'Highlights and ideas sync to the bz knowledge box, and whole-book Q&A can include your knowledge box notes.',
+        },
+      },
+      {
+        domain: { zh: '翻页动画', en: 'Page turn animation' },
+        text: {
+          zh: '版式里新增开关，关掉后点按与轻扫直接到页，按住拖动仍然跟手；默认关。',
+          en: 'A new toggle under Layout: when off, taps and swipes snap straight to the page while dragging still follows your finger. Off by default.',
+        },
+      },
+    ],
+    improved: [
+      {
+        domain: { zh: '目录编号', en: 'TOC numbers' },
+        text: {
+          zh: '目录恢复原样显示「第X章」，与正文标题对得上。',
+          en: 'The table of contents shows chapter numbers exactly as in the book again.',
+        },
+        qq: 'https://pd.qq.com/s/cbtai53o6y',
+      },
+      {
+        domain: { zh: '手机 AI', en: 'Mobile AI menu' },
+        text: {
+          zh: '手机上点 AI，二级菜单贴着工具条弹出，不再是一整层居中遮罩。',
+          en: 'On mobile, the AI submenu now opens right next to the toolbar instead of a centered overlay.',
+        },
+      },
+      {
+        domain: { zh: '悬停提示', en: 'Tooltips' },
+        text: {
+          zh: '图标模式的每颗工具条按钮都有悬停说明。',
+          en: 'Every toolbar button in icon mode now has a hover tooltip.',
+        },
+      },
+      {
+        domain: { zh: '视频教程', en: 'Video tutorials' },
+        text: {
+          zh: '视频教程按界面语言分流：简体中文去 B 站，繁体中文去 YouTube 中文合集，其他语言去 YouTube 英文合集；每种语言都显示入口。',
+          en: 'Video tutorials now follow the interface language: Simplified Chinese opens Bilibili, Traditional Chinese opens the YouTube Chinese playlist, and other languages open the YouTube English playlist. The entry is shown in every language.',
+        },
+      },
+    ],
+    fixed: [
+      {
+        domain: { zh: 'PDF 划线', en: 'PDF highlights' },
+        text: {
+          zh: '退出重进后高亮不再从划线起点铺到页脚，旧版存坏的数据也能自己归位。',
+          en: 'Highlights no longer stretch from the start of a mark to the page footer after reopening, and data saved by older versions heals itself.',
+        },
+        qq: 'https://pd.qq.com/s/gajfavd4fw',
+      },
+      {
+        domain: { zh: '编辑信息', en: 'Edit info' },
+        text: {
+          zh: '输入时实时记草稿，点上传或还原封面、保存失败都不再冲掉没保存的字。',
+          en: 'Drafts are kept as you type, so uploading or restoring a cover, or a failed save, no longer wipes unsaved text.',
+        },
+      },
+      {
+        domain: { zh: '还原默认信息', en: 'Restore defaults' },
+        text: {
+          zh: '作者与简介回到原书那一份，不再被清空。',
+          en: 'Restoring defaults now brings back the original author and description instead of clearing them.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.7.3',
     date: '2026-11-29',
     added: [
@@ -78,6 +169,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
           zh: '书架搜索可以只搜某个分类或指定几本书，选过的范围会记住。',
           en: 'Shelf search can be limited to one category or a few chosen books, and the chosen scope is remembered.',
         },
+        qq: 'https://pd.qq.com/s/93fdwy8j2u',
       },
       {
         domain: { zh: '跳到百分比', en: 'Jump to percent' },
@@ -85,6 +177,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
           zh: '重排格式没有可靠页码，点状态栏页码或 ⋮ 菜单按百分比跳转。',
           en: 'Reflowable formats have no reliable page numbers, so tap the page number in the status bar or the ⋮ menu to jump by percentage.',
         },
+        qq: 'https://pd.qq.com/s/1mu66sj5ls',
       },
       {
         domain: { zh: '读完确认', en: 'Finish confirmation' },
@@ -92,6 +185,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
           zh: '翻到末页再往后才弹结束界面，确认后才记读完，跳过不算。',
           en: 'Turning past the last page now opens the end screen; the finish time is only written after you confirm, and skipping does not count.',
         },
+        qq: 'https://pd.qq.com/s/f7a9t1oivq',
       },
       {
         domain: { zh: '阅读记录', en: 'Reading history' },
@@ -99,6 +193,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
           zh: '书籍详情按轮次记下每次从哪天开始、哪天读完、读了多久。',
           en: 'Book details now list each readthrough — when it started, when it finished, and how long it took.',
         },
+        qq: 'https://pd.qq.com/s/fwd013m8c8',
       },
     ],
     improved: [

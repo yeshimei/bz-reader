@@ -68,8 +68,15 @@ function settingsHtml(): string {
 
 /* 教程/群入口在这几个渲染器里的可识别标记 */
 /* 只盯「入口标记」，不盯视频 URL 常量——URL 是点击时 window.open 的，
-   不落在 HTML 上，其正确性由 ai-tutorial / tts-tutorial 等测试盯着。 */
-const TUTORIAL_MARKS = ['data-act="aboutvideo"', 'data-act="aichattut"', 'data-act="bztut"', 'data-act="aitutorial"', 'data-role="clipempty-tutorial"', 'data-act="openvid"', 'data-act="chgnvideo"', CLIP_TUTORIAL_URL];
+   不落在 HTML 上，其正确性由 ai-tutorial / tts-tutorial / about-actions 等
+   测试盯着。
+
+   2026-12-01 起教程入口分两类：
+   - 每种语言都有（视频教程：简体中文 B 站，其余语言 YouTube 合集）
+   - 只有简体中文有（AI 教程、安装教程、剪藏教学、功能演示这些片子只有中文版） */
+const ALWAYS_TUTORIAL_MARKS = ['data-act="aboutvideo"', 'data-act="chgnvideo"'];
+const ZH_ONLY_TUTORIAL_MARKS = ['data-act="aichattut"', 'data-act="bztut"', 'data-act="aitutorial"', 'data-role="clipempty-tutorial"', 'data-act="openvid"', CLIP_TUTORIAL_URL];
+const TUTORIAL_MARKS = [...ALWAYS_TUTORIAL_MARKS, ...ZH_ONLY_TUTORIAL_MARKS];
 const GROUP_MARKS = ['data-act="copygroup"', 'data-act="chgnqq"'];
 
 describe('界面语言判定', () => {
@@ -78,7 +85,7 @@ describe('界面语言判定', () => {
     expect(isChineseUI()).toBe(true);
   });
 
-  it('繁体不算中文生态（用 Creem、无 QQ/教程）', () => {
+  it('繁体不算中文生态（用 Creem、无 QQ 群）', () => {
     setLocale('zh-TW');
     expect(isChineseUI()).toBe(false);
   });
@@ -103,18 +110,24 @@ describe('视频教程入口 · 按语言显隐', () => {
     }
   });
 
-  it('英文：所有教程入口全部消失', () => {
+  it('英文：视频教程入口还在（指向 YouTube 合集），中文专属教程全部消失', () => {
     setLocale('en');
     const html = settingsHtml() + overlayUnlock() + clipEmptyHtml() + changelogNoteHtml(oneRelease);
-    for (const mark of TUTORIAL_MARKS) {
+    for (const mark of ALWAYS_TUTORIAL_MARKS) {
+      expect(html, `英文应保留 ${mark}`).toContain(mark);
+    }
+    for (const mark of ZH_ONLY_TUTORIAL_MARKS) {
       expect(html, `英文不应有 ${mark}`).not.toContain(mark);
     }
   });
 
-  it('繁体：教程入口同样全部消失', () => {
+  it('繁体：视频教程入口还在（指向中文合集），中文专属教程全部消失', () => {
     setLocale('zh-TW');
     const html = settingsHtml() + overlayUnlock() + clipEmptyHtml() + changelogNoteHtml(oneRelease);
-    for (const mark of TUTORIAL_MARKS) {
+    for (const mark of ALWAYS_TUTORIAL_MARKS) {
+      expect(html, `繁体应保留 ${mark}`).toContain(mark);
+    }
+    for (const mark of ZH_ONLY_TUTORIAL_MARKS) {
       expect(html, `繁体不应有 ${mark}`).not.toContain(mark);
     }
   });

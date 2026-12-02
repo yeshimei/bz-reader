@@ -164,7 +164,7 @@ import { currentSearchSurface, kickSemanticSearch, resetSemanticSearch } from '.
 import { BZ_PLUGIN_ID, bzClipbookUsed, bzEmbedder, bzNotesReady, openBzClipbook, openBzPreview, probeBz, openBzEntry, type BzEntryKind, type BzEmbedder } from '../data/bz-bridge';
 import { isMobileEnv, isMobileShell } from '../core/mobile';
 import { SHELF_TAP_ATTR, SHELF_TAP_BOOK_ATTR, bindShelfTap } from './shelf-tap';
-import { AI_CHAT_TUTORIAL_URL, AI_TUTORIAL_URL, BZ_DOWNLOAD_MIRROR, BZ_DOWNLOAD_URL, BZ_INSTALL_TUTORIAL_URL, CLIP_TUTORIAL_URL, MANGA_TUTORIAL_URL, PDF_TUTORIAL_URL, REVIEW_DOWNLOAD_URL, REVIEW_DOWNLOAD_MIRROR, REVIEW_TUTORIAL_URL, TTS_TUTORIAL_URL, VIDEO_TUTORIAL_URL, openDownloadWithFallback } from '../core/links';
+import { AI_CHAT_TUTORIAL_URL, AI_TUTORIAL_URL, BZ_DOWNLOAD_MIRROR, BZ_DOWNLOAD_URL, BZ_INSTALL_TUTORIAL_URL, CLIP_TUTORIAL_URL, MANGA_TUTORIAL_URL, PDF_TUTORIAL_URL, REVIEW_DOWNLOAD_URL, REVIEW_DOWNLOAD_MIRROR, REVIEW_TUTORIAL_URL, TTS_TUTORIAL_URL, videoTutorialUrl, openDownloadWithFallback } from '../core/links';
 import { portraitBlock, type PortraitBlockReason } from '../data/portrait-gate';
 import { portraitBuilder, type PortraitBuildDeps } from '../data/portrait-build';
 import { forgetPortrait, setPortrait } from './portrait-cache';
@@ -972,7 +972,7 @@ function markSelection(allowRegion = false): string | null {
 }
 
 /**
- * 选中自动划线（2026-11-29，QQ 群 fb-20261129-qqg-01）。
+ * 选中自动划线（2026-11-29，QQ 群 fb-20261129-qqg-02）。
  *
  * 视图层在「选区停稳」之后调它（计时与判据在 shell/auto-mark.ts 和
  * reader-view 里），到这里只做一件事：静默落一条线。
@@ -1831,8 +1831,9 @@ export function dispatchAction(
       break;
     case 'aboutvideo':
       /* 关于条看推荐向那期，侧栏 AI 页签看 AI 知识库那期：两条各指各的，
-         别为了少一个常量又合并回去（tests/about-actions.test.ts 守着）。 */
-      window.open(VIDEO_TUTORIAL_URL, '_blank', 'noopener,noreferrer');
+         别为了少一个常量又合并回去（tests/about-actions.test.ts 守着）。
+         2026-12-01 起地址按界面语言分：简体中文 B 站，其余 YouTube 合集。 */
+      window.open(videoTutorialUrl(locale()), '_blank', 'noopener,noreferrer');
       break;
     case 'copygroup':
       void copyGroupId();

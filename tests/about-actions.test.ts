@@ -3,7 +3,8 @@ import { dispatchAction } from '../src/shell/actions';
 import { DEFAULT_SHELL_STATE, setState } from '../src/shell/state';
 import { setShellSource, type ShellSource } from '../src/shell/source';
 import { GROUP_ID, REPO_URL } from '../src/data/entitlement';
-import { AI_TUTORIAL_URL, VIDEO_TUTORIAL_URL } from '../src/core/links';
+import { AI_TUTORIAL_URL, VIDEO_TUTORIAL_URL, VIDEO_TUTORIAL_URL_EN, VIDEO_TUTORIAL_URL_TW } from '../src/core/links';
+import { setLocale } from '../src/i18n';
 
 /* notify 走 Obsidian 的 Notice，node 里拿不到弹出来的那条；
    换成收集器，验「说了什么」而不是「弹了几次」。 */
@@ -25,6 +26,8 @@ vi.mock('../src/shell/support-dialog', () => ({
 afterEach(() => {
   setShellSource(null);
   setState({ ...DEFAULT_SHELL_STATE });
+  /* 语言是模块级单例，别把这一文件的切换漏给别的测试 */
+  setLocale('zh');
   notices.length = 0;
   supportOpened.count = 0;
   vi.unstubAllGlobals();
@@ -56,14 +59,43 @@ describe('关于组 · GitHub', () => {
 describe('关于组 · 视频教程', () => {
   /* 设置页关于条是推荐向的那期，README 顶部跟它共用一条；侧栏 AI
      页签讲的是索引怎么建，看的是另一期。两条各指各的，不再共用一个
-     常量——共用就会「换个视频顺带改掉另一处」。 */
-  it('设置页关于条打开推荐向那期，带 noopener', () => {
+     常量——共用就会「换个视频顺带改掉另一处」。
+
+     2026-12-01 起地址还按界面语言分：只有简体中文去 B 站，其余语言一律
+     去 YouTube 合集（繁体中文走中文合集，其他语言走英文合集）。 */
+  it('简体中文：B 站推荐向那期，带 noopener', () => {
+    setLocale('zh');
     const open = vi.fn();
     vi.stubGlobal('window', { open });
 
     dispatchAction('aboutvideo', el());
 
     expect(open).toHaveBeenCalledWith(VIDEO_TUTORIAL_URL, '_blank', 'noopener,noreferrer');
+  });
+
+  it('繁體中文：YouTube 中文合集', () => {
+    setLocale('zh-TW');
+    const open = vi.fn();
+    vi.stubGlobal('window', { open });
+
+    dispatchAction('aboutvideo', el());
+
+    expect(open).toHaveBeenCalledWith(VIDEO_TUTORIAL_URL_TW, '_blank', 'noopener,noreferrer');
+  });
+
+  it('其他语言：YouTube 英文合集', () => {
+    setLocale('en');
+    const open = vi.fn();
+    vi.stubGlobal('window', { open });
+
+    dispatchAction('aboutvideo', el());
+
+    expect(open).toHaveBeenCalledWith(VIDEO_TUTORIAL_URL_EN, '_blank', 'noopener,noreferrer');
+  });
+
+  it('三个去处互不相同，别把两条合集写成一条', () => {
+    const urls = [VIDEO_TUTORIAL_URL, VIDEO_TUTORIAL_URL_TW, VIDEO_TUTORIAL_URL_EN];
+    expect(new Set(urls).size).toBe(3);
   });
 
   it('侧栏 AI 页签的「观看视频教程」指向 AI 知识库那期', () => {
