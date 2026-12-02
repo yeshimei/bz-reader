@@ -150,7 +150,7 @@ export function probeSources(): Promise<void> {
 export interface PickOpts {
   /** 单源上限，缺省 15 秒 */
   timeoutMs?: number;
-  /** 整个功能的总预算，缺省 30 秒 */
+  /** 整个功能的总预算，缺省 45 秒 */
   budgetMs?: number;
 }
 

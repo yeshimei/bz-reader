@@ -395,7 +395,7 @@ export class ShelfPanel {
       if (!to || to === from) return;
       e.preventDefault();
       /* 复用 dispatchAction 的 data-* 口径：造一个带 k / v 的临时节点 */
-      const tmp = document.createElement('button');
+      const tmp = createEl('button');
       tmp.dataset.k = from;
       tmp.dataset.v = to;
       dispatchAction('tbdrag', tmp, { repaint: () => this.render() });

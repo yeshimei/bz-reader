@@ -274,7 +274,7 @@ export interface ToolbarActs {
   del?: string;
 }
 
-export const SELECTION_ACTS: ToolbarActs = {
+export const SELECTION_ACTS = {
   dot: 'selpen',
   ocr: 'selocr',
   idea: 'selidea',
@@ -285,7 +285,7 @@ export const SELECTION_ACTS: ToolbarActs = {
   passage: 'selpassage',
   bilink: 'selbilink',
   copy: 'selcopy',
-};
+} as const satisfies ToolbarActs;
 
 export const MARK_ACTS: ToolbarActs = {
   dot: 'hlcolor',

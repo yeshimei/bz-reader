@@ -63,6 +63,17 @@ export interface BookMeta {
   authorEdited?: boolean;
   descriptionEdited?: boolean;
   /**
+   * 手改之前的那一份作者 / 简介（2026-12-01）。
+   *
+   * 「还原默认信息」要回到原书信息，但用户一改，meta.author 就被覆盖了，
+   * 原值再也没地方可找（引擎只在打开书时才重新解析）。所以在**第一次改**
+   * 这两项之前把它们存一份：还原时直接用这个快照，不用等下次开书。
+   * 没有这个字段（1.7.3 之前改过的书）时按老口径处理，还原后留空，
+   * 等下次打开书由引擎回填。
+   */
+  originAuthor?: string;
+  originDescription?: string;
+  /**
    * 封面是用户上传替换的（2026-11-25）。
    *
    * 为真时 `coverPath` 指向 `<数据目录>/covers/custom-<id>.<ext>`，书架与详情

@@ -19,8 +19,8 @@
 import { uiModal } from '../core/ui/modal';
 import { escManager } from '../core/esc-manager';
 import { allocZAbove } from '../core/z-order';
-import { VIDEO_TUTORIAL_URL, openExternalUrl } from '../core/links';
-import { changelogLang, isChineseUI } from '../i18n';
+import { openExternalUrl, videoTutorialUrl } from '../core/links';
+import { changelogLang, isChineseUI, locale } from '../i18n';
 import { setHtml } from '../ui/dom';
 import { esc, githubIcon } from './render/html';
 import { REPO_URL } from '../data/entitlement';
@@ -302,6 +302,12 @@ const BILI_SVG =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">' +
   '<path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"/></svg>';
 
+/* 2026-12-01：非简体中文的「视频教程」指向 YouTube 合集，图标跟着换。
+   画法照 B 站那枚：15px、currentColor、圆角矩形 + 播放三角。 */
+const YOUTUBE_SVG =
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">' +
+  '<path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/></svg>';
+
 /** 2026-11-04 → 2026.11.04（等宽数字里点比短横线安静） */
 function fmtDate(date?: string): string {
   return esc((date || '').replace(/-/g, '.'));
@@ -348,12 +354,12 @@ const STAT_ICON_SHIELD =
 /**
  * 统计：三颗图标卡。
  * 数字固定写死、不读在线 stats（2026-11-19 用户要求）：随版本发版冻结，
- * 每次发版由发版流程更新这三个常量。当前 = 1.7.2 这组。
+ * 每次发版由发版流程更新这三个常量。当前 = 1.7.4 这组。
  * 外壳带描边 + 悬停反馈 + 右侧小箭头，让人一眼看出是能点的。
  */
 const PIN_REWARD = 6;
-const PIN_PRO = 78;
-const PIN_PATRONS = 24;
+const PIN_PRO = 85;
+const PIN_PATRONS = 27;
 function statsHtml(_data: BzrData | null): string {
   const c = copy();
   const reward = PIN_REWARD.toLocaleString();
@@ -636,28 +642,27 @@ function mobReleaseHtml(release: ChangelogRelease, newest: boolean): string {
 /* ── 外链入口（桌面页脚 / 手机浮条共用） ───── */
 
 /**
- * 纯图标入口，顺序与图标都照 bz：GitHub → QQ 群 → B 站。
+ * 纯图标入口，顺序与图标都照 bz：GitHub → QQ 群 → 视频教程。
  *
  * 只给图标是因为这一行最后还要放一枚带文字的「支持作者」胶囊；三段文字
  * 并排会压成字墙。可发现性交给悬停提示与读屏（`title` / `aria-label`），
  * 交流群那枚还要说清点下去是**复制群号**——它不开链接。
  *
- * QQ 群与 B 站教程都是中文生态，非简体中文一律不渲染，只留 GitHub；
- * 这与点击处的 `isChineseUI()` 拦截是两道闸（后者挡旧 DOM / 脚本注入）。
+ * QQ 群是中文生态，非简体中文不渲染；视频教程则每种语言都有，只是去处
+ * 不同（2026-12-01 作者定）：简体中文 B 站配 B 站图标，其余语言 YouTube
+ * 合集配 YouTube 图标。地址由 `videoTutorialUrl()` 按语言挑，这里只管画。
+ * 点击处对 QQ 群仍留一道 `isChineseUI()` 拦截，挡旧 DOM / 脚本注入。
  *
  * 行为键带 `chgn` 前缀：这个弹窗不在壳层里，但同一套 `data-act` 口径
  * 容易被全局动作表误认，前缀是给自己留的隔离带。
  */
 function linksHtml(): string {
   const c = copy();
+  const zh = isChineseUI();
   const items = [
     { act: 'chgnrepo', label: c.github, icon: githubIcon(15) },
-    ...(isChineseUI()
-      ? [
-          { act: 'chgnqq', label: c.qqHint(currentQqGroupNumber()), icon: QQ_SVG },
-          { act: 'chgnvideo', label: c.video, icon: BILI_SVG },
-        ]
-      : []),
+    ...(zh ? [{ act: 'chgnqq', label: c.qqHint(currentQqGroupNumber()), icon: QQ_SVG }] : []),
+    { act: 'chgnvideo', label: c.video, icon: zh ? BILI_SVG : YOUTUBE_SVG },
   ];
   return items
     .map(
@@ -1130,9 +1135,10 @@ export function openChangelogNote(
     if (target.closest('[data-role="chgnsupport"]')) { openSupportDialog(); return; }
     const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'chgnrepo') window.open(REPO_URL, '_blank', 'noopener,noreferrer');
-    /* 非简体中文：视频教程与 QQ 群都属于中文生态，按钮已不渲染；
-       这里再拦一层，避免缓存的旧 DOM 或被脚本塞进来的节点把人送走。 */
-    else if (act === 'chgnvideo' && isChineseUI()) window.open(VIDEO_TUTORIAL_URL, '_blank', 'noopener,noreferrer');
+    /* 视频教程每种语言都有，只是去处不同——videoTutorialUrl() 按语言挑：
+       简体中文 B 站，繁体中文走中文合集，其余语言走英文合集。
+       QQ 群仍是中文生态专属，按钮不渲染，这里再拦一层挡旧 DOM / 脚本注入。 */
+    else if (act === 'chgnvideo') window.open(videoTutorialUrl(locale()), '_blank', 'noopener,noreferrer');
     else if (act === 'chgnqq' && isChineseUI()) void copyGroupId();
   });
 

@@ -25,7 +25,7 @@ import type { ReaderBook } from '../data/schema';
 export const KB_SYNC_DEBOUNCE_MS = 5000;
 
 const pending = new Map<string, ReaderBook>();
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const timers = new Map<string, number>();
 
 type AppLike = App | null | undefined;
 
@@ -53,8 +53,8 @@ export function kbSyncSchedule(
   if (!app || !book) return;
   pending.set(book.id, book);
   const old = timers.get(book.id);
-  if (old !== undefined) clearTimeout(old);
-  const timer = setTimeout(() => {
+  if (old !== undefined) window.clearTimeout(old);
+  const timer = window.setTimeout(() => {
     timers.delete(book.id);
     const target = pending.get(book.id);
     pending.delete(book.id);

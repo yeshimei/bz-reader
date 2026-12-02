@@ -310,6 +310,9 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
   const sr = paid ? `<span class="bzs-sr-only">${hint}</span>` : '';
   /* 文字单独包一层：徽章是 inline-flex，直接塞文本节点时 overflow /
      text-overflow 都管不到它——长昵称会顶出胶囊（2026-12-02 真机）。 */
+  /* 视频教程每种语言都给（2026-12-01）：地址由 videoTutorialUrl() 按语言挑，
+     简体中文 B 站、繁体中文走中文合集、其余语言走英文合集。QQ 群仍是中文
+     生态专属，非简体中文连它前面那个分隔点一起收掉。 */
   const badge = `<span class="bzs-about-badge${paid ? '' : ' is-base'}${paid && patron ? ' is-patron' : ''}">${seal}${sr}<span class="bzs-about-badgetx">${label}</span></span>`;
   return `<div class="bzs-setgrp wide bzs-about">
       <h3>${t('settings.about')}</h3>
@@ -322,11 +325,11 @@ function aboutBar(version: string, paid: boolean, patron: boolean, name?: string
         ${githubIcon(15)}<b>GitHub</b>
       </button>
       <span class="dot"></span>
-      ${isChineseUI() ? `<button class="bzs-about-link" data-act="aboutvideo"><span class="bzs-sr-only">${t('settings.about.videoTip')}</span>
+      <button class="bzs-about-link" data-act="aboutvideo"><span class="bzs-sr-only">${t('settings.about.videoTip')}</span>
         ${ico('video')}<b>${t('settings.about.video')}</b>
       </button>
       <span class="dot"></span>
-      <button class="bzs-about-link" data-act="copygroup"><span class="bzs-sr-only">${t('settings.about.groupTip')}</span>
+      ${isChineseUI() ? `<button class="bzs-about-link" data-act="copygroup"><span class="bzs-sr-only">${t('settings.about.groupTip')}</span>
         ${ico('group')}<b>${t('settings.about.group')}</b><i>${esc(currentQqGroupNumber())}</i>
       </button>
       <span class="dot"></span>` : ''}

@@ -92,7 +92,7 @@ describe('手动编辑过的字段不被引擎元数据覆盖', () => {
 });
 
 describe('还原默认信息', () => {
-  it('清掉三个标记，书名回文件名，作者和简介清空', () => {
+  it('清掉三个标记，书名回文件名；没有原值快照时作者和简介留空（老书）', () => {
     const b = book({
       title: '我改的',
       titleEdited: true,
@@ -109,6 +109,35 @@ describe('还原默认信息', () => {
     expect(b.meta.authorEdited).toBeUndefined();
     expect(b.meta.descriptionEdited).toBeUndefined();
     expect(b.updatedAt).toBeGreaterThan(1);
+  });
+
+  it('有原值快照时，作者与简介回到原书那一份', () => {
+    const b = book({
+      title: '我改的',
+      titleEdited: true,
+      author: '我填的',
+      authorEdited: true,
+      originAuthor: '原书作者',
+      description: '我写的',
+      descriptionEdited: true,
+      originDescription: '原书简介',
+    });
+    restoreMetaDefaults(b);
+    expect(b.meta.title).toBe('三体');
+    expect(b.meta.author).toBe('原书作者');
+    expect(b.meta.description).toBe('原书简介');
+    expect(b.meta.authorEdited).toBeUndefined();
+    expect(b.meta.descriptionEdited).toBeUndefined();
+  });
+
+  it('第一次手改前存原值，之后再改不会把快照覆盖掉', () => {
+    const b = book({ author: '原书作者', description: '原书简介' });
+    applyMetaEdit(b, { title: '三体', author: '第一次改', description: '第一次写' });
+    expect(b.meta.originAuthor).toBe('原书作者');
+    expect(b.meta.originDescription).toBe('原书简介');
+    applyMetaEdit(b, { title: '三体', author: '第二次改', description: '第二次写' });
+    expect(b.meta.originAuthor).toBe('原书作者');
+    expect(b.meta.originDescription).toBe('原书简介');
   });
 
   it('剪藏本没有文件名：保留原书名，只清标记与作者简介', () => {
@@ -184,9 +213,22 @@ describe('输入长度上限（R18）', () => {
 });
 
 describe('还原默认信息的草稿（R2/R3）', () => {
-  it('普通书：书名是文件名，作者与简介为空', () => {
+  it('普通书：书名是文件名，作者与简介为空（没有原值快照的老书）', () => {
     const b = book({ title: '我改的名字', author: '我填的', description: '我写的' });
     expect(restoreDraftOf(b)).toEqual({ title: '三体', author: '', description: '' });
+  });
+
+  it('有原值快照：作者与简介填回原书那一份', () => {
+    const b = book({
+      title: '我改的名字',
+      author: '我填的',
+      authorEdited: true,
+      originAuthor: '原书作者',
+      description: '我写的',
+      descriptionEdited: true,
+      originDescription: '原书简介',
+    });
+    expect(restoreDraftOf(b)).toEqual({ title: '三体', author: '原书作者', description: '原书简介' });
   });
 
   it('剪藏本没有文件名：书名保留当前值', () => {
@@ -204,7 +246,28 @@ describe('还原默认信息的草稿（R2/R3）', () => {
 });
 
 describe('还原默认信息：点保存才生效（R2/R3）', () => {
-  it('保存时没再改：清掉三个标记，书名回文件名、作者简介清空', () => {
+  it('保存时没再改：清掉三个标记，书名回文件名、作者简介回原书那一份', () => {
+    const b = book({
+      title: '我改的',
+      titleEdited: true,
+      author: '我填的',
+      authorEdited: true,
+      originAuthor: '原书作者',
+      description: '我写的',
+      descriptionEdited: true,
+      originDescription: '原书简介',
+    });
+    const changed = commitMetaEdit(b, restoreDraftOf(b), true);
+    expect(changed).toBe(true);
+    expect(b.meta.title).toBe('三体');
+    expect(b.meta.author).toBe('原书作者');
+    expect(b.meta.description).toBe('原书简介');
+    expect(b.meta.titleEdited).toBeUndefined();
+    expect(b.meta.authorEdited).toBeUndefined();
+    expect(b.meta.descriptionEdited).toBeUndefined();
+  });
+
+  it('没有原值快照的老书：保存后书名回文件名，作者简介留空', () => {
     const b = book({
       title: '我改的',
       titleEdited: true,
@@ -218,9 +281,6 @@ describe('还原默认信息：点保存才生效（R2/R3）', () => {
     expect(b.meta.title).toBe('三体');
     expect(b.meta.author).toBe('');
     expect(b.meta.description).toBe('');
-    expect(b.meta.titleEdited).toBeUndefined();
-    expect(b.meta.authorEdited).toBeUndefined();
-    expect(b.meta.descriptionEdited).toBeUndefined();
   });
 
   it('还原后又改了字：以输入为准，重新打「已自定义」标记', () => {

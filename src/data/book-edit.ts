@@ -6,7 +6,8 @@
  * 三件事都在这里定口径：
  *   1. 手改过的字段要打标记，打开书时引擎读到的元数据不再覆盖它们
  *      （titleEdited 早就存在，作者与简介这两个标记是这一版补的）；
- *   2. 「还原默认信息」把书名退回文件名、作者与简介清空、三个标记一起清掉；
+ *   2. 「还原默认信息」把书名退回文件名、作者与简介退回第一次手改前存的
+ *      原书那一份（originAuthor / originDescription），三个标记一起清掉；
  *   3. 封面来源分三种：自定义 / 原书封面 / 没有原封面（TXT 的占位色块）。
  *
  * 纯函数，不碰 DOM、不碰 IO——写盘与选图在 shell 层做。
@@ -70,11 +71,16 @@ export function applyMetaEdit(book: ReaderBook, input: MetaEditInput): boolean {
     changed = true;
   }
   if ((book.meta.author ?? '') !== author) {
+    /* 第一次改作者时先留一份「原书的作者」，「还原默认信息」要回到它 */
+    if (book.meta.originAuthor === undefined) book.meta.originAuthor = book.meta.author ?? '';
     book.meta.author = author;
     book.meta.authorEdited = true;
     changed = true;
   }
   if ((book.meta.description ?? '') !== description) {
+    if (book.meta.originDescription === undefined) {
+      book.meta.originDescription = book.meta.description ?? '';
+    }
     book.meta.description = description;
     book.meta.descriptionEdited = true;
     changed = true;
@@ -85,16 +91,17 @@ export function applyMetaEdit(book: ReaderBook, input: MetaEditInput): boolean {
 }
 
 /**
- * 还原原书的默认信息：书名退回文件名，作者与简介清空，三个标记一起清掉。
+ * 还原原书的默认信息：书名退回文件名，作者与简介退回原书那一份，三个标记一起清掉。
  *
- * 不做「重新解一遍书」：那是打开书时引擎的活。清掉标记之后，下次打开这本书
- * 引擎会把读到的新值写回来（有值才写）。剪藏本没有文件名，书名保持不动。
+ * 作者 / 简介取 `originAuthor` / `originDescription`（第一次手改前存的快照）。
+ * 没有快照（1.7.3 之前就改过的书）时退回老口径：留空、清标记，等下次打开
+ * 这本书由引擎把读到的值写回来。剪藏本没有文件名，书名保持不动。
  */
 export function restoreMetaDefaults(book: ReaderBook): void {
   const fromPath = titleFromPath(book);
   if (fromPath && book.meta.clipBook !== true) book.meta.title = fromPath;
-  book.meta.author = '';
-  book.meta.description = '';
+  book.meta.author = book.meta.originAuthor ?? '';
+  book.meta.description = book.meta.originDescription ?? '';
   delete book.meta.titleEdited;
   delete book.meta.authorEdited;
   delete book.meta.descriptionEdited;
@@ -129,8 +136,9 @@ export function restoreDraftOf(book: ReaderBook): MetaEditInput {
   return {
     /* 剪藏本没有文件名：书名保持当前值（与 restoreMetaDefaults 同口径） */
     title: fromPath && book.meta.clipBook !== true ? fromPath : book.meta.title ?? '',
-    author: '',
-    description: '',
+    /* 作者 / 简介回到第一次手改之前存的原书那一份；没有快照就留空 */
+    author: book.meta.originAuthor ?? '',
+    description: book.meta.originDescription ?? '',
   };
 }
 

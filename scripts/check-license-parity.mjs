@@ -3,7 +3,7 @@
  * check-license-parity.mjs —— 三边授权核心一致性自检
  *
  *   node scripts/check-license-parity.mjs
- *   node scripts/check-license-parity.mjs --review=../bz-review-wt-x --bill=../bz-bill-wt-x
+ *   node scripts/check-license-parity.mjs --review=../worktrees/bz-review-x --bill=../worktrees/bz-bill-x
  *
  * 为什么要有它（2026-11-28）：
  *   授权逻辑在 bz Reader / bz Review / bz Bill 各有一份（目录不同、前缀不同），
