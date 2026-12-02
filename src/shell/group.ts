@@ -11,7 +11,7 @@
 
 import { notify } from '../core/notice';
 import { t, isChineseUI } from '../i18n';
-import { GROUP_ID } from '../data/entitlement';
+import { currentQqGroupNumber } from '../data/bzr-data';
 
 /**
  * 解锁弹层里的群按钮。
@@ -25,7 +25,7 @@ export function groupButtonHtml(): string {
   /* 非简体中文没有 QQ 生态：海外用户没 QQ，繁体人群也不常用；
      这颗「进群领试用」对他们既看不懂也用不了，整颗收掉。 */
   return isChineseUI()
-    ? `<button class="bzs-btn" data-act="copygroup">${t('unlock.group', { id: GROUP_ID })}</button>`
+    ? `<button class="bzs-btn" data-act="copygroup">${t('unlock.group', { id: currentQqGroupNumber() })}</button>`
     : '';
 }
 
@@ -37,9 +37,9 @@ export function groupButtonHtml(): string {
  */
 export async function copyGroupId(): Promise<void> {
   try {
-    await navigator.clipboard.writeText(GROUP_ID);
-    notify(t('notice.group.plainOk', { id: GROUP_ID }));
+    await navigator.clipboard.writeText(currentQqGroupNumber());
+    notify(t('notice.group.plainOk', { id: currentQqGroupNumber() }));
   } catch {
-    notify(t('notice.group.plainFail', { id: GROUP_ID }), 'error');
+    notify(t('notice.group.plainFail', { id: currentQqGroupNumber() }), 'error');
   }
 }

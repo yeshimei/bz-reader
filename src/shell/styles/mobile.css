@@ -105,7 +105,10 @@
   }
 
   .bzs-stubody {
-    padding: 16px 16px 40px;
+    /* 底部浮动导航盖在内容上：统一按 52px 导航 + 8px 呼吸 + 安全区留白，
+       与 bill / review / bz 同一口径，不再叠额外的 40px。 */
+    padding: 16px 16px
+      calc(92px + env(safe-area-inset-bottom, 0px));
   }
 
   /* ── 书库 ── */

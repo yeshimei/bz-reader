@@ -187,7 +187,12 @@ export class ShelfPanel {
        不经过任何打开入口——那条路也得能弹。 */
     if (state.studyPage === 'library' && !this.changelogAsked) {
       this.changelogAsked = true;
-      getShellSource()?.maybeShowChangelog();
+      const src = getShellSource();
+      if (src) {
+        void src.maybeShowChangelog().then((shown) => {
+          if (!shown) void src.maybeShowAnnouncement();
+        });
+      }
     }
 
     /* 「已归档」筛选看归档书，其余筛选看在架书。归档书不在 liveBooks 里，

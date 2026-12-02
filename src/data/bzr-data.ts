@@ -141,6 +141,28 @@ export interface BzrLinks {
   buyCn: string;
   /** 非简体中文购买链接（海外 / 繁体） */
   buyIntl: string;
+  /** QQ 交流群号（线上可换；空 = 用内置号） */
+  qqGroup: string;
+}
+
+/** 公告内容块：文字 / 图片 / 带链接的文字 / 视频 */
+export type BzrAnnouncementBlock =
+  | { type: 'text'; text: BzrL10n }
+  | { type: 'image'; src: string }
+  | { type: 'link'; text: BzrL10n; href: string }
+  | { type: 'video'; href: string };
+
+/** 一条公告；`until` 当天过后不再显示，按 id 只弹一次 */
+export interface BzrAnnouncement {
+  id: string;
+  until?: string;
+  /** 定向插件 id；缺省/空 = 全部插件都显示 */
+  plugins?: string[];
+  /** 大标题；缺省时用通用「公告」 */
+  title?: BzrL10n;
+  /** 标题下的一句摘要 */
+  summary?: BzrL10n;
+  blocks: BzrAnnouncementBlock[];
 }
 
 export interface BzrData {
@@ -152,6 +174,8 @@ export interface BzrData {
   feedback?: BzrFeedbackGroup[];
   stats: BzrStats;
   links: BzrLinks;
+  /** 公告；老数据 / 老缓存没有就是 null */
+  announcement: BzrAnnouncement | null;
 }
 
 /* ── 常量 ─────────────────────────────────────────────────── */
@@ -182,7 +206,7 @@ const FETCH_TIMEOUT_MS = TIMEOUT_JSON_MS;
    同日升到 3：反馈条目换成五态 + 分钟日期 + 作者回复 + Git 提交链接，老缓存缺这些字段
    会导致新界面全空，必须立刻作废。
    导出给测试用：写缓存那几个用例要按当前版本号拼 doc，别再手写 1。 */
-export const BZR_CACHE_VERSION = 4;
+export const BZR_CACHE_VERSION = 5;
 const MAX_ITEMS = 200;
 const MAX_TEXT = 400;
 
@@ -440,6 +464,86 @@ function nonneg(raw: unknown): number {
     ? Math.round(raw) : 0;
 }
 
+/** 群号兜底：线上没配 / 没拉到 / 没联网时用它（与 entitlement.GROUP_ID 同值） */
+const QQ_GROUP_FALLBACK = '1130883117';
+
+/** 公告里的媒体与跳转只收 https，长度封顶 */
+function safeMediaUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const s = raw.trim();
+  if (s.length > 2048) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** QQ 群号：只认 5–12 位数字 */
+export function parseQqGroup(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  return /^\d{5,12}$/.test(s) ? s : '';
+}
+
+function announcementBlock(raw: unknown): BzrAnnouncementBlock | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  if (o.type === 'text') {
+    const text = l10n(o.text);
+    return text ? { type: 'text', text } : null;
+  }
+  if (o.type === 'image') {
+    const src = safeMediaUrl(o.src);
+    return src ? { type: 'image', src } : null;
+  }
+  if (o.type === 'link') {
+    const text = l10n(o.text);
+    const href = safeMediaUrl(o.href);
+    return text && href ? { type: 'link', text, href } : null;
+  }
+  if (o.type === 'video') {
+    const href = safeMediaUrl(o.href);
+    return href ? { type: 'video', href } : null;
+  }
+  return null;
+}
+
+/** 一条公告：id 必填，坏块丢掉；一块不剩就当没有 */
+export function parseBzrAnnouncement(raw: unknown): BzrAnnouncement | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const id = typeof o.id === 'string' ? clean(o.id, 60) : '';
+  if (!id) return null;
+  const out: BzrAnnouncement = { id, blocks: [] };
+  if (typeof o.until === 'string' && isIsoDate(o.until)) out.until = o.until;
+  const title = l10n(o.title);
+  if (title) out.title = title;
+  const summary = l10n(o.summary);
+  if (summary) out.summary = summary;
+  if (Array.isArray(o.plugins)) {
+    const ps = o.plugins.filter((x): x is string => typeof x === 'string' && /^[a-z0-9-]{2,30}$/.test(x));
+    if (ps.length) out.plugins = ps.slice(0, 8);
+  }
+  const list = Array.isArray(o.blocks) ? o.blocks : [];
+  for (const it of list) {
+    if (out.blocks.length >= 8) break;
+    const v = announcementBlock(it);
+    if (v) out.blocks.push(v);
+  }
+  return out.blocks.length ? out : null;
+}
+
+/** 公告是否已过截止日（当天仍显示，按本地时区算到当天结束） */
+export function announcementExpired(a: BzrAnnouncement, now: Date = new Date()): boolean {
+  if (!a.until) return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.until);
+  if (!m) return false;
+  const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999);
+  return now.getTime() > end.getTime();
+}
+
 /**
  * 整份远端 JSON → 配置；`null` = 这份内容不可用（换源 / 保留旧数据）。
  * 某一块坏只丢那一块里的坏条目；关键块（changelog / roadmap / links）全坏 → null。
@@ -474,6 +578,7 @@ export function parseBzrData(raw: unknown): BzrData | null {
     buy: pick('buy'),
     buyCn: pick('buyCn'),
     buyIntl: pick('buyIntl'),
+    qqGroup: parseQqGroup(li.qqGroup),
   };
   /* 路线图允许为空（作者会清掉演示数据）：只要日志与跳转地址还在，这份数据就可用。
      buyCn / buyIntl 是后加的字段，老远程数据可能没有——缺了走内置兜底，不算无效。 */
@@ -488,6 +593,7 @@ export function parseBzrData(raw: unknown): BzrData | null {
     feedback: feedbackGroups(o.feedback),
     stats: { reward: nonneg(st.reward), pro: nonneg(st.pro), patrons: nonneg(st.patrons) },
     links,
+    announcement: parseBzrAnnouncement(o.announcement),
   };
 }
 
@@ -513,7 +619,9 @@ const BUILTIN: BzrData = {
     buy: SPONSOR_URL,
     buyCn: SPONSOR_URL,
     buyIntl: 'https://www.creem.io/stores/baizai',
+    qqGroup: QQ_GROUP_FALLBACK,
   },
+  announcement: null,
 };
 
 /* ── 内存 / 缓存 / 拉取 ──────────────────────────────────── */
@@ -593,6 +701,19 @@ function notify(): void {
 export function currentBzrData(): BzrData {
   ensureLoaded();
   return memory ?? fallback();
+}
+
+/** 当前 QQ 群号：线上优先，没配 / 没拉到用内置号 */
+export function currentQqGroupNumber(): string {
+  return currentBzrData().links.qqGroup || QQ_GROUP_FALLBACK;
+}
+
+/** 当前没截止的公告；没有或已过期 → null */
+export function currentAnnouncement(now: Date = new Date()): BzrAnnouncement | null {
+  const a = currentBzrData().announcement;
+  if (!a || announcementExpired(a, now)) return null;
+  if (a.plugins?.length && !a.plugins.includes('bz-reader')) return null;
+  return a;
 }
 
 /**

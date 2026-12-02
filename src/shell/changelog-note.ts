@@ -23,10 +23,11 @@ import { VIDEO_TUTORIAL_URL, openExternalUrl } from '../core/links';
 import { changelogLang, isChineseUI } from '../i18n';
 import { setHtml } from '../ui/dom';
 import { esc, githubIcon } from './render/html';
-import { GROUP_ID, REPO_URL } from '../data/entitlement';
+import { REPO_URL } from '../data/entitlement';
 import { currentPatrons, onPatronsChange, refreshPatrons } from '../data/patrons';
 import {
   currentBzrData,
+  currentQqGroupNumber,
   feedbackCommitUrl,
   onBzrDataChange,
   purchaseUrlFor,
@@ -653,7 +654,7 @@ function linksHtml(): string {
     { act: 'chgnrepo', label: c.github, icon: githubIcon(15) },
     ...(isChineseUI()
       ? [
-          { act: 'chgnqq', label: c.qqHint(GROUP_ID), icon: QQ_SVG },
+          { act: 'chgnqq', label: c.qqHint(currentQqGroupNumber()), icon: QQ_SVG },
           { act: 'chgnvideo', label: c.video, icon: BILI_SVG },
         ]
       : []),

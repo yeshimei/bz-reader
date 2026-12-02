@@ -535,9 +535,16 @@ export const DE: Record<MsgKey, string> = {
   'support.amountPatron': 'Förderer',
   'support.codeAlt': 'WeChat-Spenden-QR-Code',
   'support.done': 'Verstanden',
+  'announce.title': 'Ankündigung',
+  'announce.close': 'Verstanden',
+  'announce.onceNote': 'Wird einmal angezeigt; im Änderungsprotokoll nachlesbar',
+  'announce.video': 'Video öffnen',
+  'announce.image': 'Ankündigungsbild',
   'support.close': 'Unterstützungsdialog schließen',
 
   /* ── Einstellungen: Gruppenüberschriften ────────────────── */
+  'settings.fold.items': '{n} Elemente',
+
   'settings.grp.ui': 'Oberfläche',
   'settings.grp.layout': 'Satz',
   'settings.grp.look': 'Aussehen',

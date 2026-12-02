@@ -39,6 +39,11 @@ export interface PluginDataFile {
    * 空串 = 没记过（老库升级上来就是这一档）。
    */
   changelogSeenVersion: string;
+  /**
+   * 公告「已经给到哪一条」（本设备）。按 id 只弹一次；空串 = 没记过。
+   * 同样不随库同步：电脑上看过，手机第一次打开还该看到。
+   */
+  announcementSeenId: string;
   /* 旧版本这里还有一个 `devTier`（测试库「强制基础版」的覆盖开关）：
      2026-11-12 起那条命令改成真降级（清码），覆盖字段随之删除。老 data.json
      里残留的值读进来就丢，下一次落盘自然消失，不会再压住授权。 */
@@ -51,6 +56,7 @@ export const EMPTY_PLUGIN_DATA: PluginDataFile = {
   revoked: null,
   dataDir: DEFAULT_DATA_DIR,
   changelogSeenVersion: '',
+  announcementSeenId: '',
 };
 
 /**
@@ -69,5 +75,6 @@ export function normalizePluginData(raw: unknown): PluginDataFile {
     revoked: d.revoked ?? null,
     dataDir: normalizeDataDir(typeof d.dataDir === 'string' ? d.dataDir : ''),
     changelogSeenVersion: typeof d.changelogSeenVersion === 'string' ? d.changelogSeenVersion : '',
+    announcementSeenId: typeof d.announcementSeenId === 'string' ? d.announcementSeenId : '',
   };
 }

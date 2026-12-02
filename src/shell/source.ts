@@ -119,7 +119,8 @@ export interface ShellSource {
    * 由书架在渲染时触发（而不是 openStudy），是因为工作区恢复时视图会自己
    * mount、不经过任何打开入口。判重与记账在插件侧，重复调用是幂等的。
    */
-  maybeShowChangelog: () => void;
+  maybeShowChangelog: () => Promise<boolean>;
+  maybeShowAnnouncement: () => Promise<void>;
   /** 手动打开更新日志（关于条里的「更新日志」）：随时回看，不改「已看过」记录 */
   openChangelog: () => void;
   /** 插件版本（关于条显示，来自 manifest.json） */

@@ -1,0 +1,274 @@
+/* ==========================================================
+   公告弹窗（shell/announcement-dialog.ts）
+
+   挂在 body 上（uiModal），不在 .bzs-shell 里：这里立一组 --ann-*
+   局部令牌，直接读宿主主题变量。版式 = A「纸页」：品牌章 + kicker、
+   衬线大标题、可选摘要、单列正文、底部只弹一次说明。桌面无关闭钮，
+   手机上从底部升起成抽屉，头部给关闭钮，底部让开 Obsidian 工具栏。
+   ========================================================== */
+
+.bzs-ann-dialog,
+.bzs-ann {
+  --ann-accent: var(--bzs-accent, var(--interactive-accent, var(--text-accent, #7856d6)));
+  --ann-panel: var(--background-primary, #ffffff);
+  --ann-ink: var(--text-normal, #1f1f23);
+  --ann-ink-2: var(--text-muted, #5a5a63);
+  --ann-line: var(--background-modifier-border, rgba(0, 0, 0, 0.1));
+  --ann-soft: var(--background-secondary, rgba(0, 0, 0, 0.04));
+
+  color: var(--ann-ink);
+}
+
+.bzs-ann-dialog {
+  width: min(560px, calc(100vw - 32px));
+  height: auto;
+  max-width: none;
+  max-height: min(92vh, 780px);
+  padding: 0;
+  background: var(--ann-panel);
+  border: 1px solid var(--ann-line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.bzs-ann-dialog .bzr-dialog-body {
+  padding: 0;
+  overflow: hidden;
+}
+
+.bzs-ann {
+  display: flex;
+  flex-direction: column;
+  max-height: min(92vh, 780px);
+}
+
+.bzs-ann-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 30px 0;
+}
+
+.bzs-ann-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.bzs-ann-seal {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--ann-accent);
+  color: var(--text-on-accent, #fff);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.bzs-ann-kicker {
+  overflow: hidden;
+  color: var(--ann-ink-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bzs-ann-x {
+  display: none;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -4px -6px 0 0;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--ann-ink-2);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 手机端 Obsidian 的裸 button 规则会补浅灰圆底与圆角；双类提权还原成纯 X。 */
+.bzs-ann-head .bzs-ann-x {
+  background: none;
+  border-radius: 0;
+}
+
+.bzs-ann-x:hover {
+  color: var(--ann-ink);
+}
+
+.bzs-ann-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 15px 30px 4px;
+}
+
+.bzs-ann-title {
+  margin: 0 0 12px;
+  color: var(--ann-ink);
+  font-family: "Iowan Old Style", "Palatino Linotype", "Noto Serif SC", "Songti SC", "SimSun", Georgia, serif;
+  font-size: clamp(29px, 4.4vw, 34px);
+  font-weight: 500;
+  line-height: 1.11;
+  letter-spacing: -0.045em;
+}
+
+.bzs-ann-summary {
+  margin: 0 0 15px;
+  color: var(--ann-ink-2);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.bzs-ann-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.bzs-ann-p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.72;
+  color: var(--ann-ink-2);
+  white-space: pre-wrap;
+}
+
+.bzs-ann-fig {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--ann-line);
+  border-radius: 14px;
+  background: var(--ann-soft);
+}
+
+.bzs-ann-fig img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 9px;
+}
+
+.bzs-ann-link,
+.bzs-ann-video-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--ann-line);
+  border-radius: 11px;
+  background: var(--ann-soft);
+  color: var(--ann-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bzs-ann-link:hover,
+.bzs-ann-video-card:hover {
+  background: color-mix(in srgb, var(--ann-accent) 8%, var(--ann-soft));
+}
+
+.bzs-ann-link-text {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.bzs-ann-link-arrow {
+  margin-left: auto;
+  color: var(--ann-accent);
+  font-size: 16px;
+}
+
+.bzs-ann-play svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  color: var(--ann-accent);
+}
+
+.bzs-ann-video {
+  width: 100%;
+  border-radius: 14px;
+  background: #000;
+}
+
+.bzs-ann-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 12px 30px 16px;
+  background: color-mix(in srgb, var(--ann-accent) 4%, var(--ann-panel));
+}
+
+/* 弹窗挂在 body 上，通用 .bzs-btn.pri 吃的是壳层 --copper-soft；这里用
+   公告自己的 --ann-accent 补实底，四仓保持各自的品牌色。 */
+.bzs-ann-foot .bzs-btn {
+  flex: none;
+  background: var(--ann-accent);
+  border-color: var(--ann-accent);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .bzs-ann-foot .bzs-btn:hover {
+    background: color-mix(in srgb, var(--ann-accent) 88%, #000);
+    border-color: color-mix(in srgb, var(--ann-accent) 88%, #000);
+    color: #fff;
+  }
+}
+
+body.is-mobile .bzs-ann-mask {
+  align-items: flex-end;
+  padding: 0;
+}
+
+body.is-mobile .bzs-ann-dialog {
+  width: 100%;
+  max-width: none;
+  max-height: 92vh;
+  border-radius: 18px 18px 0 0;
+}
+
+body.is-mobile .bzs-ann {
+  max-height: 92vh;
+}
+
+body.is-mobile .bzs-ann-head {
+  padding: 17px 20px 0;
+}
+
+body.is-mobile .bzs-ann-x {
+  display: flex;
+}
+
+body.is-mobile .bzs-ann-scroll {
+  padding: 13px 20px 4px;
+}
+
+body.is-mobile .bzs-ann-title {
+  font-size: 28px;
+}
+
+body.is-mobile .bzs-ann-body {
+  gap: 12px;
+}
+
+body.is-mobile .bzs-ann-foot {
+  padding: 10px 20px calc(92px + env(safe-area-inset-bottom, 0px));
+}

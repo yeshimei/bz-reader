@@ -536,9 +536,16 @@ export const ES: Record<MsgKey, string> = {
   'support.amountPatron': 'Mecenas',
   'support.codeAlt': 'Código QR de propina WeChat',
   'support.done': 'Entendido',
+  'announce.title': 'Anuncio',
+  'announce.close': 'Entendido',
+  'announce.onceNote': 'Se muestra una vez; puedes consultarlo en el registro de cambios',
+  'announce.video': 'Abrir vídeo',
+  'announce.image': 'Imagen del anuncio',
   'support.close': 'Cerrar el diálogo de apoyo',
 
   /* ── Ajustes: títulos de grupo ──────────────────────────── */
+  'settings.fold.items': '{n} elementos',
+
   'settings.grp.ui': 'Interfaz',
   'settings.grp.layout': 'Composición',
   'settings.grp.look': 'Aspecto',
