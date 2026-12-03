@@ -776,8 +776,12 @@ export const ZH = {
   'shelf.sort.title': '书名',
   'shelf.sort.progress': '进度',
   'shelf.sort': '排序',
-  'shelf.empty.all': '书库还是空的。点右上「导入」放一本 epub 进来，或把书直接拖进笔记库。',
+  'shelf.empty.all': '书库还是空的。',
+  /* 空态第二行（2026-12-03）：原来和上一句同一条，去掉「点右上导入」后拆行——
+     390px 上一句一行会把「进来」拆到下一行，两句各自成行更稳。 */
+  'shelf.empty.allHint': '放一本 epub 进来，或把书直接拖进笔记库。',
   'shelf.empty.import': '导入第一本书',
+  'shelf.empty.tutorial': '观看视频教程',
   'shelf.empty.none': '没有匹配的书。换个关键词，或点右上「导入」放一本进来。',
   /* 空态三分类（2026-11-25）：归档相关的两种空要能自己走回去 */
   'shelf.empty.archived': '归档里没有书。',

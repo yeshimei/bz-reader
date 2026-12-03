@@ -297,6 +297,17 @@
   text-align: center;
 }
 
+/* 空态的动作组（2026-12-03）：导入为主、看教程为次，一行居中；
+   窄到一行放不下就换行，别把字挤出容器。 */
+.bzs-empty-acts {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+
 .bzs-mini {
   font-size: 11px;
   color: var(--t3);

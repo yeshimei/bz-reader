@@ -1898,4 +1898,6 @@ export const ZH_TW: Record<MsgKey, string> = {
   'notice.license.cleared': '已取消啟用，目前是基礎版。',
   'notice.license.noCode': '目前沒有啟動碼可取消啟用。',
   'settings.pageAnimation': '翻頁動畫',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };

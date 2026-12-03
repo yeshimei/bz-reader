@@ -1908,4 +1908,6 @@ export const ES: Record<MsgKey, string> = {
   'notice.license.cleared': 'Desactivada. Ahora estás en la versión básica.',
   'notice.license.noCode': 'No hay ninguna clave de licencia que desactivar.',
   'settings.pageAnimation': 'Animación de paso de página',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };

@@ -1901,4 +1901,6 @@ export const JA: Record<MsgKey, string> = {
   'notice.license.cleared': '解除しました。現在はベーシック版です。',
   'notice.license.noCode': '解除できるライセンスキーがありません。',
   'settings.pageAnimation': 'ページめくりアニメーション',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };

@@ -1907,4 +1907,6 @@ export const DE: Record<MsgKey, string> = {
   'notice.license.cleared': 'Deaktiviert. Du bist jetzt in der Basisversion.',
   'notice.license.noCode': 'Kein Lizenzschlüssel zum Deaktivieren vorhanden.',
   'settings.pageAnimation': 'Seitenwechsel-Animation',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };

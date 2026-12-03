@@ -1909,4 +1909,6 @@ export const PT: Record<MsgKey, string> = {
   'notice.license.cleared': 'Desativada. Agora você está na versão básica.',
   'notice.license.noCode': 'Não há chave de licença para desativar.',
   'settings.pageAnimation': 'Animação de virar página',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };
