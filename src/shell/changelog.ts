@@ -70,7 +70,7 @@ export interface ChangelogRelease {
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
     version: '1.7.4',
-    date: '2026-12-01',
+    date: '2026-12-03',
     added: [
       {
         domain: { zh: '划词工具条', en: 'Selection toolbar' },
@@ -142,20 +142,6 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
           en: 'Highlights no longer stretch from the start of a mark to the page footer after reopening, and data saved by older versions heals itself.',
         },
         qq: 'https://pd.qq.com/s/gajfavd4fw',
-      },
-      {
-        domain: { zh: '编辑信息', en: 'Edit info' },
-        text: {
-          zh: '输入时实时记草稿，点上传或还原封面、保存失败都不再冲掉没保存的字。',
-          en: 'Drafts are kept as you type, so uploading or restoring a cover, or a failed save, no longer wipes unsaved text.',
-        },
-      },
-      {
-        domain: { zh: '还原默认信息', en: 'Restore defaults' },
-        text: {
-          zh: '作者与简介回到原书那一份，不再被清空。',
-          en: 'Restoring defaults now brings back the original author and description instead of clearing them.',
-        },
       },
     ],
   },

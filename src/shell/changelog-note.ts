@@ -357,9 +357,9 @@ const STAT_ICON_SHIELD =
  * 每次发版由发版流程更新这三个常量。当前 = 1.7.4 这组。
  * 外壳带描边 + 悬停反馈 + 右侧小箭头，让人一眼看出是能点的。
  */
-const PIN_REWARD = 6;
-const PIN_PRO = 85;
-const PIN_PATRONS = 27;
+const PIN_REWARD = 7;
+const PIN_PRO = 93;
+const PIN_PATRONS = 33;
 function statsHtml(_data: BzrData | null): string {
   const c = copy();
   const reward = PIN_REWARD.toLocaleString();
