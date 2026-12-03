@@ -2077,7 +2077,7 @@
   height: 1px;
   overflow: hidden;
   margin: 0;
-  clip-path: inset(50%);
+  clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
 
