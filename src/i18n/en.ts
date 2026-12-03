@@ -1911,4 +1911,6 @@ export const EN: Record<MsgKey, string> = {
   'notice.license.cleared': 'Deactivated. You are now on the basic version.',
   'notice.license.noCode': 'No license key to deactivate.',
   'settings.pageAnimation': 'Page turn animation',
+  'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
+  'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
 };

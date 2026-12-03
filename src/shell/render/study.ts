@@ -329,13 +329,16 @@ export function viewLibrary(v: LibraryView): string {
      「没有匹配的书」——库里一本书都没有时，这两句话互相矛盾，
      而且满屏控件全是死的（真机图一）。 */
   if (!total) {
-    /* 空库给一颗能点的导入按钮（2026-11-17）：以前只有一句「点右上导入」，
-       新用户对着空屏还得去猜右上角在哪。按钮和右上那条走同一个 act。 */
+    /* 空库给两颗按钮（2026-12-03）：导入 + 看教程。以前只有一句「点右上导入」，
+       新用户对着空屏还得去猜右上角在哪；导入那颗和右上那条走同一个 act，
+       进的是应用内的导入页，不是系统选文件夹。教程那颗复用关于条的出口。 */
     return `<div class="bzs-empty">
       <div>${t('shelf.empty.all')}</div>
-      <button type="button" class="bzs-btn sm pri" data-act="import" style="margin-top:12px">${t(
-        'shelf.empty.import',
-      )}</button>
+      <div>${t('shelf.empty.allHint')}</div>
+      <div class="bzs-empty-acts">
+        <button type="button" class="bzs-btn sm pri" data-act="import">${t('shelf.empty.import')}</button>
+        <button type="button" class="bzs-btn sm" data-act="aboutvideo">${ico('video')}${t('shelf.empty.tutorial')}</button>
+      </div>
     </div>`;
   }
 
