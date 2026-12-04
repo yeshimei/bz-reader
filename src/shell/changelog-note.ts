@@ -112,6 +112,8 @@ interface ChangelogCopy {
   fbRejected: string;
   /** 五态：采纳 / 进行中 / 不成立 */
   fbAccepted: string;
+  /** 「采纳」旁边那枚小标：这条是作者自己的主意（自研需求） */
+  fbSelf: string;
   fbDoing: string;
   fbInvalid: string;
   /** 卡片里那行「作者回复」的标签 */
@@ -179,6 +181,7 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     fbDone: '已完成',
     fbRejected: '否决',
     fbAccepted: '采纳',
+    fbSelf: '我的',
     fbDoing: '进行中',
     fbInvalid: '不成立',
     /* 冒号跟着标签走：中文用全角、英文用半角，硬拼 `：` 会让英文界面
@@ -240,6 +243,7 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     fbDone: 'Done',
     fbRejected: 'Rejected',
     fbAccepted: 'Accepted',
+    fbSelf: 'Mine',
     fbDoing: 'In progress',
     fbInvalid: 'Not an issue',
     fbReply: 'Author reply: ',
@@ -484,6 +488,10 @@ function feedbackItemHtml(it: BzrFeedback): string {
   const releaseHtml = state === 'done' && it.releaseVersion
     ? `<span class="bzs-chgn-fbrelease">${esc(c.fbRelease)} ${esc(it.releaseVersion)}</span>`
     : '';
+  /* 采纳 + 作者自己的主意：状态旁多一枚「我的」，让读者知道不是用户提的 */
+  const selfHtml = state === 'accepted' && it.self
+    ? `<span class="bzs-chgn-fbself">${esc(c.fbSelf)}</span>`
+    : '';
   return (
     `<div class="bzs-chgn-fbit ${state}">` +
     '<div class="bzs-chgn-fbhd">' +
@@ -495,6 +503,7 @@ function feedbackItemHtml(it: BzrFeedback): string {
     (it.reply ? `<div class="bzs-chgn-fbreply">${esc(c.fbReply)}${esc(it.reply)}</div>` : '') +
     '<div class="bzs-chgn-fbmeta">' +
     srcHtml +
+    selfHtml +
     releaseHtml +
     commitHtml +
     `<span>${dates}</span>` +

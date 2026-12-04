@@ -159,6 +159,8 @@
 .bzs-chgn-fbstate.accepted{background:rgba(20,119,168,.14);color:#1477a8}
 .bzs-chgn-fbstate.doing{background:rgba(217,138,31,.16);color:#b16f10}
 .bzs-chgn-fbstate.invalid{background:color-mix(in srgb,var(--chg-ink-3) 14%,transparent);color:var(--chg-ink-2)}
+/* 「采纳」旁边那枚：作者自己的主意。虚线描边，和实底的插件归属徽标区分开 */
+.bzs-chgn-fbself{padding:0 5px;border-radius:4px;font-weight:600;color:var(--chg-accent);border:1px dashed color-mix(in srgb,var(--chg-accent) 45%,transparent)}
 /* Git 提交短 id：等宽字 + 强调色，和可点来源徽标同排 */
 .bzs-chgn-fbcommit{font-family:var(--font-monospace,SFMono-Regular,Menlo,Consolas,monospace);text-decoration:none;color:var(--chg-accent);font-weight:600}
 .bzs-chgn-fbcommit:hover{text-decoration:underline}

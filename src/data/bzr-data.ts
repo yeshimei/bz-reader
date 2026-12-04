@@ -103,6 +103,12 @@ export interface BzrFeedback {
   verify?: string;
   /** 五态；老数据 / 手写夹具可能没有，渲染时按日期推导 */
   state?: FeedbackState;
+  /**
+   * 采纳的是作者自己的主意（2026-12-04 作者要求）：条目不是用户提的，
+   * 是作者自己想出来、自己采纳的。只在 state=accepted 时渲染「我的」小标，
+   * 其它状态一律不显示。
+   */
+  self?: boolean;
   /** YYYY-MM-DD 或 YYYY-MM-DD HH:mm */
   submittedAt: string;
   /** 空串 = 未完成；YYYY-MM-DD[ HH:mm] = 已完成 */
@@ -375,6 +381,7 @@ function feedbackEntry(raw: unknown): BzrFeedback | null {
     replyDigest: typeof o.replyDigest === 'string' ? clean(o.replyDigest, MAX_TEXT) : '',
     verify: typeof o.verify === 'string' ? clean(o.verify, MAX_TEXT) : '',
     state: feedbackState(o, doneAt, rejectedAt),
+    self: o.self === true,
     submittedAt,
     doneAt,
     rejectedAt,
