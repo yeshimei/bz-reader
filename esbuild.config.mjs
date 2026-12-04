@@ -28,7 +28,7 @@ const TARGETS = ["pro"];
  */
 const VAULTS = {
   test: "D:/ob/bz reader/.obsidian/plugins/bz-reader",
-  main: "E:/Obsidian/叫我包仔/.obsidian/plugins/bz-reader",
+  main: "D:/ob/叫我包仔/.obsidian/plugins/bz-reader",
 };
 const VAULT_PLUGIN_DIRS = (() => {
   const raw = (process.env.BZ_READER_VAULT || "test").trim();
