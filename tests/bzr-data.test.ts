@@ -174,6 +174,18 @@ describe('用户反馈：两组、两态、坏条目', () => {
     expect(items.map((i) => i.source).sort()).toEqual(['bili-comment', 'bili-dm']);
   });
 
+  it('self 只认字面 true：字符串 / 缺省一律当没有（远端数据不可信）', () => {
+    const d = withFeedback([{ key: 'feature', items: [
+      { id: 's1', source: 'qq-group', summary: 's', title: 't', desc: '', href: '', submittedAt: '2026-12-04', doneAt: '', state: 'accepted', self: true },
+      { id: 's2', source: 'qq-group', summary: 's', title: 't', desc: '', href: '', submittedAt: '2026-12-04', doneAt: '', state: 'accepted', self: 'yes' },
+      { id: 's3', source: 'qq-group', summary: 's', title: 't', desc: '', href: '', submittedAt: '2026-12-04', doneAt: '', state: 'accepted' },
+    ] }])!;
+    const items = d.feedback!.find((g) => g.key === 'feature')!.items;
+    expect(items.find((i) => i.id === 's1')!.self).toBe(true);
+    expect(items.find((i) => i.id === 's2')!.self).toBe(false);
+    expect(items.find((i) => i.id === 's3')!.self).toBe(false);
+  });
+
   it('没有 feedback 块 → 两个空组（老 JSON 仍合法）', () => {
     const d = parseBzrData(doc())!;
     expect(d.feedback).toHaveLength(2);
