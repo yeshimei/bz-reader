@@ -189,9 +189,15 @@ export function aiMessagesHtml(input: AiFloatState & { at?: string }): string {
 export function aiCardHtml(input: AiCardInput): string {
   const mode = input.mode ?? 'explain';
   const meta = [input.bookTitle, input.chapter].filter(Boolean).join(' · ');
+  /* 没配 AI（2026-12-05）：不再只丢一句「去设置里填」——输入框不见了、卡片
+     空着，用户以为坏了。这里换成正中间一句短提示 + 一颗能点的出口，
+     点了由 actions 收起卡片并落到设置页的 AI 组。 */
   const body = input.ready
     ? aiMessagesHtml(input)
-    : `<div class="bzs-af-empty">${esc(t('ai.card.needSetup'))}</div>`;
+    : `<div class="bzs-af-empty bzs-af-setup">
+        <p class="bzs-af-setup-lead">${esc(t('ai.card.needSetup'))}</p>
+        <button type="button" class="bzs-btn pri" data-act="aisetup">${esc(t('ai.card.setupGo'))}</button>
+      </div>`;
   const quote = input.quote
     ? `<div class="bzs-af-quote">${esc(input.quote)}</div>`
     : '';
@@ -226,19 +232,10 @@ export function aiCardHtml(input: AiCardInput): string {
     : `<button type="button" class="bzs-af-pin${pinned ? ' is-on' : ''}" data-act="aipin" aria-pressed="${
         pinned ? 'true' : 'false'
       }"><span class="bzs-sr-only">${esc(t(pinned ? 'ai.float.pinned' : 'ai.float.pin'))}</span>${PIN_ICON}</button>`;
-  return `<div class="${cls}"${style}>
-    <div class="bzs-af-head">
-      <span class="bzs-af-kind">${esc(t(KIND_KEYS[mode]))}</span>
-      <span class="bzs-af-meta">${esc(meta)}</span>
-      ${pin}
-      <button type="button" class="bzs-af-x" data-act="close"><span class="bzs-sr-only">${esc(
-        t('common.close'),
-      )}</span>×</button>
-    </div>
-    ${quote}
-    <div class="bzs-af-msgs" data-role="aimsgs">${body}</div>
-    ${askrow}
-    <div class="bzs-af-foot">
+  /* 没配服务时底栏的全是空动作：没有对话可复制 / 归档 / 清，留着只会让
+     人多点一下再疑惑一次。整条收掉，窗口只剩提示与出口（2026-12-05）。 */
+  const foot = input.ready
+    ? `<div class="bzs-af-foot">
       <button type="button" class="bzs-af-btn" data-act="aifloatclear"><span class="bzs-sr-only">${esc(
         t('ai.float.clear'),
       )}</span><span class="bzs-tbi" data-icon="trash"></span></button>
@@ -252,7 +249,21 @@ export function aiCardHtml(input: AiCardInput): string {
       <span class="bzs-af-state" data-role="aistate">${esc(
         archived ? t('ai.float.archivedAt', { time: archivedAt }) : t('ai.float.unarchived'),
       )}</span>
+    </div>`
+    : '';
+  return `<div class="${cls}"${style}>
+    <div class="bzs-af-head">
+      <span class="bzs-af-kind">${esc(t(KIND_KEYS[mode]))}</span>
+      <span class="bzs-af-meta">${esc(meta)}</span>
+      ${pin}
+      <button type="button" class="bzs-af-x" data-act="close"><span class="bzs-sr-only">${esc(
+        t('common.close'),
+      )}</span>×</button>
     </div>
+    ${quote}
+    <div class="bzs-af-msgs" data-role="aimsgs">${body}</div>
+    ${askrow}
+    ${foot}
   </div>`;
 }
 

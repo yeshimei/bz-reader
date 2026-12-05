@@ -1912,4 +1912,5 @@ export const DE: Record<MsgKey, string> = {
   'settings.pageAnimation': 'Seitenwechsel-Animation',
   'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
   'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
+  'ai.card.setupGo': '[TODO] ai.card.setupGo',
 };

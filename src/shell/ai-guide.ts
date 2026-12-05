@@ -11,6 +11,7 @@
 import { uiModal } from '../core/ui/modal';
 import { notify } from '../core/notice';
 import { t } from '../i18n';
+import { FOLD_OPEN } from './render/settings';
 import { getShellSource } from './source';
 
 /** 当前开着的那一层（单例）：连点两次不该叠两层一模一样的窗 */
@@ -50,6 +51,13 @@ export function openReaderAiSettings(tries = 12): void {
   const seek = (left: number): void => {
     const el = document.querySelector<HTMLElement>('#bz-set-ai');
     if (el) {
+      /* 设置页的组默认全收起：只滚到组头，用户还得再点一下才看得到
+         服务商与密钥。这里顺手展开，才算「落到 AI 组」（2026-12-05）。 */
+      if (!el.classList.contains('is-open')) {
+        el.classList.add('is-open');
+        el.querySelector('.bzs-foldhead')?.setAttribute('aria-expanded', 'true');
+        FOLD_OPEN.add('ai');
+      }
       el.scrollIntoView({ block: 'start', behavior: 'smooth' });
       return;
     }

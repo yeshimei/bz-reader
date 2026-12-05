@@ -841,12 +841,16 @@ function indexChat(v: SidebarView, idx: AiIndexView): string {
 }
 
 function aiBody(v: SidebarView): string {
-  /* 服务没配：说清去哪儿配。没配之前既建不了索引，也问不了；
-     但教程按钮仍留着——没装 bz、也没配 AI 的人，正是最需要先看点东西的人。 */
   if (!v.aiReady) {
-    return `<div class="bzs-aiidx">
-        <div class="lead">${t('side.ai.notReady')}</div>
-        <div class="acts">${tutorialBtn()}</div>
+    /* 没配服务（2026-12-05）：一句短提示 + 一颗能点的出口，不再只留
+       「到书架 · 设置里填好」这句死路。教程仍留着——没装 bz、也没配 AI
+       的人，正是最需要先看点东西的人。 */
+    return `<div class="bzs-aiidx bzs-aiidx-setup">
+        <div class="lead">${esc(t('ai.card.needSetup'))}</div>
+        <div class="acts">
+          <button class="bzs-btn sm pri" data-act="aisetup">${esc(t('ai.card.setupGo'))}</button>
+          ${tutorialBtn()}
+        </div>
       </div>`;
   }
   const idx = v.aiIndex;

@@ -1914,4 +1914,5 @@ export const FR: Record<MsgKey, string> = {
   'settings.pageAnimation': 'Animation de tourne-page',
   'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
   'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
+  'ai.card.setupGo': '[TODO] ai.card.setupGo',
 };

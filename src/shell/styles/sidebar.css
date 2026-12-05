@@ -1228,6 +1228,16 @@
   font-size: 12px;
 }
 
+/* 没配 AI 的空态（2026-12-05）：只有一句短话 + 两颗按钮。原来给索引卡
+   导语留的上下空档（14 + 18）在这里会撑出一大块白，收掉，只留组距。 */
+.bzs-aiidx-setup .lead {
+  margin-bottom: 0;
+}
+
+.bzs-aiidx-setup .acts {
+  margin-top: 0;
+}
+
 .bzs-idxhd {
   display: flex;
   align-items: baseline;

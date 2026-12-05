@@ -695,7 +695,9 @@ export const ZH = {
   'ai.card.copy': '复制',
   'ai.card.retry': '重试',
   'ai.card.save': '存为笔记',
-  'ai.card.needSetup': '还没有配置 AI 服务。到 书架 · 设置 里填好地址、模型与密钥。',
+  /* 2026-12-05：没配 AI 时不再丢一句「去设置里填」，卡片里给短句 + 可点的出口 */
+  'ai.card.needSetup': '还没有配置 AI 服务',
+  'ai.card.setupGo': '去配置 AI',
   'ai.card.busy': '正在请求…',
   'ai.save.heading': 'AI 回答',
   'ai.save.idea': 'AI：',

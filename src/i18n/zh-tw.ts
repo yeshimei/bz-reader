@@ -1903,4 +1903,5 @@ export const ZH_TW: Record<MsgKey, string> = {
   'settings.pageAnimation': '翻頁動畫',
   'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
   'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
+  'ai.card.setupGo': '[TODO] ai.card.setupGo',
 };

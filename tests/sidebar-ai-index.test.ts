@@ -157,9 +157,12 @@ describe('AI 页签 · 建索引的过程留在侧栏里', () => {
 });
 
 describe('AI 页签 · 没配好服务', () => {
-  it('没配 AI 时只说去哪儿配，不给「建立索引」', () => {
+  it('没配 AI 时给一句短提示与「去配置 AI」，不给「建立索引」', () => {
     const html = view({ aiReady: false, aiIndex: idx() });
-    expect(html).toContain('设置');
+    /* 2026-12-05：「到设置里填」那句死路换成短提示 + 可点的出口 */
+    expect(html).toContain('还没有配置 AI 服务');
+    expect(html).toContain('去配置 AI');
+    expect(html).toContain('data-act="aisetup"');
     expect(html).not.toContain('data-act="aiidx"');
     expect(html).not.toContain('data-role="aiask"');
   });

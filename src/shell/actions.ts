@@ -241,7 +241,7 @@ import {
 } from './ai-menu';
 import { aiConversationMarkdown, upsertAiLogBlock } from '../data/ai-save';
 import { DEFAULT_SETTINGS, aiReady, aiReadyShared } from '../data/settings';
-import { openAiGuide } from './ai-guide';
+import { openAiGuide, openReaderAiSettings } from './ai-guide';
 import { copyGroupId } from './group';
 import { collectStats, dayKey } from '../data/stats';
 import { statsModelOf, statsReportOf, type StatsView } from './render/stats';
@@ -4601,6 +4601,17 @@ export function dispatchAction(
       if (!requireCap('aiLog')) break;
       void archiveAiFloat();
       break;
+    /* 没配 AI 时卡片与侧栏里的「去配置 AI」（2026-12-05）：
+       先把挡在设置页前面的浮层收掉，再落到设置页的 AI 助手组。
+       手机上从侧栏点的，还要把抽屉收起来——不收的话设置页被盖住一半，
+       看起来像「点了没反应」。入口只有这一条，卡上与侧栏共用。 */
+    case 'aisetup': {
+      const fromSide = fromSidebarHit(el);
+      closeOverlay();
+      collapseSidebarAfterJump(fromSide, true);
+      openReaderAiSettings();
+      break;
+    }
     /* 存档这段对话（2026-11-11）：侧栏的多轮问答落成一篇笔记。
        与「存为笔记」不同——那是卡上一条答案，这里是整场对话，关掉侧栏
        之后还能回去看当时问过什么、依据是哪几章。

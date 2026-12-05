@@ -100,9 +100,21 @@ describe('aiCardHtml · 划词 AI 浮框', () => {
     expect(html).not.toContain('data-act="airetry"');
   });
 
-  it('没配服务时先说明，而不是空着等', () => {
+  it('没配服务时给一句短提示与「去配置 AI」出口，而不是空着等', () => {
     const html = aiCardHtml({ ready: false, mode: 'explain' });
     expect(html).toContain('还没有配置 AI 服务');
+    expect(html).toContain('data-act="aisetup"');
+    expect(html).toContain('去配置 AI');
+    /* 没配好时不摆输入框和底栏动作：打了发不出去、点了没反应，都像坏了 */
+    expect(html).not.toContain('data-role="aifollow"');
+    expect(html).not.toContain('data-act="aicopy"');
+    expect(html).not.toContain('data-act="aifloatarchive"');
+  });
+
+  it('配好之后是正常对话窗：有输入框，没有「去配置 AI」', () => {
+    const html = aiCardHtml({ ready: true, mode: 'follow' });
+    expect(html).toContain('data-role="aifollow"');
+    expect(html).not.toContain('data-act="aisetup"');
   });
 
   it('来源挂在答案气泡里可点回原文，追问那一对带删轮按钮（2026-11-17）', () => {

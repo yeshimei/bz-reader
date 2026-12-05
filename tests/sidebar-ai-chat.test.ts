@@ -345,3 +345,19 @@ describe('侧栏 · 流式中', () => {
     expect(html).not.toContain('is-live');
   });
 });
+
+/* ============================================================
+ * 没配 AI（2026-12-05）
+ *
+ * 以前这里只有一句「到书架 · 设置里填好」，输入框整块消失，看着像坏了。
+ * 现在给一句短提示 + 一颗能点的「去配置 AI」，点了落到设置页 AI 组。
+ * ============================================================ */
+describe('AI 页签 · 没配服务', () => {
+  it('给一句短提示和「去配置 AI」，不摆一个点不动的输入框', () => {
+    const html = view({ aiReady: false, aiIndex: null, aiLog: [] });
+    expect(html).toContain('还没有配置 AI 服务');
+    expect(html).toContain('data-act="aisetup"');
+    expect(html).toContain('去配置 AI');
+    expect(html).not.toContain('data-role="aiask"');
+  });
+});
