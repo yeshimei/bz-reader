@@ -51,11 +51,12 @@ import { isDeferredViewOf } from './view/leaf-reuse';
 import { setShelfSource, setShelfProActions, notifyShelf } from './view/shelf-state';
 import { mountImport } from './ui/import-panel';
 import { releaseCovers } from './data/cover';
-import { activateLicense as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
+import { activateLicenseLocal as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setOfflinePolicyBlock, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
+import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseNotice, type LicensePolicy } from './data/license-api';
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { refreshPatrons } from './data/patrons';
-import { currentAnnouncement, refreshBzrData } from './data/bzr-data';
+import { currentAnnouncement, refreshBzrData, type BzrAnnouncement, type BzrAnnouncementBlock } from './data/bzr-data';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -160,6 +161,10 @@ export function createPlugin(cfg: PluginConfig) {
     private freshInstall = false;
     /** 更新日志的判定与弹窗只放一个进来（进书库可能同时触发两处） */
     private changelogBusy = false;
+    /** 在线授权的周期核对定时器；卸载时清掉 */
+    private licenseCheckTimer: number | null = null;
+    /** 定向公告弹窗一次只放一条，避免同一次 check 连弹多个 */
+    private licenseNoticeBusy = false;
     /** 正在打开的书的 id：双击书卡 / 连点结果时防重复开（P1-14） */
     private opening = new Set<string>();
     /** 已进入卸载：重试之类的延时任务醒来后据此止损 */
@@ -450,6 +455,8 @@ export function createPlugin(cfg: PluginConfig) {
       // 构建期能力 + 插件版本（试用码按它判版本）+ 记一次活跃日
       setProBuild(cfg.pro);
       setPluginVersion(String(this.manifest?.version || ''));
+      /* 随机库标识：按「笔记库」定向公告用。不是库名/路径；首次生成后落盘。 */
+      this.ensureLicenseVaultId();
       recordActivity();
       /* 启动即真验一次码：同步判定只能拆 payload，验签得在这里做。
          必须 await：`can()` 在首帧就会被问，而 `verify: pending` 一律不放行——
@@ -484,6 +491,12 @@ export function createPlugin(cfg: PluginConfig) {
          标记），不会出现「先给用几秒再收回」。
          拉不到 = 放行：离线用户不该被这道门卡住，见 data/revoked 文件头。 */
       this.watchRevoked();
+      /* 离线宽限：只读缓存策略，不发网络；0=不限制时是空操作。 */
+      this.applyOfflinePolicy();
+      /* 在线授权：有码就后台报一次「这台设备还在用」，供统计活跃用户与版本。
+         不 await——服务不可达时不能让首帧等 5 秒。没有码（基础版）直接跳过。 */
+      window.setTimeout(() => void this.reportLicenseCheck(), 1500);
+      this.scheduleLicenseCheck();
       /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
          不 await——网络慢时不能拖住首帧。 */
       void this.checkUpdateInBackground();
@@ -800,6 +813,11 @@ export function createPlugin(cfg: PluginConfig) {
         /* 调试日志：最后落一次盘再关，别把最后几百毫秒的事件丢掉 */
         flushDebugLog();
         stopDebugLog();
+        /* 在线授权周期核对停掉：定时器醒来时插件已经卸了 */
+        if (this.licenseCheckTimer !== null) {
+          window.clearInterval(this.licenseCheckTimer);
+          this.licenseCheckTimer = null;
+        }
         /* 配置（含激活码）最后写一次：刚激活就禁用插件的场景不能丢码 */
         await this.flushCfg();
       }
@@ -891,8 +909,14 @@ export function createPlugin(cfg: PluginConfig) {
         goToChapter: (title) => this.activeReader()?.goToChapter(title),
         activate: (code) => this.activateLicense(code),
         clearLicense: () => {
+          const before = entitlement();
           const had = clearLicense();
-          if (had) void this.flushCfg();
+          setOfflinePolicyBlock(false);
+          if (had) {
+            void this.flushCfg();
+            /* 释放服务端设备名额；失败不影响本地清除，下次 check 会再收敛。 */
+            if (before.license) void deactivateOnline(before.license, this.licenseMeta(before.installId));
+          }
           notifyShell();
           return had;
         },
@@ -1518,20 +1542,261 @@ export function createPlugin(cfg: PluginConfig) {
       }
     }
 
+    /** 生成 / 读取随机库标识；只存随机 id，不存库名与路径。 */
+    private ensureLicenseVaultId(): string {
+      const cur = String(this.cfg.licenseVaultId || '').trim();
+      if (/^[A-Za-z0-9_-]{8,120}$/.test(cur)) return cur;
+      let id = '';
+      try {
+        id = `v-${crypto.randomUUID()}`;
+      } catch {
+        id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+      }
+      this.cfg.licenseVaultId = id.slice(0, 120);
+      this.persistCfg();
+      return this.cfg.licenseVaultId;
+    }
+
+    /** 在线授权请求的公共环境信息；库名只给管理台辨认，不参与判定。 */
+    private licenseMeta(installId: string) {
+      let vaultLabel = '';
+      try {
+        vaultLabel = String(this.app.vault.getName() || '');
+      } catch {
+        vaultLabel = '';
+      }
+      return licenseApiMeta(
+        installId,
+        String(this.manifest?.version || ''),
+        this.ensureLicenseVaultId(),
+        vaultLabel,
+      );
+    }
+
+    /** 上次 check 缓存的策略；离线时也能读，不依赖网络。 */
+    private currentLicensePolicy(): LicensePolicy | undefined {
+      const raw = this.cfg.licensePolicy;
+      if (!raw || typeof raw !== 'object') return undefined;
+      const p = raw as Partial<LicensePolicy>;
+      if (typeof p.version !== 'number') return undefined;
+      return {
+        version: p.version,
+        requireOnlineActivation: p.requireOnlineActivation !== false,
+        offlineGraceDays: Number(p.offlineGraceDays) || 0,
+        defaultMaxActivations: Number(p.defaultMaxActivations) || 999,
+        enforceRevocation: p.enforceRevocation !== false,
+        announcementsEnabled: p.announcementsEnabled !== false,
+        backfillEnabled: p.backfillEnabled !== false,
+        checkIntervalHours: Math.max(1, Number(p.checkIntervalHours) || 6),
+        minPluginVersion: String(p.minPluginVersion || ''),
+      };
+    }
+
+    /** 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。 */
+    private applyOfflinePolicy(now = Date.now()): void {
+      const p = this.currentLicensePolicy();
+      const hasLicense = Boolean(entitlement().license);
+      if (!hasLicense || !p || p.offlineGraceDays === 0) {
+        setOfflinePolicyBlock(false);
+        return;
+      }
+      const last = Number(this.cfg.licenseLastCheckAt) || 0;
+      if (p.offlineGraceDays < 0 || !last) {
+        setOfflinePolicyBlock(true);
+        return;
+      }
+      setOfflinePolicyBlock(now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000);
+    }
+
+    /** 缓存服务端策略；值变了才落盘，并按新的 check 间隔重排定时器。 */
+    private rememberLicensePolicy(policy?: LicensePolicy): void {
+      if (!policy) return;
+      const prev = JSON.stringify(this.cfg.licensePolicy ?? null);
+      const next = JSON.stringify(policy);
+      if (prev === next) return;
+      this.cfg.licensePolicy = policy;
+      this.cfg.licensePolicyAt = Date.now();
+      this.persistCfg();
+      if (this.licenseCheckTimer !== null) {
+        window.clearInterval(this.licenseCheckTimer);
+        this.licenseCheckTimer = null;
+        this.scheduleLicenseCheck();
+      }
+    }
+
+    /** 服务端公告 → 现有公告弹窗的数据形状。 */
+    private licenseNoticeToAnnouncement(n: LicenseNotice): BzrAnnouncement {
+      const blocks: BzrAnnouncementBlock[] = [
+        { type: 'text', text: { zh: n.body, en: n.body } },
+      ];
+      if (n.actionUrl) {
+        blocks.push({
+          type: 'link',
+          text: { zh: n.actionLabel || '打开链接', en: n.actionLabel || 'Open link' },
+          href: n.actionUrl,
+        });
+      }
+      return {
+        id: `license:${n.id}`,
+        title: { zh: n.title || '公告', en: n.title || 'Notice' },
+        blocks,
+      };
+    }
+
+    /**
+     * 只弹一条优先级最高的未读公告。once=false 的不记账，下次 check 还会出现。
+     * 先记账再弹：弹了却没记住会变成每次启动都弹。
+     */
+    private async maybeShowLicenseNotice(notices?: LicenseNotice[]): Promise<void> {
+      if (this.closed || this.licenseNoticeBusy || !notices?.length) return;
+      const seen = new Set(this.cfg.licenseNoticeSeenIds || []);
+      const next = notices
+        .filter((n) => n && n.id && !seen.has(n.id))
+        .sort((a, b) => b.priority - a.priority)[0];
+      if (!next) return;
+      this.licenseNoticeBusy = true;
+      try {
+        if (next.once) {
+          this.cfg.licenseNoticeSeenIds = [...(this.cfg.licenseNoticeSeenIds || []), next.id].slice(-80);
+          await this.flushCfg();
+        }
+        openAnnouncementDialog(this.licenseNoticeToAnnouncement(next));
+      } finally {
+        this.licenseNoticeBusy = false;
+      }
+    }
+
+    /** 按策略里的 checkIntervalHours 定时上报；卸载时清掉。 */
+    private scheduleLicenseCheck(): void {
+      if (this.licenseCheckTimer !== null || this.closed) return;
+      const hours = Math.max(1, this.currentLicensePolicy()?.checkIntervalHours ?? 6);
+      this.licenseCheckTimer = window.setInterval(
+        () => void this.reportLicenseCheck(),
+        hours * 60 * 60 * 1000,
+      );
+    }
+
+    /**
+     * 已激活用户启动后上报一次，并定期再报。
+     *
+     * 这个请求现在不只做统计：服务端返回 revoked 时立刻落本地停用标记、
+     * 降基础版、弹定向公告；返回 policy / notices 时更新本地策略与公告。
+     * 网络失败仍静默——离线用户不该被这道门卡住。
+     */
+    private async reportLicenseCheck(): Promise<void> {
+      if (this.closed) return;
+      const ent = entitlement();
+      if (!ent.license) return;
+      const meta = this.licenseMeta(ent.installId);
+      const res = await checkOnline(ent.license, meta);
+      if (this.closed) return;
+      this.rememberLicensePolicy(res.policy);
+
+      if (res.revoked) {
+        noteRevoked();
+        await this.flushCfg();
+        notify(t('notice.license.revoked', { id: res.codeId || ent.licenseId || '' }), 'error');
+        const ban = res.notice || (res.notices || []).find((n) => n.severity === 'error');
+        await this.maybeShowLicenseNotice(ban ? [ban] : res.notices);
+        notifyShell();
+        return;
+      }
+
+      /* 服务端不认识这枚码：老用户升级上来，走一次存量回填。 */
+      if (res.ok && res.known === false) {
+        const policy = res.policy ?? this.currentLicensePolicy();
+        if (policy?.backfillEnabled !== false) {
+          const bf = await backfillOnline(ent.license, meta);
+          this.rememberLicensePolicy(bf.policy);
+          if (!bf.ok && bf.error !== 'offline' && bf.error !== 'timeout') {
+            console.warn('[bz-reader] license backfill:', bf.error);
+          }
+        }
+      }
+
+      if (res.ok) {
+        this.cfg.licenseLastCheckAt = Date.now();
+        this.persistCfg();
+        setOfflinePolicyBlock(false);
+      } else if (res.error === 'offline' || res.error === 'timeout') {
+        this.applyOfflinePolicy();
+      }
+
+      if (res.notices?.length) await this.maybeShowLicenseNotice(res.notices);
+      if (!res.ok && res.error !== 'offline' && res.error !== 'timeout') {
+        console.warn('[bz-reader] online license check:', res.error || 'failed');
+      }
+    }
+
     /**
      * 激活码的唯一入口（书架设置页 / 壳层解锁层共用）。
      *
-     * 顺序：验签 → 通过才写 entitlement（can() 的真相）→ 落盘 data.json。
-     * 2026-11-04 起**不再**同步一份进业务 JSON：那份从来没人读，
-     * 却让「设置页显示已激活、can() 为 false」这个 bug 活了很久。
+     * 2026-12-03 起顺序改成「联网服务端先行」：
+     *   1. 服务端验签 + 查封禁 + 查设备上限（权威）；
+     *   2. 本地验签（防中间人换码）+ 试用版版本检查；
+     *   3. 通过才写 entitlement，落盘。
+     *
+     * 服务端不可达时首次激活直接拒绝（`license.needOnline`），不留
+     * 「先写本地再被吊销」的窗口。已激活用户的离线宽限不在这里，见 policy。
      */
-    async activateLicense(code: string): Promise<{ ok: boolean; message: string }> {
-      const res = await applyLicense(code);
-      if (res.ok) {
-        await this.flushCfg();
-        notifyShell();
+    async activateLicense(code: string): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+      const clean = String(code || '').trim();
+      if (!clean) return { ok: false, message: t('license.invalid') };
+      const ent = entitlement();
+      const meta = this.licenseMeta(ent.installId);
+      let online = await activateOnline(clean, meta);
+      this.rememberLicensePolicy(online.policy);
+
+      /* 老码没回填过：服务端返回 code_not_found 时走一次 backfill。
+         backfill 仍然验签，不会把伪造码登记进去。 */
+      if (!online.ok && online.error === 'code_not_found') {
+        online = await backfillOnline(clean, meta);
+        this.rememberLicensePolicy(online.policy);
       }
-      return res;
+
+      if (online.revoked) {
+        if (ent.license === clean) {
+          noteRevoked();
+          await this.flushCfg();
+        }
+        const ban = online.notice || (online.notices || []).find((n) => n.severity === 'error');
+        notify(t('notice.license.revoked', { id: online.codeId || ent.licenseId || '' }), 'error');
+        await this.maybeShowLicenseNotice(ban ? [ban] : []);
+        notifyShell();
+        return { ok: false, message: t('license.revoked'), revoked: true };
+      }
+
+      if (!online.ok) {
+        if (online.error === 'offline' || online.error === 'timeout') {
+          return { ok: false, message: t('license.needOnline') };
+        }
+        if (online.error === 'max_activations' || online.status === 'device_limit') {
+          return { ok: false, message: t('license.deviceLimit', { max: online.maxAct ?? 0 }) };
+        }
+        if (online.error === 'expired' || online.status === 'expired') {
+          return {
+            ok: false,
+            message: t('license.expired', {
+              date: online.exp ? new Date(online.exp).toLocaleDateString() : '',
+            }),
+          };
+        }
+        if (online.error === 'code_not_found') {
+          return { ok: false, message: t('license.codeNotFound') };
+        }
+        return { ok: false, message: t('license.invalid') };
+      }
+
+      const local = await applyLicense(clean);
+      if (!local.ok) return local;
+      this.cfg.licenseLastCheckAt = Date.now();
+      setOfflinePolicyBlock(false);
+      const notices = [...(online.notices || [])];
+      if (online.notice) notices.push(online.notice);
+      await this.maybeShowLicenseNotice(notices);
+      await this.flushCfg();
+      notifyShell();
+      return local;
     }
 
     /**

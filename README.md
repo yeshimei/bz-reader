@@ -263,6 +263,8 @@
 
 无需账号，笔记与配置都保存在你自己的库里。少数功能需要联网，其余离线可用。
 
+**授权核对**：付费码首次激活会向作者自建的授权服务发送一次请求；之后启动与周期核对会再发送。发送内容只有随机安装 ID、随机库 ID、库显示名（可选）、平台 / 系统、插件与 Obsidian 版本、界面语言、时区，以及激活码号；**不发送笔记正文、书名、文件路径或激活码原文**。服务端只存这些字段与 IP 掩码，用于设备上限、封禁降级、版本统计和定向公告。完整说明见 [PRIVACY.md](PRIVACY.md)。
+
 ## 常见问题
 
 - **支持哪些格式？** EPUB 与 TXT 开箱即读；mobi、azw3、fb2、漫画与 PDF 在高级版。
@@ -496,6 +498,8 @@ The free edition covers everyday reading. Pro features require a paid license ke
 ### Network and privacy
 
 No account is needed. Your notes, settings and data stay in your own vault. A few features go online; everything else works offline.
+
+**License checks:** a paid key's first activation contacts the author's self-hosted license service; startup and periodic checks contact it again. The request contains a random install ID, random vault ID, optional vault display name, platform/OS, plugin and Obsidian versions, UI language, timezone, and the code ID — never note text, book titles, file paths, or the raw license key. See [PRIVACY.md](PRIVACY.md).
 
 ### FAQ
 

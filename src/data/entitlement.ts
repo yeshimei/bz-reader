@@ -242,6 +242,8 @@ export interface EntitlementView {
    * 同步可读，所以每帧都能算。
    */
   revoked: boolean;
+  /** 离线宽限已过期：码是真的，但太久没联网核对，高级功能暂时关闭 */
+  offlineBlock: boolean;
   /** 码号（payload.id）：停用提示与申诉时报这个，不报码原文 */
   licenseId?: string;
   /** 试用是否因时钟异常被作废 */
@@ -280,6 +282,16 @@ export function setLatestVersion(v: string): void {
 let verifyState: EntitlementView['verify'] = 'pending';
 
 /**
+ * 离线宽限到期后的临时锁。由 plugin 按服务端 policy + 上次联网时刻计算；
+ * 不是授权真相，联网成功后立刻解除。
+ */
+let offlineBlocked = false;
+
+export function setOfflinePolicyBlock(blocked: boolean): void {
+  offlineBlocked = !!blocked;
+}
+
+/**
  * 存储后端。由 plugin.onload 注入，指向 `data.json` 的 `entitlement` 字段。
  *
  * 两个方法都是**同步**的：`entitlement()` 在每次重绘里被调用，等不了 await。
@@ -306,6 +318,7 @@ export function setEntBackend(b: EntBackend | null): void {
   payloadCache.clear();
   /* 换后端 = 换了一份授权来源（启动 / 测试隔离）：验签结论不能跟着串过去 */
   verifyState = 'pending';
+  offlineBlocked = false;
 }
 
 /** 由 plugin.onload 注入：当前构建是不是 pro 包 */
@@ -523,6 +536,7 @@ export function entitlement(now = Date.now()): EntitlementView {
     e.checkedTs > 0 &&
     (exp === 0 || exp > trusted) &&
     !revoked &&
+    !offlineBlocked &&
     trialBlock === 'none';
 
   // 第 1..TRIAL_DAYS 个活跃日都在试用内；第 TRIAL_DAYS+1 天开始结束
@@ -551,6 +565,7 @@ export function entitlement(now = Date.now()): EntitlementView {
     patron: payload?.patron === true,
     license: e.license,
     revoked,
+    offlineBlock: offlineBlocked,
     licenseId: typeof payload?.id === 'string' ? payload.id : undefined,
     trialVoid: e.trialVoid,
     installId: e.installId,
@@ -581,6 +596,7 @@ export function setLicense(code: string): void {
   payloadCache.delete(e.license);
   /* activateLicense 只在验签通过后调这里，所以此刻结论就是 ok */
   verifyState = 'ok';
+  offlineBlocked = false;
   save();
   refreshFacts();
 }
@@ -595,6 +611,7 @@ export function setLicense(code: string): void {
 function tierReasonNow(): string {
   const e = load();
   if (!e.license) return 'none';
+  if (offlineBlocked) return 'offline';
   const v = entitlement();
   if (v.revoked) return 'revoked';
   if (v.verify !== 'ok' || !v.licenseId && !v.plan) {
@@ -663,6 +680,41 @@ export function noteActivateFail(fail: string): void {
   e.activateFail = fail.slice(0, 12);
   e.activateFailAt = Date.now();
   save();
+}
+
+/**
+ * 在线激活成功后的本地落盘：只验签 + 试用版版本检查，不再查停用名单。
+ *
+ * 2026-12-03 加。在线授权服务已经是停用 / 设备上限的权威来源；这里再走
+ * `checkRevoked()` 会把 GitHub / 码云当第二道门，国内网络一抖就会把
+ * 「服务端刚放行」的码又拦下来。本地仍查内置停用快照与 revokedCode，
+ * 防的是断网时把已判死的码贴回来。
+ */
+export async function activateLicenseLocal(
+  code: string,
+): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+  const clean = code.trim();
+  if (revokedCode() === clean || builtinRevokedHit(clean)) {
+    noteActivateFail('revoked');
+    noteRevoked();
+    return { ok: false, message: t('license.revoked'), revoked: true };
+  }
+  const res = await verifyLicense(clean, trustedNow());
+  if (!res.ok) {
+    noteActivateFail(res.reason === 'expired' ? 'expired' : res.reason === 'format' ? 'format' : 'invalid');
+    return { ok: false, message: res.message };
+  }
+  if (isTrialCode(res.payload)) {
+    const latest = await ensureLatestVersion();
+    if (latest) setLatestVersion(latest);
+    if (!latest) return { ok: false, message: t('license.needLatest') };
+    if (pluginVersion && compareVersions(pluginVersion, latest) < 0) {
+      return { ok: false, message: t('license.outdated', { now: pluginVersion, latest }) };
+    }
+  }
+  noteActivateFail('');
+  setLicense(clean);
+  return { ok: true, message: res.message };
 }
 
 /**
@@ -802,6 +854,7 @@ export function clearLicense(): boolean {
   payloadCache.delete(e.license);
   e.license = '';
   e.checkedTs = 0;
+  offlineBlocked = false;
   save();
   /* 码没了，档位成因跟着变「没码」；停用标记也一并清干净。
      本地 revoked 记的是码本身：换码 / 降级后不清，把同一枚已解封的码
@@ -820,6 +873,7 @@ export function tierText(v: EntitlementView = entitlement()): string {
     const id = v.licenseId ? t('tier.revokedId', { id: v.licenseId }) : '';
     return t('tier.revoked', { id });
   }
+  if (v.offlineBlock) return t('license.offlineGrace');
   /* 试用码要先于「基础版」判断：码还在、只是过期或不是最新版，说「基础版」
      会让用户以为码丢了。过期排在最前面——时间到了比版本更根本。 */
   if (v.trial && v.exp && v.exp <= trustedNow()) {
