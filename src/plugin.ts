@@ -56,7 +56,7 @@ import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseA
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { refreshPatrons } from './data/patrons';
-import { currentAnnouncement, refreshBzrData, type BzrAnnouncement, type BzrAnnouncementBlock } from './data/bzr-data';
+import { currentAnnouncement, LICENSE_NOTICE_FALLBACK, refreshBzrData, type BzrAnnouncement, type BzrAnnouncementBlock } from './data/bzr-data';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -1632,13 +1632,16 @@ export function createPlugin(cfg: PluginConfig) {
       if (n.actionUrl) {
         blocks.push({
           type: 'link',
-          text: { zh: n.actionLabel || '打开链接', en: n.actionLabel || 'Open link' },
+          text: {
+            zh: n.actionLabel || LICENSE_NOTICE_FALLBACK.open.zh,
+            en: n.actionLabel || LICENSE_NOTICE_FALLBACK.open.en,
+          },
           href: n.actionUrl,
         });
       }
       return {
         id: `license:${n.id}`,
-        title: { zh: n.title || '公告', en: n.title || 'Notice' },
+        title: n.title ? { zh: n.title, en: n.title } : LICENSE_NOTICE_FALLBACK.title,
         blocks,
       };
     }
