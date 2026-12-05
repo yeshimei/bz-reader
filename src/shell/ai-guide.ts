@@ -36,6 +36,22 @@ export function aiGuideHtml(): string {
 }
 
 /**
+ * 组头在滚动区里的目标 scrollTop。
+ *
+ * 单独抽出来是为了能测：`scrollIntoView` 那套在真机上会连外层
+ * `.bzs-shell` 一起滚（overflow:hidden 但可编程滚动），整页被顶上去，
+ * 底部留一大片空白。这里只算设置页自己滚动区的落点。
+ */
+export function settingsGroupScrollTop(
+  groupTop: number,
+  scrollerTop: number,
+  scrollTop: number,
+  pad = 8,
+): number {
+  return Math.max(0, groupTop - scrollerTop + scrollTop - pad);
+}
+
+/**
  * 打开设置页并滚到「AI 助手」组。
  *
  * 设置页是异步渲染的（书架视图要先建出来才有 DOM），所以这里按 100ms
@@ -53,12 +69,36 @@ export function openReaderAiSettings(tries = 12): void {
     if (el) {
       /* 设置页的组默认全收起：只滚到组头，用户还得再点一下才看得到
          服务商与密钥。这里顺手展开，才算「落到 AI 组」（2026-12-05）。 */
-      if (!el.classList.contains('is-open')) {
+      const opening = !el.classList.contains('is-open');
+      if (opening) {
         el.classList.add('is-open');
         el.querySelector('.bzs-foldhead')?.setAttribute('aria-expanded', 'true');
         FOLD_OPEN.add('ai');
       }
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      /* 2026-12-05 真机：原先用 scrollIntoView，它会把外层 .bzs-shell
+         也滚起来（overflow:hidden 不代表不能滚），整页被顶上去，AI 组
+         下面只剩一大片白。只滚设置页自己的滚动区，并把外壳复位。 */
+      const toGroup = (): void => {
+        const shell = el.closest<HTMLElement>('.bzs-shell');
+        if (shell) shell.scrollTop = 0;
+        const scroller = el.closest<HTMLElement>('.bzs-stubody');
+        if (!scroller) {
+          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          return;
+        }
+        scroller.scrollTo({
+          top: settingsGroupScrollTop(
+            el.getBoundingClientRect().top,
+            scroller.getBoundingClientRect().top,
+            scroller.scrollTop,
+          ),
+          behavior: 'smooth',
+        });
+      };
+      /* 折叠组是 220ms 的 grid 过渡：刚展开时量高度还是收起的 56px，
+         滚动会被夹到旧的最大值，等过渡完再落点。 */
+      if (opening) window.setTimeout(toGroup, 240);
+      else toGroup();
       return;
     }
     if (left <= 0) return;
