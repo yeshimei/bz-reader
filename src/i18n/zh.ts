@@ -469,6 +469,8 @@ export const ZH = {
   'notes.exportThis': '导出这本',
   'notes.empty': '没有匹配的标注。去阅读页选中一段文字，挑一支笔。',
   'notes.search.ph': '搜划线、想法、书名',
+  'notes.tags.n': '# 标签 · {n}',
+  'notes.tags.all': '全部标签',
   'notes.summary': '{n} 条 · {ideas} 条想法',
   'notes.select': '选择',
   'notes.export': '导出为 Markdown',
@@ -1084,6 +1086,11 @@ export const ZH = {
   'settings.pdfZoom.hint': '只对重新打开的书生效；正在读的那本保持当前缩放。',
   'settings.pdfAnnots': '显示文件自带批注',
   'settings.pdfBacklinks': '显示笔记反链',
+  'settings.pdfDark': '暗色模式',
+  'settings.pdfDark.auto': '跟随主题',
+  'settings.pdfDark.on': '开',
+  'settings.pdfDark.off': '关',
+  'settings.pdfDarkDim': '暗色亮度',
   'settings.pdfExportScale': '导出页图倍率',
 
   /* ── 设置页：扫描页识别 ──────────────────────────────────── */

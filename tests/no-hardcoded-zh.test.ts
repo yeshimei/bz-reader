@@ -280,7 +280,10 @@ export function countHardcodedZh(src: string, fileName = 'x.ts'): number {
 }
 
 describe('硬编码中文', () => {
-  it('没有哪个文件超出存量', () => {
+  /* 这条要读全仓 400+ 个 TS 文件并逐个建 AST：并行跑全量时机器一忙就会
+     超过默认的 5s（2026-12-07 实测 7.4s）。上限放到 20s——断言一个字没改，
+     只是不让机器负载变成红门。 */
+  it('没有哪个文件超出存量', { timeout: 20_000 }, () => {
     const over: string[] = [];
     for (const file of tsFiles(SRC)) {
       const key = relative(join(__dirname, '..'), file).replace(/\\/g, '/');

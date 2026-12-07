@@ -16,6 +16,7 @@
 
 import type { Rect, RelocateInfo, SelectionInfo } from '../host';
 import { parsePdfLinkHash } from '../../data/pdf-link';
+import { pdfDarkFilter, type PdfDarkMode } from '../../data/pdf-dark';
 import { debugEvent } from '../../data/debug-log';
 import type { PdfDocument, PdfPageSize, PdfRenderTask } from './document';
 import type { PdfBacklinkHit } from '../../data/pdf-backlink';
@@ -92,6 +93,10 @@ export interface PdfViewPrefs {
   annots: boolean;
   /** 画笔记反链高亮 */
   backlinks: boolean;
+  /** 暗色模式：跟随主题 / 开 / 关（2026-12-07，fb-20261128-qqc-01） */
+  dark: PdfDarkMode;
+  /** 暗色明暗程度（30–100） */
+  dim: number;
 }
 
 /** 「复制」菜单的四种产出（见 PdfViewCallbacks.onCopy） */
@@ -2478,6 +2483,11 @@ export class PdfView {
   /** PDF 相关偏好改了就重画那两层（开关关了要立刻消失，不能等翻页） */
   refreshPdfPrefs(): void {
     const want = this.pref();
+    /* 暗色只改根节点上的两个属性，CSS 决定画布要不要反色：
+       · `auto` 靠 `.theme-dark` 选择器跟着宿主走（换主题不必重开书）；
+       · 明暗程度写进变量，滑块拖动时也只换这一条。 */
+    this.root.dataset.pdfDark = want.dark;
+    this.root.style.setProperty('--bzr-pdf-filter', pdfDarkFilter(want.dim));
     for (const page of this.rendered) {
       this.paintBacklinks(page);
       if (want.annots) void this.paintFileAnnots(page);
@@ -2487,7 +2497,7 @@ export class PdfView {
 
   /** 现取 PDF 偏好：设置页改完不必重开书 */
   private pref(): PdfViewPrefs {
-    return this.opts.pdfPrefs?.() ?? { zoom: 'auto', annots: true, backlinks: false };
+    return this.opts.pdfPrefs?.() ?? { zoom: 'auto', annots: true, backlinks: false, dark: 'auto', dim: 100 };
   }
 
   private paintBacklinks(page: number): void {

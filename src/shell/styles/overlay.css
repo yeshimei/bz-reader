@@ -1023,6 +1023,59 @@ body.theme-dark .bzs-aifloat {
   stroke-linejoin: round;
 }
 
+/* # 标签补全（2026-12-07，fb-20261127-qqg-06）。
+   作为卡片里的一块普通内容排在输入行下面，不用绝对定位：外层浮层 / 手机
+   弹窗都是 overflow:hidden，绝对定位到卡片外会被裁掉；撑高卡片反而两端
+   都能滚到。 */
+.bzs-idea-card .bzs-tagmenu {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 8px;
+  padding: 4px;
+  max-height: 30vh;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-2);
+}
+
+/* display:flex 会压过 [hidden]，显式补一条 */
+.bzs-idea-card .bzs-tagmenu[hidden] {
+  display: none;
+}
+
+.bzs-tagrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--t1);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bzs-tagrow:hover,
+.bzs-tagrow.is-cur {
+  background: var(--bg-2);
+  color: var(--copper);
+}
+
+.bzs-tagrow i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--t2);
+  opacity: .7;
+}
+
 /* ④b 关闭前的二次确认：一条，不是一张卡 */
 .bzs-idea-confirm {
   display: flex;

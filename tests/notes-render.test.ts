@@ -26,6 +26,13 @@ function html(patch: Partial<Parameters<typeof viewNotes>[0]> = {}): string {
     marks: [mark('a'), mark('b')],
     filter: 'all',
     kw: '',
+    tag: '',
+    tags: [],
+    tagOpen: false,
+    range: { kind: 'all' },
+    rangeBooks: [],
+    rangeTotal: 0,
+    rangePick: false,
     reviewIdx: 0,
     select: false,
     picked: [],
@@ -83,6 +90,50 @@ describe('标注多选（笔记页）', () => {
     const h = html({ select: true, picked: [] });
     expect(h).not.toContain('data-act="jumpmark"');
     expect(h).not.toContain('data-act="copylink"');
+  });
+});
+
+describe('笔记页 · 想法标签与书名范围（2026-12-07）', () => {
+  it('没有标签时不冒出标签入口', () => {
+    expect(html()).not.toContain('data-act="notetagmenu"');
+  });
+
+  it('有标签时出「# 标签 · N」按钮，展开后是一枚枚可点的标签', () => {
+    const h = html({
+      tags: [
+        { tag: '对话', count: 3 },
+        { tag: '对话/父亲视角', count: 2 },
+      ],
+      tagOpen: true,
+    });
+    expect(h).toContain('data-act="notetagmenu"');
+    expect(h).toContain('data-act="notetag" data-v="对话"');
+    expect(h).toContain('data-act="notetag" data-v="对话/父亲视角"');
+    /* 父标签带子级的总数要显示出来，和筛选结果对得上 */
+    expect(h).toContain('<i>3</i>');
+  });
+
+  it('卡片上显示这条想法的标签，点一下就能筛', () => {
+    const h = noteCardHtml(mark('a', { tags: ['对话/父亲视角'] }));
+    expect(h).toContain('data-act="notetag" data-v="对话/父亲视角"');
+    expect(h).toContain('#对话/父亲视角');
+  });
+
+  it('范围按钮显示当前范围；展开时列书并可勾', () => {
+    const h = html({
+      range: { kind: 'all' },
+      rangeTotal: 3,
+      rangePick: true,
+      rangeBooks: [{ id: 'b1', title: '围城' }],
+    });
+    expect(h).toContain('data-act="noterange"');
+    expect(h).toContain('全部 3 本');
+    expect(h).toContain('data-act="noterangepick" data-id="b1"');
+  });
+
+  it('选了某本书时按钮写「指定 1 本」', () => {
+    const h = html({ range: { kind: 'books', ids: ['b1'] }, rangeTotal: 3 });
+    expect(h).toContain('指定 1 本');
   });
 });
 

@@ -14,6 +14,7 @@
    不进主语言包，`Record<Locale, string>` 保证八种语言都齐。 */
 import { locale, type Locale } from '../i18n';
 import type { PdfZoomMode } from '../engine/pdf/fit';
+import { normalizePdfDark, normalizePdfDarkDim, type PdfDarkMode } from './pdf-dark';
 import type { MangaPrefs } from '../engine/manga/settings';
 import { DEFAULT_MANGA_PREFS, normalizeMangaPrefs } from '../engine/manga/settings';
 import type { PdfLinkLabelMode } from './pdf-link';
@@ -235,6 +236,20 @@ export interface ReaderPrefs {
    */
   pdfLinkLabel: PdfLinkLabelMode;
   /**
+   * PDF 暗色模式（2026-12-07，fb-20261128-qqc-01）。
+   *
+   * 默认 `auto`：宿主开深色时 PDF 页面反色变暗，浅色主题下保持原样。
+   * 「跟随主题」比「默认开」稳：浅色用户升级后看不出变化，深色用户第一
+   * 眼就舒服（那正是这条反馈的场景）。想看原色可以手动关。
+   */
+  pdfDark: PdfDarkMode;
+  /**
+   * PDF 暗色的明暗程度（30–100，默认 100 = 标准暗色）。
+   *
+   * 反色后仍觉得刺眼的人往下拖；30 是「还能看清字」的下限，再暗就该关开关。
+   */
+  pdfDarkDim: number;
+  /**
    * PDF 自己的翻页方式：连续滚动还是一屏一页。
    *
    * 与 EPUB 的 `flow` **分开**（2026-11-11）：两者共用一个开关时，
@@ -315,6 +330,9 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   headerHidden: [],
   pdfAutoLink: false,
   pdfLinkLabel: 'text',
+  /* PDF 暗色：跟随主题、标准亮度。见 ReaderPrefs 里的注释 */
+  pdfDark: 'auto',
+  pdfDarkDim: 100,
   pdfFlow: 'scroll',
   pdfSpread: false,
   pdfZoom: 'auto',
@@ -580,6 +598,8 @@ export function normalizePrefs(raw: unknown): ReaderPrefs {
     pdfLinkLabel: p.pdfLinkLabel === 'page' || p.pdfLinkLabel === 'titlePage' || p.pdfLinkLabel === 'emoji'
       ? p.pdfLinkLabel
       : 'text',
+    pdfDark: normalizePdfDark(p.pdfDark),
+    pdfDarkDim: normalizePdfDarkDim(p.pdfDarkDim),
     pdfFlow: pdfFlowOf(p),
     pdfSpread: p.pdfSpread === true,
     pdfZoom: p.pdfZoom === 'width' || p.pdfZoom === 'page' || p.pdfZoom === 'actual' ? p.pdfZoom : 'auto',

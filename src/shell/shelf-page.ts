@@ -12,7 +12,8 @@ import { t } from '../i18n';
 import { collectStats } from '../data/stats';
 import { can } from '../data/entitlement';
 import { filterRows, toRows } from './adapt';
-import { allMarks } from './domain';
+import { allMarks, ideaTagStats, shelvesOf } from './domain';
+import { filterBooksByScope } from '../ui/cross-search-scope';
 import type { ShellState } from './state';
 import { getShellSource, shellPrefs, shellSettings } from './source';
 import { bzSnapshot } from '../data/bz-bridge';
@@ -100,6 +101,16 @@ export function shelfRenderKey(state: ShellState, books: ReaderBook[], compact =
     state.searchMode,
     state.noteFilter,
     state.noteKw,
+    /* 笔记页的书名范围与标签筛选都长在这一页上（2026-12-07）：
+       漏进指纹就是「点了标签没反应」——列表按旧指纹跳过重绘。 */
+    state.noteRange.kind === 'shelf'
+      ? `s:${state.noteRange.shelf}`
+      : state.noteRange.kind === 'books'
+        ? `b:${state.noteRange.ids.join(',')}`
+        : 'all',
+    state.noteRangePick ? '1' : '0',
+    state.noteTag,
+    state.noteTagOpen ? '1' : '0',
     state.noteSelect ? '1' : '0',
     state.noteSel.join(','),
     state.reviewIdx,
@@ -198,10 +209,20 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
     case 'review':
       return { body: '<div class="bzs-review-host" data-role="reviewhost"></div>', counts, reviewTab };
     case 'notes': {
+      /* 书名范围先收窄（2026-12-07）：范围外的书整本都不出现，搜索框只在
+         圈里的书里搜想法与划线。标签云也按圈出来的书汇总。 */
+      const scoped = filterBooksByScope(books, state.noteRange, shelvesOf);
       const notesView = {
-        marks: allMarks(books),
+        marks: allMarks(scoped),
         filter: state.noteFilter,
         kw: state.noteKw,
+        tag: state.noteTag,
+        tags: ideaTagStats(scoped),
+        tagOpen: state.noteTagOpen,
+        range: state.noteRange,
+        rangeBooks: books.map((b) => ({ id: b.id, title: b.meta.title || t('common.untitled') })),
+        rangeTotal: books.length,
+        rangePick: state.noteRangePick,
         reviewIdx: state.reviewIdx,
         select: state.noteSelect,
         picked: state.noteSel,

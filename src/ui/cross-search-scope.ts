@@ -6,6 +6,7 @@
  * ============================================================ */
 import type { ReaderBook } from '../data/schema';
 import { NO_SHELF } from '../data/shelves';
+import { t } from '../i18n';
 
 export type CrossSearchScope =
   | { kind: 'all' }
@@ -48,6 +49,19 @@ export function shelvesInBooks(
     else for (const s of own) seen.add(s);
   }
   return [...seen];
+}
+
+/**
+ * 范围的一句话文案（书架搜索与笔记页共用）。
+ *
+ * `total` 是书架上的总本数，只在「全部」那一档用得上。
+ */
+export function rangeLabel(scope: CrossSearchScope, total: number): string {
+  if (scope.kind === 'shelf') return scope.shelf;
+  if (scope.kind === 'books') {
+    return scope.ids.length ? t('search.range.picked', { n: scope.ids.length }) : t('search.range.none');
+  }
+  return t('search.range.all', { n: total });
 }
 
 /** 范围的一句话文案不在这里拼：它要跟界面语言走，由面板用 t() 组装 */

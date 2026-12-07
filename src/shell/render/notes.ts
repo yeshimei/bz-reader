@@ -9,12 +9,15 @@
  * ============================================================ */
 import { t } from '../../i18n';
 import { HIGHLIGHT_COLORS, colorLabel } from '../../data/notes';
+import type { IdeaTagStat } from '../../data/idea-tags';
+import type { CrossSearchScope } from '../../ui/cross-search-scope';
 import { can } from '../../data/entitlement';
 import type { MarkRow } from '../domain';
 import { filterMarks, fmtWhen, groupByBook } from '../domain';
 import { allPicked } from '../note-select';
 import { kbLinksHtml } from '../kb-links';
 import { MAG, esc, ico } from './html';
+import { rangeButtonHtml, rangePickListHtml } from './range-ui';
 import { AutoList } from '../../ui/autolist';
 import { NOTES_BATCH } from '../../ui/list-window';
 import { setHtml } from '../../ui/dom';
@@ -23,6 +26,17 @@ export interface NotesView {
   marks: MarkRow[];
   filter: string;
   kw: string;
+  /** 标签筛选：空 = 不筛；父标签带出所有子标签（2026-12-07） */
+  tag: string;
+  /** 当前范围里的标签（父级在前、多的在前），标签云据此排 */
+  tags: IdeaTagStat[];
+  tagOpen: boolean;
+  /** 书名范围（2026-12-07）：全部 / 分类 / 指定几本 */
+  range: CrossSearchScope;
+  /** 范围勾选列表要列的书（含没有标注的书：先圈书再搜，书单不能少） */
+  rangeBooks: Array<{ id: string; title: string }>;
+  rangeTotal: number;
+  rangePick: boolean;
   reviewIdx: number;
   /** 批量选择模式（标注多选） */
   select?: boolean;
@@ -40,6 +54,13 @@ export function noteCardHtml(m: MarkRow, showLoc = true, picked = false, select 
     ${check}
     <div class="tx"><span class="dot" style="background:${m.css}"></span>${esc(m.text)}</div>
     ${m.comment ? `<div class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></div>` : ''}
+    ${
+      m.tags?.length
+        ? `<div class="bzs-ntags">${m.tags
+            .map((tag) => `<button class="bzs-ntag" data-act="notetag" data-v="${esc(tag)}">#${esc(tag)}</button>`)
+            .join('')}</div>`
+        : ''
+    }
     ${kbLinksHtml(m.kb)}
     ${
       showLoc
@@ -57,19 +78,22 @@ export function noteCardHtml(m: MarkRow, showLoc = true, picked = false, select 
 }
 
 export function viewNotes(v: NotesView): string {
-  const shown = filterMarks(v.marks, v.filter, v.kw);
+  const shown = filterMarks(v.marks, v.filter, v.kw, v.tag);
   const groups = groupByBook(shown);
   const select = v.select === true;
   const picked = v.picked ?? [];
   const shownIds = shown.map((m) => m.id);
 
   /* 每日回顾：只有写过想法的才值得回看。
+     **从筛选后的 shown 里挑**（2026-12-07）：点了标签 / 颜色 / 关键词之后，
+     回顾卡还展示一条没被选中的想法，会让人以为筛选没生效。
+
      **按日期轮**（P3-13）：以前是「顺序下一条」——翻一次就往前走一格，
      跟「每日」没有关系；第二天打开还停在上次那条的后面一条，永远轮不到
      真正没看过的那批。现在用「年内第几天」当种子：同一天稳定、隔天换一条，
      「下一条」在当天里继续往后走。
      选择模式下不出现：正在批量挑要删的，跳走干别的会中断。 */
-  const recalls = v.marks.filter((m) => m.comment);
+  const recalls = shown.filter((m) => m.comment);
   const day = Math.floor(
     (Date.now() - new Date(new Date().getFullYear(), 0, 1).getTime()) / 86_400_000,
   );
@@ -133,9 +157,40 @@ export function viewNotes(v: NotesView): string {
       : '<div class="bzs-nbooks" data-role="notesroot"></div>'
     : `<div class="bzs-empty">${t('notes.empty')}</div>`;
 
+  /* 书名范围（2026-12-07）：按钮与勾选列表跟书架搜索共用（render/range-ui.ts），
+     点开是原生菜单（全部 / 分类 / 指定几本），列表就地展开在页头下面。 */
+  const rangeBtn = rangeButtonHtml(v.range, v.rangeTotal, 'noterange');
+  const pickList = v.rangePick ? rangePickListHtml(v.range, v.rangeBooks, 'noterangepick') : '';
+
+  /* 标签（2026-12-07）：有标签才出按钮；点开是标签云，点一枚就只留带它的
+     标注（父标签连带子标签）。卡片上的标签也走同一个动作。 */
+  const tagBtn = v.tags.length
+    ? `<button type="button" class="bzs-chip${
+        v.tag ? ' on' : ''
+      }" data-act="notetagmenu">${esc(t('notes.tags.n', { n: v.tags.length }))}</button>`
+    : '';
+  const tagPanel =
+    v.tagOpen && v.tags.length
+      ? `<div class="bzs-ntagpanel">
+          <button type="button" class="bzs-ntag${v.tag ? '' : ' on'}" data-act="notetag" data-v="">${esc(
+            t('notes.tags.all'),
+          )}</button>
+          ${v.tags
+            .map(
+              (s) =>
+                `<button type="button" class="bzs-ntag${
+                  v.tag === s.tag ? ' on' : ''
+                }" data-act="notetag" data-v="${esc(s.tag)}">#${esc(s.tag)}<i>${s.count}</i></button>`,
+            )
+            .join('')}
+        </div>`
+      : '';
+
   return `<div class="bzs-noteshead">
       <div class="bzs-well">${MAG}<input data-role="notekw" placeholder="${t('notes.search.ph')}" value="${esc(v.kw)}"></div>
+      ${rangeBtn}
       ${chips}
+      ${tagBtn}
       <span style="flex:1"></span>
       <span class="bzs-mini">${t('notes.summary', {
         n: shown.length,
@@ -146,6 +201,8 @@ export function viewNotes(v: NotesView): string {
       )}</span>${ico('listchecks')}</button>`}
       <button class="bzs-btn sm pri" data-act="export">${t('notes.export')}</button>
     </div>
+    ${pickList}
+    ${tagPanel}
     ${selBar}
     ${review}
     ${body}`;
@@ -158,7 +215,7 @@ export function viewNotes(v: NotesView): string {
 export function attachNotesAuto(root: HTMLElement, v: NotesView): (() => void) | null {
   const host = root.querySelector<HTMLElement>('[data-role="notesroot"]');
   if (!host) return null;
-  const shown = filterMarks(v.marks, v.filter, v.kw);
+  const shown = filterMarks(v.marks, v.filter, v.kw, v.tag);
   const groups = groupByBook(shown);
   if (!groups.length) return null;
   const select = v.select === true;

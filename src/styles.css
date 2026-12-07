@@ -1379,6 +1379,15 @@ body .view-header .clickable-icon.bzs-host-hidden {
   user-select: none;
 }
 
+/* PDF 暗色（2026-12-07，fb-20261128-qqc-01）。
+   只滤镜画布：文字层本来就是透明字，批注 / 反链 / 选区都按主题色画，
+   整页反色会把它们也一起翻掉。`auto` 交给 `.theme-dark` 判断，换主题
+   不必重开书；明暗值由视图写在 `--bzr-pdf-filter` 里（见 refreshPdfPrefs）。 */
+.bzr-pdf[data-pdf-dark="on"] .bzr-pdf-canvas,
+.theme-dark .bzr-pdf[data-pdf-dark="auto"] .bzr-pdf-canvas {
+  filter: var(--bzr-pdf-filter, invert(1) hue-rotate(180deg));
+}
+
 /* pdf.js 的 TextLayer：span 的 left/top/font-size/transform 都是内联写的，
    这里只兜住「绝对定位 + 透明文字」两条，别再叠 opacity。
    `user-select: text` 是必须的：Obsidian 的 body 是 user-select: none，

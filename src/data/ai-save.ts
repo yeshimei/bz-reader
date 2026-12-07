@@ -138,6 +138,31 @@ export function aiConversationMarkdown(input: {
   return lines.join('\n');
 }
 
+/**
+ * 浮框对话的会话编号（2026-12-07，fb-20261128-qqc-02）。
+ *
+ * 侧栏对话本来就有 `ai-sessions.json` 里的会话 id，重启也认得；浮框的卡
+ * 只活在内存里（`shell/ai-card.ts` 的 entries），关掉插件就没了，归档状态
+ * 也一起丢——所以老版本每次重新归档都把整场对话再写一遍。
+ *
+ * 这里把「卡的键」算成一个稳定的短编号（FNV-1a 32 位）：同一个键永远得到
+ * 同一个 id，重启后从键重算就能认回文件里那一份。不用原文当 id：原文可能
+ * 很长、带空格换行，写不进块标记，也没法当键比较。
+ */
+export function aiLogIdFor(key: string): string {
+  /* 64 位（两条独立 32 位链拼接）：32 位在几千张卡时已有可观的碰撞概率，
+     一碰撞就是「两张卡的对话互相覆盖」，比多写 8 个字符贵得多。 */
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  const s = String(key ?? '');
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i + 1), 0x85ebca6b) >>> 0;
+  }
+  return `float:${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
 /* ─────────── 归档增量（2026-11-17） ─────────── */
 
 interface LogBlockSpan {

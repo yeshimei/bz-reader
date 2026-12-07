@@ -24,6 +24,12 @@ import { drawerLiftFor, keyboardHeightFromCss, sheetLift } from './keyboard-inse
 import { ideaSheetBodyHtml, ideaValue } from './idea-sheet';
 import { fitIdeaInput } from './idea-grow';
 import {
+  applyTagCompletion,
+  ideaTagSuggestions,
+  tagQueryAt,
+  type IdeaTagStat,
+} from '../data/idea-tags';
+import {
   MARK_ACTS,
   SELECTION_ACTS,
   onlyForRegion,
@@ -38,7 +44,7 @@ import type { ReaderBook } from '../data/schema';
 import { collectStats } from '../data/stats';
 import { cn, esc, coverHtml, ico } from './render/html';
 import { setHtml } from '../ui/dom';
-import { bmksOf, allMarks, fmtMinutes, fmtWhen, marksOf, shelfOf } from './domain';
+import { bmksOf, allMarks, fmtMinutes, fmtWhen, ideaTagStats, marksOf, shelfOf } from './domain';
 import { readthroughRows } from '../data/reading-log';
 import { ALL_SHELF, NO_SHELF, orderShelves } from '../data/shelves';
 import { noteCardHtml } from './render/notes';
@@ -2207,6 +2213,14 @@ export class OverlayLayer {
    */
   private esc: { unregister: () => void } | null = null;
 
+  /**
+   * 想法输入框的 # 标签补全（2026-12-07）。
+   *
+   * 只活在内存里：输入 `#` 时算出候选，上下键/回车选，点了就替换。
+   * 重画（亮确认条之类）会把面板清掉，下次输入再算——不跨状态保存。
+   */
+  private tagMenu: { items: IdeaTagStat[]; index: number } | null = null;
+
   /** 正在拖 AI 卡：指针起点 + 卡片按下那一刻的盒子（位置直接写 left/top） */
   private drag: {
     id: number;
@@ -2311,6 +2325,12 @@ export class OverlayLayer {
       const hit = target.closest<HTMLElement>('[data-act]');
       if (!hit) return;
       e.preventDefault();
+      /* 想法标签补全：就地替换输入框，不派发 action——action 会走重绘，
+         正在打的字会被换掉 */
+      if (hit.dataset.act === 'ideatag') {
+        this.pickIdeaTag(hit.dataset.v ?? '');
+        return;
+      }
       const plan = planToolbarHit(hit.dataset.act);
       if (plan.kind === 'ignore') return;
       /* 「⋯」只开合自己的菜单：就地切一个类，不派发、**不重画**。
@@ -2354,6 +2374,27 @@ export class OverlayLayer {
           kickBodySearch(getState().searchKw, searchScopeOf('book'));
         }
         return;
+      }
+      /* 想法输入框里的标签补全（2026-12-07）：面板开着时上下键挑、回车 /
+         Tab 落；Esc 只收面板，不关整张卡。输入法组字中的回车不算——
+         选词那一下把候选插进去会打断打字的连招。 */
+      if (el?.dataset?.role === 'idea' && this.tagMenu) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.moveTagMenu(e.key === 'ArrowDown' ? 1 : -1);
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) {
+          e.preventDefault();
+          this.commitTagMenu();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.hideTagMenu();
+          return;
+        }
       }
       /* 语义结果行是 div + role=button：键盘 Enter / Space 与点击同效 */
       if ((e.key === 'Enter' || e.key === ' ') && el && !/^(INPUT|TEXTAREA)$/.test(el.tagName)) {
@@ -2405,6 +2446,8 @@ export class OverlayLayer {
         /* 打字 / 回车换行时按内容撑高，长到上限就停在样式表给的 max-height。
            高度真变了才重新贴字：每敲一个字符都重排浮层会抖。 */
         if (fitIdeaInput(t as HTMLTextAreaElement)) this.placeAnchored();
+        /* 打 `#` 时出标签候选（Obsidian 同款）：只有光标前正打着标签才弹 */
+        this.updateTagMenu(t as HTMLTextAreaElement);
         return;
       }
       // 搜索框就地更新命中列表：重绘会把输入框换掉，手指还在打就被打断
@@ -2842,7 +2885,87 @@ export class OverlayLayer {
     closeOrBackTo(o);
   }
 
+  /* ── 想法输入框的标签补全（2026-12-07，fb-20261127-qqg-06） ──
+     交互照 Obsidian：打 `#` 弹候选，接着打字过滤，上下键挑、回车/点了落。 */
+
+  /** 全库想法里出现过的标签：与笔记页标签云同一份解析 */
+  private ideaTagPool(): IdeaTagStat[] {
+    return ideaTagStats(liveBooks());
+  }
+
+  /** 输入过程中重算候选：只在光标前正打着一个标签时出现 */
+  private updateTagMenu(ta: HTMLTextAreaElement): void {
+    const box = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
+    if (!box) return;
+    const wasHidden = box.hidden;
+    const q = tagQueryAt(ta.value, ta.selectionStart ?? ta.value.length);
+    const items = q ? ideaTagSuggestions(this.ideaTagPool(), q.typed) : [];
+    if (!items.length) {
+      this.hideTagMenu();
+      /* 面板收起来了，卡片变矮——贴字位置要重算一次（只在真的变了时） */
+      if (!wasHidden) this.placeAnchored();
+      return;
+    }
+    this.tagMenu = { items, index: 0 };
+    box.hidden = false;
+    setHtml(
+      box,
+      items
+        .map(
+          (s, i) =>
+            `<button type="button" class="bzs-tagrow${i === 0 ? ' is-cur' : ''}" data-act="ideatag" data-v="${esc(
+              s.tag,
+            )}"><span>#${esc(s.tag)}</span><i>${s.count}</i></button>`,
+        )
+        .join(''),
+    );
+    /* 第一次弹出：卡片变高，重新贴到划线上（内容更新时高度基本不变，不抖） */
+    if (wasHidden) this.placeAnchored();
+  }
+
+  private hideTagMenu(): void {
+    this.tagMenu = null;
+    const box = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
+    if (box) {
+      box.hidden = true;
+      box.empty();
+    }
+  }
+
+  private moveTagMenu(step: number): void {
+    if (!this.tagMenu) return;
+    const n = this.tagMenu.items.length;
+    if (!n) return;
+    this.tagMenu.index = (this.tagMenu.index + step + n) % n;
+    /* 主 realm 的 DOM：用 Obsidian 的 findAll，不用已弃用的 querySelectorAll */
+    const rows = this.root.findAll('[data-role="tagmenu"] .bzs-tagrow');
+    rows.forEach((row, i) => row.classList.toggle('is-cur', i === this.tagMenu?.index));
+  }
+
+  private commitTagMenu(): void {
+    const item = this.tagMenu?.items[this.tagMenu.index];
+    if (item) this.pickIdeaTag(item.tag);
+  }
+
+  /** 落一枚标签：只替换光标前那段 `#已输入`，后面半句原样保留 */
+  private pickIdeaTag(tag: string): void {
+    const ta = this.root.querySelector<HTMLTextAreaElement>('[data-role="idea"]');
+    if (!ta || !tag) return;
+    const caret = ta.selectionStart ?? ta.value.length;
+    const q = tagQueryAt(ta.value, caret);
+    if (!q) return;
+    const next = applyTagCompletion(ta.value, q, tag);
+    ta.value = next.text;
+    ta.setSelectionRange(next.caret, next.caret);
+    this.hideTagMenu();
+    /* 走一次 input：草稿、按内容撑高、贴字全由既有那条路处理 */
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.focus({ preventScroll: true });
+  }
+
   private paint(refocus = true): void {
+    /* 整棵 DOM 要换掉，补全候选的节点也跟着没了——状态一起清掉 */
+    this.tagMenu = null;
     /* 搜索浮层「隐藏不销毁」：缓存还在、且属于当前这一轮搜索，就原样挂回——
        不 setHtml、不重建，输入框内容、结果列表与滚动位置都保持隐藏前那一刻。 */
     if (getState().overlay?.kind === 'search' && this.stashMatches()) {

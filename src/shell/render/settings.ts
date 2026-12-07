@@ -36,6 +36,7 @@
  * ============================================================ */
 import { t, isChineseUI, LOCALES, LOCALE_NAMES, type MsgKey } from '../../i18n';
 import { ACCENT_OPTIONS, accentLabel, FONT_FAMILIES, fontLabel, FONT_SIZE_RANGE, LINE_HEIGHT_RANGE, MARGIN_RANGE, TTS_CACHE_RANGE, TTS_RATE_RANGE, type ReaderPrefs } from '../../data/prefs';
+import { PDF_DARK_DIM_RANGE } from '../../data/pdf-dark';
 import { ttsEngineReady, type TtsEngine } from '../../core/tts-engine';
 import { HIGHLIGHT_COLORS, colorLabel } from '../../data/notes';
 import { DEFAULT_SETTINGS, ocrEngineChoices, type ReaderSettings } from '../../data/settings';
@@ -730,7 +731,27 @@ export function viewSettings(v: SettingsView): string {
         p.pdfBacklinks ? ' on' : ''
       }" data-act="setpref" data-k="pdfBacklinks" data-v="${p.pdfBacklinks ? '0' : '1'}"><span class="bzs-sr-only">${t(
         'settings.pdfBacklinks',
-      )}</span></button></div>`,
+      )}</span></button></div>
+      <div class="bzs-setrow is-segrow"><label>${t('settings.pdfDark')}</label>${seg(
+        'pdfDark',
+        [
+          ['auto', t('settings.pdfDark.auto')],
+          ['on', t('settings.pdfDark.on')],
+          ['off', t('settings.pdfDark.off')],
+        ],
+        p.pdfDark,
+        'setpref',
+        'bzs-seg bzs-seg-wrap bzs-seg-pdf3',
+      )}</div>
+      ${range(
+        'pdfDarkDim',
+        t('settings.pdfDarkDim'),
+        p.pdfDarkDim,
+        PDF_DARK_DIM_RANGE.min,
+        PDF_DARK_DIM_RANGE.max,
+        PDF_DARK_DIM_RANGE.step,
+        (x) => `${x}%`,
+      )}`,
       pdfLock,
       pdfLockAttr,
     ) +

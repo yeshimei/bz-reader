@@ -48,6 +48,8 @@ export const SEND_ICON =
  */
 export function ideaSheetBodyHtml(input: IdeaSheetInput): string {
   const max = input.max ?? 2000;
+  /* 补全面板随卡片一起渲染、默认藏着：输入 `#` 时由 overlay 就地填候选。
+     放在卡片里（不是 body 上）是为了贴着输入框定位，重画时跟着一起换。 */
   return `<div class="bzs-idea-card"><div class="row">
     <textarea class="txt" data-role="idea" maxlength="${max}" rows="3" placeholder="写点什么…">${esc(
       input.value ?? '',
@@ -55,7 +57,7 @@ export function ideaSheetBodyHtml(input: IdeaSheetInput): string {
     <button class="send" data-act="ideasave" data-id="${esc(input.markId)}" data-book="${esc(
       input.bookId,
     )}"><span class="bzs-sr-only">保存想法</span><span class="bzs-sr-only">保存</span>${SEND_ICON}</button>
-  </div></div>`;
+  </div><div class="bzs-tagmenu" data-role="tagmenu" hidden></div></div>`;
 }
 
 /** 整卡（测试与预览用；真实渲染由 overlay.ts 套壳） */

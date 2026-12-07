@@ -119,6 +119,8 @@ export class PdfEngineHost implements ReaderEngine {
         zoom: this.prefs?.pdfZoom ?? 'auto',
         annots: this.prefs?.pdfAnnots !== false,
         backlinks: this.prefs?.pdfBacklinks === true,
+        dark: this.prefs?.pdfDark ?? 'auto',
+        dim: this.prefs?.pdfDarkDim ?? 100,
       }),
       /* 缩略图拖到笔记：引擎只给「这条链接长什么样」，怎么显示由设置决定 */
       linkForPage: (page) => {

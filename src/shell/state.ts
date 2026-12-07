@@ -385,6 +385,21 @@ export interface ShellState {
   noteSelect: boolean;
   /** 已选中的标注 id（不落盘：退出插件后不该还留着上次的选择） */
   noteSel: string[];
+  /**
+   * 笔记页的书名范围（2026-12-07，fb-20261127-qqg-01）：全部 / 某个分类 /
+   * 指定几本。与搜索框是「与」的关系——先圈书，再在圈里搜想法与划线。
+   * 落盘：上次圈的那几本下次打开还在，不用每次重选。
+   */
+  noteRange: CrossSearchScope;
+  /** 范围 · 「选择要搜的书」的勾选列表是否展开（不落盘：一次性的挑选动作） */
+  noteRangePick: boolean;
+  /**
+   * 笔记页的标签筛选（2026-12-07，fb-20261127-qqg-06）：空 = 不筛。
+   * 不落盘：标签是一次检索动作，下次打开回到「全部」。
+   */
+  noteTag: string;
+  /** 标签云是否展开（不落盘） */
+  noteTagOpen: boolean;
   /* 对话（书架第三页） */
   /** 类型筛选：all / explain / translate / summarize / follow / book */
   aiKind: string;
@@ -488,6 +503,10 @@ export const DEFAULT_SHELL_STATE: ShellState = {
   reviewIdx: 0,
   noteSelect: false,
   noteSel: [],
+  noteRange: { kind: 'all' },
+  noteRangePick: false,
+  noteTag: '',
+  noteTagOpen: false,
   aiKind: 'all',
   aiKw: '',
   aiGroup: 'book',
@@ -513,6 +532,21 @@ export const DEFAULT_SHELL_STATE: ShellState = {
 
 let state: ShellState = { ...DEFAULT_SHELL_STATE };
 const listeners = new Set<() => void>();
+
+/**
+ * 落盘的范围只认三种合法形状，认不出给 null（调用方保持默认「全部」）。
+ *
+ * 书架搜索与笔记页各存一份同样的结构，解析规则写一遍，别两边各判一次。
+ */
+function readScope(raw: unknown): CrossSearchScope | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as { kind?: unknown; shelf?: unknown; ids?: unknown };
+  if (r.kind === 'shelf' && typeof r.shelf === 'string') return { kind: 'shelf', shelf: r.shelf };
+  if (r.kind === 'books' && Array.isArray(r.ids)) {
+    return { kind: 'books', ids: r.ids.filter((x): x is string => typeof x === 'string') };
+  }
+  return null;
+}
 
 /** 读盘。坏值一律忽略，只合并认识的字段，避免旧版本残留把界面拖死。 */
 export function loadShellState(): ShellState {
@@ -558,13 +592,13 @@ export function loadShellState(): ShellState {
       /* 搜索范围：只认三种合法形状，分类名与书 id 都必须是字符串；
          认不出就退回「全部」——比带着一个不存在的分类搜空气好 */
       if (d.searchRange && typeof d.searchRange === 'object') {
-        const r = d.searchRange as { kind?: unknown; shelf?: unknown; ids?: unknown };
-        if (r.kind === 'shelf' && typeof r.shelf === 'string') {
-          state.searchRange = { kind: 'shelf', shelf: r.shelf };
-        } else if (r.kind === 'books' && Array.isArray(r.ids)) {
-          const ids = r.ids.filter((x): x is string => typeof x === 'string');
-          state.searchRange = { kind: 'books', ids };
-        }
+        const r = readScope(d.searchRange);
+        if (r) state.searchRange = r;
+      }
+      /* 笔记页的书名范围同样落盘（2026-12-07）：上次圈的那几本下次打开还在 */
+      if (d.noteRange && typeof d.noteRange === 'object') {
+        const r = readScope(d.noteRange);
+        if (r) state.noteRange = r;
       }
       /* 分类名单是业务数据的缓存：这里读到的只是一份离线快照，
          启动后 hydrateLibrary 会用 data.shelves 覆盖它。 */
@@ -677,7 +711,7 @@ export function mutateState(fn: (s: ShellState) => void): void {
 
 function persist(): void {
   try {
-    const { overlay, libKw, noteKw, noteSelect, noteSel, libSelect, libSel, searchKw, searchMode, searchRangePick, ideaDraft, pdfPage, aiKw, aiOpen, aiExport, ...rest } = state;
+    const { overlay, libKw, noteKw, noteTag, noteTagOpen, noteSelect, noteSel, noteRangePick, libSelect, libSel, searchKw, searchMode, searchRangePick, ideaDraft, pdfPage, aiKw, aiOpen, aiExport, ...rest } = state;
     // 浮层与输入框内容不落盘：下次打开还停在上次的弹窗上很怪
     window.localStorage.setItem(LS_KEY, JSON.stringify(rest));
   } catch {

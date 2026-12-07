@@ -1911,4 +1911,11 @@ export const ES: Record<MsgKey, string> = {
   'shelf.empty.allHint': '[TODO] shelf.empty.allHint',
   'shelf.empty.tutorial': '[TODO] shelf.empty.tutorial',
   'ai.card.setupGo': '[TODO] ai.card.setupGo',
+  'notes.tags.n': '[TODO] notes.tags.n {n}',
+  'notes.tags.all': '[TODO] notes.tags.all',
+  'settings.pdfDark': '[TODO] settings.pdfDark',
+  'settings.pdfDark.auto': '[TODO] settings.pdfDark.auto',
+  'settings.pdfDark.on': '[TODO] settings.pdfDark.on',
+  'settings.pdfDark.off': '[TODO] settings.pdfDark.off',
+  'settings.pdfDarkDim': '[TODO] settings.pdfDarkDim',
 };

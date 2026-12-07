@@ -9,6 +9,7 @@
  * ============================================================ */
 import type { Bookmark, Highlight, KbLink, ReaderBook } from '../data/schema';
 import { HIGHLIGHT_COLORS, colorCss, colorLabel } from '../data/notes';
+import { ideaTagMatches, parseIdeaTags, collectIdeaTags, type IdeaTagStat } from '../data/idea-tags';
 import { compareMarkText, type MarkSort } from '../data/mark-order';
 import { NO_SHELF } from '../data/shelves';
 import { getState } from './state';
@@ -20,6 +21,8 @@ export interface MarkRow {
   bookAuthor: string;
   text: string;
   comment: string;
+  /** 想法正文里解析出来的标签（`#父/子` 原样保留），笔记页据此出标签与筛选 */
+  tags?: string[];
   /** 知识盒双链（名词 / 段落各最多一条）：卡片与侧栏据此出可点标签 */
   kb?: KbLink[];
   /** 颜色名（amber / vermilion / green / blue） */
@@ -62,6 +65,7 @@ export function markRow(book: ReaderBook, h: Highlight): MarkRow {
     bookAuthor: book.meta.author || '佚名',
     text: h.text,
     comment: h.comment?.trim() || '',
+    tags: parseIdeaTags(h.comment),
     kb: h.kb?.length ? h.kb : undefined,
     color: h.color || HIGHLIGHT_COLORS[0].value,
     colorLabel: penLabel(h.color),
@@ -100,6 +104,16 @@ export function allMarks(books: ReaderBook[]): MarkRow[] {
     for (const h of b.notes?.highlights ?? []) out.push(markRow(b, h));
   }
   return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/**
+ * 跨书想法标签统计（2026-12-07，fb-20261127-qqg-06）。
+ *
+ * 渲染层不该自己伸进 `notes.highlights[i].comment` 的嵌套形状——笔记页与
+ * 想法输入框的补全都用这一份，标签口径只有一处。
+ */
+export function ideaTagStats(books: readonly ReaderBook[]): IdeaTagStat[] {
+  return collectIdeaTags(books.flatMap((b) => (b.notes?.highlights ?? []).map((h) => h.comment)));
 }
 
 export function bmkRow(book: ReaderBook, k: Bookmark): BmkRow {
@@ -171,12 +185,16 @@ export function groupByChapter(rows: MarkRow[]): Array<{ title: string; items: M
  *   all      全部
  *   comment  有想法
  *   amber/vermilion/green/blue  按笔色
+ *
+ * `tag` 是第四道条件（2026-12-07，fb-20261127-qqg-06）：非空时只留想法里
+ * 带这个标签的标注，父标签连带所有子标签。四个条件之间都是「与」。
  */
-export function filterMarks(rows: MarkRow[], filter: string, kw: string): MarkRow[] {
+export function filterMarks(rows: MarkRow[], filter: string, kw: string, tag = ''): MarkRow[] {
   const q = kw.trim().toLowerCase();
   return rows.filter((m) => {
     if (filter === 'comment' && !m.comment) return false;
     if (filter !== 'all' && filter !== 'comment' && m.color !== filter) return false;
+    if (tag && !ideaTagMatches(m.tags, tag)) return false;
     if (!q) return true;
     return (m.text + m.comment + m.bookTitle).toLowerCase().includes(q);
   });

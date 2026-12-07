@@ -38,7 +38,8 @@ import {
   toggleBookmark,
 } from '../data/notes';
 import { finishReadthrough, cancelFinishReadthrough } from '../data/reading-log';
-import { ALL_BOOKS_SCOPE, shelvesInBooks, type CrossSearchScope } from '../ui/cross-search-scope';
+import { ALL_BOOKS_SCOPE, filterBooksByScope, shelvesInBooks, type CrossSearchScope } from '../ui/cross-search-scope';
+import { normalizePdfDark } from '../data/pdf-dark';
 import { allMarks, filterMarks, shelfOf, shelvesOf } from './domain';
 import { addShelf as addBookShelf, countInShelf, dropFromBook, renameInBook, toggleShelf } from '../data/book-shelves';
 /* 编辑书籍信息（2026-11-25）：书名 / 作者 / 简介 / 封面上传与还原 */
@@ -239,7 +240,7 @@ import {
   aiTranscript,
   clockOf,
 } from './ai-menu';
-import { aiConversationMarkdown, upsertAiLogBlock } from '../data/ai-save';
+import { aiConversationMarkdown, aiLogIdFor, upsertAiLogBlock } from '../data/ai-save';
 import { DEFAULT_SETTINGS, aiReady, aiReadyShared } from '../data/settings';
 import { openAiGuide, openReaderAiSettings } from './ai-guide';
 import { copyGroupId } from './group';
@@ -824,7 +825,7 @@ function insideExportDir(path: string, dir: string): boolean {
  * 与「AI 对话存档」只有目录不同，其余规则（清洗、防越界、原子性靠追加）
  * 一字不差——两处各写一份迟早会有一边忘了防越界。
  */
-async function appendBlock(app: App, dir: string, name: string, block: string, done: string): Promise<string> {
+async function appendBlock(app: App, dir: string, name: string, block: string, done: string, chatId = ''): Promise<string> {
   const path = `${dir}/${name}.md`;
   try {
     /* 清洗之后理论上不会越界；这条是给以后改清洗规则的人留的门闩——
@@ -832,7 +833,10 @@ async function appendBlock(app: App, dir: string, name: string, block: string, d
     if (!insideExportDir(path, dir)) throw new Error(`bad export path: ${path}`);
     if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
     const head = (await app.vault.adapter.exists(path)) ? await app.vault.adapter.read(path) : `# ${name}\n`;
-    await app.vault.adapter.write(path, `${head.trimEnd()}\n\n${block}\n`);
+    /* 带会话编号的走增量写：同一场对话再归档时原地替换，不往后接第二份
+       （2026-12-07，浮框归档的重复累积就是缺了这一条）。 */
+    const next = chatId ? upsertAiLogBlock(head, block, chatId) : `${head.trimEnd()}\n\n${block}\n`;
+    await app.vault.adapter.write(path, next);
     notify(done);
     return path;
   } catch (e) {
@@ -856,12 +860,13 @@ async function appendToExport(
   book: ReaderBook | undefined,
   block: string,
   doneKey: MsgKey = 'notice.note.saved',
+  chatId = '',
 ): Promise<string> {
   const fallback = DEFAULT_SETTINGS.exportDir;
   const dir = safeExportDir(shellSettings().exportDir || fallback, fallback);
   const name = safeExportName(book?.meta.title || t('export.loose'));
   const path = `${dir}/${name}.md`;
-  return appendBlock(app, dir, name, block, t(doneKey, { path }));
+  return appendBlock(app, dir, name, block, t(doneKey, { path }), chatId);
 }
 
 /**
@@ -2355,6 +2360,33 @@ export function dispatchAction(
     case 'notefilter':
       if (d.v) setState({ noteFilter: d.v });
       break;
+    /* 标签筛选（2026-12-07，fb-20261127-qqg-06）：点卡片上的标签或标签云里
+       的一枚，只留带它的标注；再点同一枚取消。父级匹配在过滤函数里。 */
+    case 'notetag':
+      if (d.v === undefined) break;
+      setState({ noteTag: getState().noteTag === d.v ? '' : d.v });
+      break;
+    case 'notetagmenu':
+      setState({ noteTagOpen: !getState().noteTagOpen });
+      break;
+    /* 书名范围（2026-12-07，fb-20261127-qqg-01）：与书架搜索同一套菜单，
+       只是改的是笔记页那份状态。 */
+    case 'noterange':
+      openScopeMenu(el, getState().noteRange, applyNoteRange, () => {
+        setState({ noteRangePick: !getState().noteRangePick });
+        repaint();
+      });
+      break;
+    case 'noterangepick': {
+      const id = d.id || '';
+      if (!id) break;
+      const cur = getState().noteRange;
+      const picked = new Set(cur.kind === 'books' ? cur.ids : []);
+      if (picked.has(id)) picked.delete(id);
+      else picked.add(id);
+      applyNoteRange(picked.size ? { kind: 'books', ids: [...picked] } : ALL_BOOKS_SCOPE);
+      break;
+    }
     case 'reviewnext':
       mutateState((s) => {
         s.reviewIdx += 1;
@@ -2379,7 +2411,10 @@ export function dispatchAction(
       break;
     case 'noteall': {
       const st = getState();
-      const shown = filterMarks(allMarks(liveBooks()), st.noteFilter, st.noteKw).map((m) => m.id);
+      /* 全选只认「眼前这一屏」：范围、标签、颜色、关键词四道条件一起算，
+         否则会把看不见的标注也圈进来（与 2026-11-25 的 note-select 同一口径） */
+      const scoped = filterBooksByScope(liveBooks(), st.noteRange, shelvesOf);
+      const shown = filterMarks(allMarks(scoped), st.noteFilter, st.noteKw, st.noteTag).map((m) => m.id);
       mutateState((s) => {
         s.noteSel = toggleAll(s.noteSel, shown);
       });
@@ -4342,38 +4377,12 @@ export function dispatchAction(
       break;
     /* ── 搜索范围（2026-11-27）──
        全库范围里再收窄：某个分类 / 指定几本。只作用于书架整页搜索。 */
-    case 'searchrange': {
-      const books = liveBooks();
-      const cur = getState().searchRange;
-      const menu = new Menu();
-      menu.addItem((i) =>
-        i
-          .setTitle(t('search.range.all', { n: books.length }))
-          .setChecked(cur.kind === 'all')
-          .onClick(() => applySearchRange(ALL_BOOKS_SCOPE)),
-      );
-      for (const s of shelvesInBooks(books, shelvesOf)) {
-        menu.addItem((i) =>
-          i
-            .setTitle(s)
-            .setChecked(cur.kind === 'shelf' && cur.shelf === s)
-            .onClick(() => applySearchRange({ kind: 'shelf', shelf: s })),
-        );
-      }
-      menu.addSeparator();
-      menu.addItem((i) =>
-        i
-          .setTitle(t('search.range.pick'))
-          .setChecked(cur.kind === 'books')
-          .onClick(() => {
-            setState({ searchRangePick: !getState().searchRangePick });
-            repaint();
-          }),
-      );
-      const box = el.getBoundingClientRect();
-      menu.showAtPosition({ x: box.left, y: box.bottom + 4 });
+    case 'searchrange':
+      openScopeMenu(el, getState().searchRange, applySearchRange, () => {
+        setState({ searchRangePick: !getState().searchRangePick });
+        repaint();
+      });
       break;
-    }
     /* 勾一本书：立即生效（不必再点确定），列表保持展开方便连勾 */
     case 'searchrangepick': {
       const id = d.id || '';
@@ -4846,6 +4855,50 @@ function applySearchRange(next: CrossSearchScope): void {
 }
 
 /**
+ * 笔记页的书名范围（2026-12-07）。
+ *
+ * 与书架搜索不同，这里不重跑正文搜索：笔记页的列表本来就是全库标注现算的，
+ * 换个范围直接重绘就够。换范围顺手取消标签筛选——标签云只汇总新范围，
+ * 旧标签可能根本不在里面，留着会让列表莫名其妙为空。
+ */
+function applyNoteRange(next: CrossSearchScope): void {
+  setState({ noteRange: next, noteTag: '' });
+  repaint();
+}
+
+/**
+ * 范围菜单（全部 / 分类 / 指定几本）。书架搜索与笔记页各一份状态，
+ * 菜单形状与文案完全一样，收在这里只写一遍。
+ */
+function openScopeMenu(
+  anchor: HTMLElement,
+  scope: CrossSearchScope,
+  apply: (next: CrossSearchScope) => void,
+  togglePick: () => void,
+): void {
+  const books = liveBooks();
+  const menu = new Menu();
+  menu.addItem((i) =>
+    i
+      .setTitle(t('search.range.all', { n: books.length }))
+      .setChecked(scope.kind === 'all')
+      .onClick(() => apply(ALL_BOOKS_SCOPE)),
+  );
+  for (const s of shelvesInBooks(books, shelvesOf)) {
+    menu.addItem((i) =>
+      i
+        .setTitle(s)
+        .setChecked(scope.kind === 'shelf' && scope.shelf === s)
+        .onClick(() => apply({ kind: 'shelf', shelf: s })),
+    );
+  }
+  menu.addSeparator();
+  menu.addItem((i) => i.setTitle(t('search.range.pick')).setChecked(scope.kind === 'books').onClick(togglePick));
+  const box = anchor.getBoundingClientRect();
+  menu.showAtPosition({ x: box.left, y: box.bottom + 4 });
+}
+
+/**
  * 改排版偏好。
  *
  * `silent`（P1-09）：滑块拖动途中只写值、不重绘。以前 `input` 事件里直接
@@ -4940,6 +4993,15 @@ function setPref(k: string | undefined, v: string | undefined, opts: { silent?: 
     case 'pdfSpread':
       /* PDF 的单页 / 双页：和 EPUB 的栏数无关 */
       src.setPrefs({ pdfSpread: v === 'spread' });
+      break;
+    case 'pdfDark':
+      /* PDF 暗色三档（2026-12-07）：值归一与 data 层同一口径，
+         不在这里另写一遍判断 */
+      src.setPrefs({ pdfDark: normalizePdfDark(v) });
+      break;
+    case 'pdfDarkDim':
+      /* 明暗程度：夹取交给 normalizePrefs（30–100），这里只转数 */
+      src.setPrefs({ pdfDarkDim: Number(v) });
       break;
     case 'fontFamily':
       src.setPrefs({ fontFamily: v as ReaderPrefs['fontFamily'] });
@@ -5811,12 +5873,20 @@ async function archiveAiFloat(): Promise<void> {
   const app = getShellSource()?.app;
   if (!app) return;
   const book = liveBooks().find((b) => b.id === (o.bookId || getState().bookId)) ?? currentBook();
-  const block = aiConversationMarkdown({ bookTitle: book?.meta.title, day: dayKey(Date.now()), turns });
+  /* 同一张卡一个稳定编号：关掉浮框、重启插件之后，从卡键重算还是它，
+     归档就认得回文件里那一份，不会把整场对话再写一遍（fb-20261128-qqc-02）。 */
+  const chatId = aiLogIdFor(key);
+  const block = aiConversationMarkdown({
+    bookTitle: book?.meta.title,
+    day: dayKey(Date.now()),
+    chatId,
+    turns,
+  });
   if (!block) {
     notify(t('notice.ai.logEmpty'), 'info');
     return;
   }
-  const path = await appendToExport(app, book, block, 'notice.ai.archived');
+  const path = await appendToExport(app, book, block, 'notice.ai.archived', chatId);
   if (!path) return;
   aiCardArchiveMark(key, clockOf());
   refreshAiFloat();
