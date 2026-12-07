@@ -213,6 +213,16 @@ export const LIB_SORTS: Array<[ShellState['libSort'], MsgKey]> = [
 export interface LibraryView {
   rows: BookRow[];
   /**
+   * 全量书行（筛选前），只用来算分类条与「继续阅读」。
+   *
+   * 2026-12-07 真机：选中某个分类后，分类条只剩筛选结果里还有书的分类，
+   * 「未分类」直接消失；筛选结果为空时继续阅读卡也整块不见。分类条与
+   * 「最近在读」是导航，不是筛选项——它们该按全量算，筛选只决定下面的书卡。
+   *
+   * 缺省 = rows，兼容只传一批行的旧调用方。
+   */
+  allRows?: BookRow[];
+  /**
    * 库里一共有几本（**含已归档**，过滤前）。
    *
    * 「一本都没导入」和「筛选后没匹配」是两种状态：前者要收起整条
@@ -342,9 +352,12 @@ export function viewLibrary(v: LibraryView): string {
     </div>`;
   }
 
-  const recent = continueRow(rows);
+  /* 分类条与继续阅读按**全量**算：筛选只决定下面显示哪些书卡，
+     不能让导航跟着缩小（2026-12-07 真机：选「人物传记」后「未分类」消失）。 */
+  const basis = v.allRows ?? rows;
+  const recent = continueRow(basis);
   const shown = v.rows;
-  const shelves = shelfNames(rows, state.shelfList);
+  const shelves = shelfNames(basis, state.shelfList);
 
   /* 批量选择：只认当前可见的这批书。切筛选 / 分类 / 搜索词会由 state 的
      守卫退出多选，这里再求一次交集，挡住「选择还留着但书已不在架上」。 */

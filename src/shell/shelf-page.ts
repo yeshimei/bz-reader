@@ -304,6 +304,8 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
       return {
         body: viewLibrary({
           rows,
+          /* 分类条与继续阅读要用筛选前的全量：筛选只影响书卡列表（2026-12-07）。 */
+          allRows: rowsAll,
           total: all.length,
           archived: all.filter((b) => typeof b.archivedAt === 'number').length,
           state,
