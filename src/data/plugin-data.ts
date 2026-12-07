@@ -44,19 +44,6 @@ export interface PluginDataFile {
    * 同样不随库同步：电脑上看过，手机第一次打开还该看到。
    */
   announcementSeenId: string;
-  /**
-   * 随机库标识（本设备 + 本库）。不是库名 / 路径，只用于「按笔记库」定向公告。
-   * 首次加载生成；若 data.json 随库同步，同一库跨设备会共用这个 id。
-   */
-  licenseVaultId: string;
-  /** 服务端定向公告已读 id；只存 id，不存公告正文 */
-  licenseNoticeSeenIds: string[];
-  /** 最近一次服务端策略快照；离线时按它决定宽限 / 检查间隔 */
-  licensePolicy: unknown;
-  /** 策略快照写入时刻（毫秒） */
-  licensePolicyAt: number;
-  /** 最近一次服务端 check 成功时刻（毫秒）；离线宽限按它算 */
-  licenseLastCheckAt: number;
   /* 旧版本这里还有一个 `devTier`（测试库「强制基础版」的覆盖开关）：
      2026-11-12 起那条命令改成真降级（清码），覆盖字段随之删除。老 data.json
      里残留的值读进来就丢，下一次落盘自然消失，不会再压住授权。 */
@@ -70,11 +57,6 @@ export const EMPTY_PLUGIN_DATA: PluginDataFile = {
   dataDir: DEFAULT_DATA_DIR,
   changelogSeenVersion: '',
   announcementSeenId: '',
-  licenseVaultId: '',
-  licenseNoticeSeenIds: [],
-  licensePolicy: null,
-  licensePolicyAt: 0,
-  licenseLastCheckAt: 0,
 };
 
 /**
@@ -94,13 +76,5 @@ export function normalizePluginData(raw: unknown): PluginDataFile {
     dataDir: normalizeDataDir(typeof d.dataDir === 'string' ? d.dataDir : ''),
     changelogSeenVersion: typeof d.changelogSeenVersion === 'string' ? d.changelogSeenVersion : '',
     announcementSeenId: typeof d.announcementSeenId === 'string' ? d.announcementSeenId : '',
-    licenseVaultId: typeof d.licenseVaultId === 'string' ? d.licenseVaultId.slice(0, 120) : '',
-    licenseNoticeSeenIds: Array.isArray(d.licenseNoticeSeenIds)
-      ? d.licenseNoticeSeenIds.filter((x): x is string => typeof x === 'string').slice(-80)
-      : [],
-    licensePolicy: d.licensePolicy ?? null,
-    licensePolicyAt: typeof d.licensePolicyAt === 'number' && d.licensePolicyAt > 0 ? d.licensePolicyAt : 0,
-    licenseLastCheckAt:
-      typeof d.licenseLastCheckAt === 'number' && d.licenseLastCheckAt > 0 ? d.licenseLastCheckAt : 0,
   };
 }

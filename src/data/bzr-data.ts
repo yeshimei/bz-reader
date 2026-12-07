@@ -171,17 +171,6 @@ export interface BzrAnnouncement {
   blocks: BzrAnnouncementBlock[];
 }
 
-/**
- * 授权公告缺标题 / 按钮字时的兜底（2026-12-05）。
- *
- * 与内置公告同性质：双语文案**数据**，不是随界面语言变的散装文案，所以
- * 放在这里，不往 plugin.ts 里塞中文字符串（过 no-hardcoded-zh 门）。
- */
-export const LICENSE_NOTICE_FALLBACK = {
-  title: { zh: '公告', en: 'Notice' },
-  open: { zh: '打开链接', en: 'Open link' },
-} as const;
-
 export interface BzrData {
   version: number;
   updatedAt: string;
