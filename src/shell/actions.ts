@@ -749,8 +749,9 @@ function openShelfMenu(
       .setIcon('folder')
       .onClick(() => openShelves({ mode: 'new', bookId: newBookId, batch })),
   );
-  /* 分类管理（改名 / 排序 / 删除）不再占头栏一颗图标：从这层菜单进，
-     和「新建分类…」挨着，都属于「整理分类名册」。 */
+  /* 分类管理（改名 / 排序 / 删除）不占头栏：从这层菜单进，和「新建分类…」
+     挨着，都属于「整理分类名册」。2026-12-09 起分类条行首那颗文件夹圆钮
+     也直接开这一页（data-act="shelves"），两处落到同一个弹层。 */
   menu.addItem((i) =>
     i
       .setTitle(shelfTapTitle(t('shelves.manage'), 'manage'))

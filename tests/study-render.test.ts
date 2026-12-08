@@ -98,6 +98,33 @@ describe('点书卡直接开书', () => {
   });
 });
 
+describe('分类条的分类管理入口', () => {
+  /* 取分类条那一段：行首原来是「分类」两个字，现在换成一颗圆钮 */
+  const line = /<div class="bzs-shelfline">([\s\S]*?)<\/div>/.exec(html())?.[1] ?? '';
+
+  it('行首是一颗圆钮，点开分类管理', () => {
+    expect(line).toContain('bzs-round');
+    expect(line).toContain('data-act="shelves"');
+    /* 名字走视觉隐藏文本，不挂 aria-label / title（宿主会把它们变成悬停气泡） */
+    expect(line).toContain('bzs-sr-only');
+    expect(line).not.toContain('>分类<');
+  });
+
+  /* 行首那颗必须在所有分类胶囊前面，否则窄屏滑动时先露出来的是「全部」 */
+  it('圆钮排在所有分类胶囊之前', () => {
+    const btn = line.indexOf('data-act="shelves"');
+    const chip = line.indexOf('data-act="shelf"');
+    expect(btn).toBeGreaterThan(-1);
+    expect(chip).toBeGreaterThan(btn);
+  });
+
+  /* 图标名写错时 ico() 会吐一个空 <svg>，圆钮看起来就是一颗空圆 */
+  it('圆钮里真的画了图标', () => {
+    const at = line.indexOf('data-act="shelves"');
+    expect(line.slice(at, at + 260)).toContain('<path');
+  });
+});
+
 describe('窄屏筛选栏', () => {
   function mobile(patch = {}): string {
     return viewLibrary({

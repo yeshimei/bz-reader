@@ -449,8 +449,12 @@ export function viewLibrary(v: LibraryView): string {
       ${selectBtn}
     </div>`;
 
+  /* 分类条行首（2026-12-09）：原来那两个字「分类」换成一颗圆钮，形状、直径与
+     上面筛选条的搜索钮同一套 `.bzs-round`（36px），点开的是「管理分类」弹层。
+     文字标签去掉后行首省出约 30px，窄屏上能多露出半颗分类胶囊；读屏名字仍留着，
+     走 .bzs-sr-only，不写 title / aria-label（宿主会把它们变成悬停气泡）。 */
   const shelfline = `<div class="bzs-shelfline">
-      <span class="bzs-mini" style="margin-right:4px">${t('shelf.shelfline')}</span>
+      <button type="button" class="bzs-round" data-act="shelves"><span class="bzs-sr-only">${t('shelves.manage')}</span>${ico('foldercog')}</button>
       ${shelves.map((s) => `<button class="bzs-chip${state.libShelf === s ? ' on' : ''}" data-act="shelf" data-v="${esc(s)}">${esc(shelfLabel(s))}</button>`).join('')}
       <span class="sp"></span><span class="bzs-mini">${t('shelf.count', { n: shown.length })}</span>
     </div>`;
