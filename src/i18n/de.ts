@@ -503,6 +503,15 @@ export const DE: Record<MsgKey, string> = {
   'shelves.assigned.none': 'Aus der Kategorie entfernt',
   'shelves.renamed': 'Umbenannt in „{name}“',
   'shelves.deleted': '„{name}“ gelöscht',
+  'bookmenu.title': 'Buchmenü',
+  'bookmenu.back': 'Zurück zum Buchmenü',
+  'bookmenu.shelf.title': 'Zu Kategorie hinzufügen',
+  'bookmenu.shelf.multi': 'Mehrfachauswahl',
+  'bookmenu.hint.enrich': 'Nur Lücken füllen',
+  'bookmenu.hint.archive': 'Nur archivieren',
+  'bookmenu.new.ph': 'Name der neuen Kategorie',
+  'bookmenu.new.create': 'Erstellen',
+  'bookmenu.new.cancel': 'Abbrechen',
 
   /* ── Einstellungen: Über-Leiste ─────────────────────────── */
   'settings.about': 'Über',

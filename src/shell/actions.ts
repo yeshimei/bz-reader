@@ -47,7 +47,7 @@ import { commitMetaEdit, restoreDraftOf } from '../data/book-edit';
 import { readMetaDraft } from './meta-draft';
 import { prepareCoverImage } from './cover-edit';
 import { removeCustomCover, writeCustomCover } from '../data/cover';
-import { filterRows, toRows } from './adapt';
+import { filterRows, toRow, toRows } from './adapt';
 import { visiblePicked } from './book-select';
 import { toggleAll, togglePick } from './note-select';
 import { togglePicked } from './note-picker';
@@ -83,7 +83,8 @@ import {
   shelfOfName,
 } from '../data/shelves';
 import { hostLanguageCode, isChineseUI, isLocale, locale, resolveLocale, setLocale, t, type LanguagePref, type MsgKey } from '../i18n';
-import { bookMenuItems } from './book-menu';
+import { bookMenuItems, type BookMenuAction } from './book-menu';
+import { openBookMenuPanel, type BookMenuShelfRow } from './book-menu-panel';
 import { bookNeedsRelocate, scanVault } from '../data/book-repo';
 import { readFingerprint } from '../data/book-scan';
 import { fingerprintOf } from '../data/fingerprint';
@@ -1864,6 +1865,48 @@ export function dispatchAction(
       /* 归档书不在 liveBooks 里：菜单要能对它们打开（恢复回书架）。 */
       const book = bookById(id);
       if (!book) break;
+      const src = getShellSource();
+      const runAction = (act: BookMenuAction): void => {
+        if (act === 'open') {
+          if (book.fileRef.fileMissing) return;
+          openBookById(id);
+          return;
+        }
+        if (act === 'relocate') { overlay('missing', { bookId: id }); return; }
+        if (act === 'detail') { overlay('detail', { bookId: id }); return; }
+        /* 加入复习：选范围 → 三选一制卡 → 交给 bz Review */
+        if (act === 'review') { void openBookReviewAdd(getShellSource()?.app, book); return; }
+        /* 补全信息（2026-11-11）：用户点了才发请求，只填空白字段。
+           2026-11-26 作者定稿下放基础版：不再过 aiChat 那道门，改用
+           用户自己的 Key；AI 未配置时 enrichBookMeta 自己提示。 */
+        if (act === 'enrich') { void enrichBookMeta(id); return; }
+        /* 导出整本摘录 2026-11-22 下放基础版：不再弹对照表。 */
+        if (act === 'export') { exportBookFile(id); return; }
+        if (act === 'fav') {
+          const on = toggleFav(id);
+          notify(on ? t('notice.fav.on') : t('notice.fav.off'));
+          rerender();
+          return;
+        }
+        if (act === 'done') { toggleDone(id); return; }
+        if (act === 'editmeta') { openEditMeta(id); return; }
+        /* 分类由桌面浮层自己接管；手机端在下面单独开下一页。 */
+        if (act === 'shelf') return;
+        if (act === 'remove') { overlay('removebook', { bookId: id }); return; }
+        /* 归档书走这一条：跳过「移出书架」，直接进彻底删除确认框 */
+        if (act === 'purge') { overlay('purgebook', { bookId: id }); return; }
+        /* 归档书恢复回书架：数据全在，清掉归档标记即可，进度划线原样接回 */
+        if (act === 'restore') {
+          const s = getShellSource();
+          if (!s || !s.repo.restore(book)) return;
+          s.store.touch();
+          hydrateLibrary(s.repo.all(), getState().goal, getState().shelfList);
+          setState({ libFilter: 'all' });
+          rerender();
+          notify(t('notice.book.revived', { n: 1 }));
+        }
+      };
+
       const archived = typeof book.archivedAt === 'number';
       const done = !!book.reading.stats.completedTime || (book.reading.position.percent || 0) >= 0.99;
       const items = bookMenuItems({
@@ -1872,6 +1915,62 @@ export function dispatchAction(
         missing: book.fileRef.fileMissing === true,
         archived,
       });
+
+      /* 桌面走自绘浮层；手机端不换皮，继续用宿主原生 Menu。 */
+      if (!isMobileShell() && src?.app) {
+        const app = src.app;
+        const shelfRows = (): BookMenuShelfRow[] => {
+          const books = liveBooks();
+          const used = books.map((b) => shelvesOf(b));
+          const names = orderShelves(
+            getState().shelfList,
+            used.flatMap((list) => (list.length ? list : [NO_SHELF])),
+          ).filter((n) => n !== ALL_SHELF);
+          const current = new Set(shelvesOf(bookById(id) ?? book));
+          return names.map((name) => ({
+            name,
+            count: countInShelf(used, name, NO_SHELF),
+            checked: name === NO_SHELF ? current.size === 0 : current.has(name),
+            inbox: name === NO_SHELF,
+          }));
+        };
+        openBookMenuPanel({
+          anchor: { x: Number(d.x) || 0, y: Number(d.y) || 0 },
+          trigger: el,
+          getModel: () => {
+            const fresh = bookById(id) ?? book;
+            return {
+              row: toRow(app, fresh),
+              items: bookMenuItems({
+                done:
+                  !!fresh.reading.stats.completedTime ||
+                  (fresh.reading.position.percent || 0) >= 0.99,
+                fav: getState().favIds.includes(id),
+                missing: fresh.fileRef.fileMissing === true,
+                archived: typeof fresh.archivedAt === 'number',
+              }),
+              shelves: shelfRows(),
+            };
+          },
+          onAction: runAction,
+          onAssignShelf: (name) => {
+            assignShelf([id], name);
+            rerender();
+          },
+          onCreateShelf: (name) => {
+            const err = shelfNameError(name, shelfNamePool());
+            if (err) return t(SHELF_ERR_KEY[err]);
+            const clean = cleanShelfName(name);
+            saveShelfList([...getState().shelfList, clean]);
+            assignShelf([id], clean);
+            rerender();
+            return null;
+          },
+          onManageShelf: () => overlay('shelves'),
+        });
+        break;
+      }
+
       const menu = new Menu();
       for (const it of items) {
         if (it.sepBefore) menu.addSeparator();
@@ -1879,47 +1978,11 @@ export function dispatchAction(
           i.setTitle(it.title).setIcon(it.icon);
           /* 文件丢了就禁用「阅读」，其余照旧：书还在，用户要知道点不动的原因 */
           if (it.disabled) i.setDisabled(true);
-          if (it.act === 'open') i.onClick(() => openBookById(id));
-          if (it.act === 'relocate') i.onClick(() => overlay('missing', { bookId: id }));
-          if (it.act === 'detail') i.onClick(() => overlay('detail', { bookId: id }));
-          /* 加入复习：选范围 → 三选一制卡 → 交给 bz Review */
-          if (it.act === 'review') i.onClick(() => void openBookReviewAdd(getShellSource()?.app, book));
-          /* 补全信息（2026-11-11）：用户点了才发请求，只填空白字段。
-             2026-11-26 作者定稿下放基础版：不再过 aiChat 那道门，改用
-             用户自己的 Key；AI 未配置时 enrichBookMeta 自己提示。 */
-          if (it.act === 'enrich')
-            i.onClick(() => {
-              void enrichBookMeta(id);
-            });
-          /* 导出整本摘录 2026-11-22 下放基础版：不再弹对照表。 */
-          if (it.act === 'export') i.onClick(() => exportBookFile(id));
-          if (it.act === 'fav')
-            i.onClick(() => {
-              const on = toggleFav(id);
-              notify(on ? t('notice.fav.on') : t('notice.fav.off'));
-              rerender();
-            });
-          if (it.act === 'done') i.onClick(() => toggleDone(id));
-          if (it.act === 'editmeta') i.onClick(() => openEditMeta(id));
-          /* 归入分类：点它开下一层菜单，位置沿用这次右键的坐标 */
           if (it.act === 'shelf')
             i.onClick(() =>
               openShelfMenu([id], { x: Number(d.x) || 0, y: Number(d.y) || 0 }),
             );
-          if (it.act === 'remove') i.onClick(() => overlay('removebook', { bookId: id }));
-          /* 归档书走这一条：跳过「移出书架」，直接进彻底删除确认框 */
-          if (it.act === 'purge') i.onClick(() => overlay('purgebook', { bookId: id }));
-          /* 归档书恢复回书架：数据全在，清掉归档标记即可，进度划线原样接回 */
-          if (it.act === 'restore')
-            i.onClick(() => {
-              const src = getShellSource();
-              if (!src || !src.repo.restore(book)) return;
-              src.store.touch();
-              hydrateLibrary(src.repo.all(), getState().goal, getState().shelfList);
-              setState({ libFilter: 'all' });
-              rerender();
-              notify(t('notice.book.revived', { n: 1 }));
-            });
+          else i.onClick(() => runAction(it.act));
         });
       }
       menu.showAtPosition({ x: Number(d.x) || 0, y: Number(d.y) || 0 });

@@ -496,6 +496,15 @@ export const ZH_TW: Record<MsgKey, string> = {
   'shelves.assigned.none': '已移出分類',
   'shelves.renamed': '已改名為「{name}」',
   'shelves.deleted': '已刪除「{name}」',
+  'bookmenu.title': '書籍選單',
+  'bookmenu.back': '返回書籍選單',
+  'bookmenu.shelf.title': '歸入分類',
+  'bookmenu.shelf.multi': '可多選',
+  'bookmenu.hint.enrich': '僅補空白',
+  'bookmenu.hint.archive': '僅歸檔',
+  'bookmenu.new.ph': '新分類名稱',
+  'bookmenu.new.create': '建立',
+  'bookmenu.new.cancel': '取消',
 
 
   /* ── 設定頁：關於列 ──────────────────────────────────────── */

@@ -497,6 +497,15 @@ export const JA: Record<MsgKey, string> = {
   'shelves.assigned.none': 'カテゴリから外しました',
   'shelves.renamed': '「{name}」に名前を変更しました',
   'shelves.deleted': '「{name}」を削除しました',
+  'bookmenu.title': '書籍メニュー',
+  'bookmenu.back': '書籍メニューに戻る',
+  'bookmenu.shelf.title': 'カテゴリに追加',
+  'bookmenu.shelf.multi': '複数選択可',
+  'bookmenu.hint.enrich': '空欄のみ補完',
+  'bookmenu.hint.archive': 'アーカイブのみ',
+  'bookmenu.new.ph': '新しいカテゴリ名',
+  'bookmenu.new.create': '作成',
+  'bookmenu.new.cancel': 'キャンセル',
 
 
   /* ── 設定：概要バー ─────────────────────────────────────── */
