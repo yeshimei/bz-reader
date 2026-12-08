@@ -1008,6 +1008,7 @@ export const ZH = {
   'settings.grp.ui': '界面',
   'settings.grp.layout': '版式',
   'settings.grp.look': '外观',
+  'settings.grp.eink': '墨水屏',
   'settings.grp.header': '阅读页图标',
   'settings.grp.tts': '朗读',
   'settings.grp.marks': '标注',
@@ -1165,6 +1166,10 @@ export const ZH = {
 
   /* ── 设置页：外观 ────────────────────────────────────────── */
   'settings.accent': '强调色',
+  'settings.eink': '墨水屏模式',
+  'settings.eink.hint': '纯黑白、零动效、零阴影；封面与插图转灰，强调色统一为黑白。',
+  'settings.eink.on': '开',
+  'settings.eink.off': '关',
   'settings.chapterLabel': '章节名',
   'settings.pageLabel': '阅读页页码',
   'settings.pageLabel.off': '关',

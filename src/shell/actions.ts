@@ -3043,6 +3043,13 @@ export function dispatchAction(
       if (d.k === 'autoMark') src.setPrefs({ autoMark: !el.classList.contains('on') });
       /* 阅读时屏幕常亮（2026-11-24）：所有书共用，默认关 */
       if (d.k === 'keepAwake') src.setPrefs({ keepAwake: !el.classList.contains('on') });
+      /* 墨水屏模式（2026-12-09，高级版）：开的时候先过能力位。
+         没解锁就弹解锁层、开关不翻；关永远允许（降级后也要能关掉）。 */
+      if (d.k === 'eink') {
+        const turningOn = !el.classList.contains('on');
+        if (turningOn && !requireCap('eink')) break;
+        src.setPrefs({ eink: turningOn });
+      }
       /* 预生成时顺手写离线包（2026-11-14）：默认开，关掉就只填本机缓存 */
       if (d.k === 'ttsOfflineSave') src.setPrefs({ ttsOfflineSave: !el.classList.contains('on') });
       repaint();

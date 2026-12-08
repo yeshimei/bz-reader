@@ -46,7 +46,7 @@ describe('设置页折叠组', () => {
 
   it('每个组头都能点：data-act="setfold" + 组名 + 项数 + 箭头', () => {
     const out = html();
-    for (const id of ['ui', 'layout', 'look', 'marks', 'data', 'pdf', 'tts', 'ai', 'bz', 'review', 'lic', 'header', 'keys']) {
+    for (const id of ['ui', 'layout', 'look', 'eink', 'marks', 'data', 'pdf', 'tts', 'ai', 'bz', 'review', 'lic', 'header', 'keys']) {
       const g = foldOf(out, id);
       expect(g, id).toContain('data-act="setfold"');
       expect(g, id).toContain(`data-k="${id}"`);

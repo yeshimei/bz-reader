@@ -550,6 +550,7 @@ export const PT: Record<MsgKey, string> = {
   'settings.grp.ui': 'Interface',
   'settings.grp.layout': 'Composição',
   'settings.grp.look': 'Aparência',
+  'settings.grp.eink': 'Tinta eletrônica',
   'settings.grp.header': 'Barra de ferramentas',
   'settings.grp.tts': 'Leitura em voz alta',
   'settings.grp.marks': 'Destaques',
@@ -595,6 +596,10 @@ export const PT: Record<MsgKey, string> = {
 
   /* ── Configurações: aparência ───────────────────────────── */
   'settings.accent': 'Cor de destaque',
+  'settings.eink': 'Modo tinta eletrônica',
+  'settings.eink.hint': 'Preto e branco puro, sem animações nem sombras. Capas e imagens em escala de cinza; os destaques ficam em preto ou branco.',
+  'settings.eink.on': 'Ativado',
+  'settings.eink.off': 'Desativado',
   'settings.chapterLabel': 'Nome do capítulo',
   'settings.pageLabel': 'Números de página',
   'settings.pageLabel.off': 'Desligado',

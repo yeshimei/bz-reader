@@ -37,9 +37,17 @@ function hostVar(style: CSSStyleDeclaration, ...names: string[]): string {
  * 唯一一处「书页不再自持颜色」的地方：正文底、正文色都读 Obsidian 的
  * --background-primary / --text-normal，明暗由 body.theme-dark 判定。
  * 自己写死颜色会跟用户的主题（尤其是社区主题）打架，读起来像嵌了个异类。
+ *
+ * 墨水屏模式（2026-12-09）：仍跟随宿主明暗，只是把两头压成纯黑纯白。
+ * 不新增色板——纯黑白就是它在墨水屏上的全部意义。
  */
-export function resolveTheme(): ResolvedTheme {
+export function resolveTheme(eink = false): ResolvedTheme {
   const dark = document.body.classList.contains('theme-dark');
+  if (eink) {
+    return dark
+      ? { textColor: '#ffffff', bgColor: '#000000', dark: true }
+      : { textColor: '#000000', bgColor: '#ffffff', dark: false };
+  }
   const style = getComputedStyle(document.body);
   const f = dark ? FALLBACK_DARK : FALLBACK_LIGHT;
   const text = hostVar(style, '--text-normal', '--bzr-text-1') || f.text;
@@ -93,15 +101,26 @@ export function accentColor(accent: AccentName, dark: boolean): string {
  *   - 首字下沉撤掉了（2026-11-03）：那是章题的装饰，不该替用户决定正文的第一个字长什么样
  */
 export function buildChapterCSS(prefs: ReaderPrefs): string {
-  const theme = resolveTheme();
-  const accent = accentColor(prefs.accent, theme.dark);
+  /* 墨水屏：纯黑白、零动效、图像转灰。prefs 已经在 host 侧过完授权门控，
+     到期后这里拿到的是 eink: false，书页会自己回到普通渲染。 */
+  const eink = prefs.eink === true;
+  const theme = resolveTheme(eink);
+  const accent = eink
+    ? theme.dark
+      ? '#ffffff'
+      : '#000000'
+    : accentColor(prefs.accent, theme.dark);
   /* obsidian 档在宿主侧是 --font-text，但书页 iframe 读不到宿主变量：
      生成样式时把当前字体栈读出来写死，换主题时 refreshTheme 会重新生成。 */
   const family = prefs.fontFamily === 'obsidian'
     ? hostFontFamily()
     : FONT_FAMILIES.find((f) => f.value === prefs.fontFamily)?.css || '';
   const familyDecl = family ? `font-family: ${family} !important;` : '';
-  const imgFilter = theme.dark ? 'filter: invert(1) hue-rotate(180deg);' : '';
+  const imgFilter = eink
+    ? 'filter: grayscale(1) contrast(1.08);'
+    : theme.dark
+      ? 'filter: invert(1) hue-rotate(180deg);'
+      : '';
   // 竖排写在 html 上，body 继承。foliate 引擎在每次章节装载时读 body 的
   // computed writing-mode 判定横竖（paginator.js 的 getDirection），而注入
   // 恰好发生在那次读取之前——所以竖排不需要任何引擎侧配合，改 prefs 重注即可。
@@ -143,6 +162,13 @@ export function buildChapterCSS(prefs: ReaderPrefs): string {
     横向溢出的所有列，不是「本页两栏」；要让双栏标题横跨又不留白，得改
     分页器逐页排版，不在本次范围内。 */
 
+  /* 墨水屏：书页里也不许有动画与平滑滚动；选中反白，比半透明高亮清楚 */
+  const einkDecl = eink
+    ? `*, *::before, *::after { animation: none !important; transition: none !important; }
+html { scroll-behavior: auto !important; }
+::selection { background: ${theme.dark ? '#ffffff' : '#000000'} !important; color: ${theme.dark ? '#000000' : '#ffffff'} !important; }`
+    : '';
+
   /* 朗读高亮（`speechHighlightCss`）必须跟正文样式一起注入书页文档：
    `::highlight()` 是伪元素，宿主 styles.css 管不到 iframe 里。
    注意别把中文注释写进下面这个模板字符串——那是字符串内容，
@@ -161,7 +187,7 @@ html, body {
   font-size: ${prefs.fontSize}px !important;
   text-align: ${prefs.align} !important;
   letter-spacing: 0.015em !important;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: ${eink ? 'auto' : 'antialiased'};
 }
 ${verticalDecl}
 body {
@@ -209,6 +235,7 @@ h2, h3 {
   letter-spacing: 0.06em !important;
 }
 ${imgFilter ? `img, svg, video { ${imgFilter} }` : ''}
+${einkDecl}
 a { color: inherit !important; text-decoration: underline !important; }
 /* 书里写死的窄栏宽会让字号放大后只剩一行两个字 */
 body > div, body > section { max-width: none !important; }

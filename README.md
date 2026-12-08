@@ -123,6 +123,7 @@
 |  | 竖排排版：EPUB / TXT | — | ✓ |
 |  | 并排对照：与另一本书同步段落 | ✓ | ✓ |
 |  | 全书鸟瞰：各章划线数与一句话摘要 | ✓ | ✓ |
+|  | 墨水屏：黑白更清、翻页不闪 | — | ✓ |
 | **导入** | Kindle 系（MOBI / AZW3）、FB2、CBZ 漫画、PDF | — | ✓ |
 |  | 剪藏成书：剪藏本合成一本 EPUB · [看教程](https://www.bilibili.com/video/BV1h3WB6XEL4) | ✓ | ✓ |
 | **PDF 阅读** | PDF 阅读：缩放、旋转、单双页、滚动 | — | ✓ |
@@ -176,7 +177,6 @@
 |  | 离线听书：mp3 拷进手机照样听 | — | ✓ |
 | **路线图** | PDF 重排：固定版式变流式 | — | — |
 |  | 整章翻译：原文译文对照 | — | — |
-|  | 墨水屏：黑白更清、翻页不闪 | — | — |
 |  | 界面动效：翻页与切章过渡，可关 | — | — |
 
 ## 付费说明
@@ -351,6 +351,7 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 |  | Vertical typesetting: EPUB / TXT | — | ✓ |
 |  | Side by side: two books, paragraphs in step | ✓ | ✓ |
 |  | Book overview: highlights per chapter, one-line summary | ✓ | ✓ |
+|  | E Ink: crisper black and white, no page-turn flashing | — | ✓ |
 | **Import** | Kindle family (MOBI / AZW3), FB2, CBZ comics, PDF | — | ✓ |
 |  | Clipbook to EPUB: bind clipped articles into one EPUB | ✓ | ✓ |
 | **PDF Reading** | Read PDFs: zoom, rotate, one or two pages, scroll | — | ✓ |
@@ -404,7 +405,6 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 |  | Offline audio: copy the mp3s to your phone and keep listening | — | ✓ |
 | **Roadmap** | PDF reflow: fixed layouts read as flowing text | — | — |
 |  | Chapter translation: source and translation side by side | — | — |
-|  | E Ink: crisper black and white, no page-turn flashing | — | — |
 |  | Interface motion: page turns and chapter changes, can be off | — | — |
 
 ### Interface languages
@@ -554,6 +554,7 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 |  | 豎排排版：EPUB / TXT | — | ✓ |
 |  | 並排對照：與另一本書同步段落 | ✓ | ✓ |
 |  | 全書鳥瞰：各章劃線數與一句話摘要 | ✓ | ✓ |
+|  | 墨水屏：黑白更清、翻頁不閃 | — | ✓ |
 | **匯入** | Kindle 系（MOBI / AZW3）、FB2、CBZ 漫畫、PDF | — | ✓ |
 |  | 剪藏成書：剪藏本合成一本 EPUB · [看教學](https://www.bilibili.com/video/BV1h3WB6XEL4) | ✓ | ✓ |
 | **PDF 閱讀** | PDF 閱讀：縮放、旋轉、單雙頁、捲動 | — | ✓ |
@@ -607,7 +608,6 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 |  | 離線聽書：mp3 拷進手機照樣聽 | — | ✓ |
 | **路線圖** | PDF 重排：固定版式變流式 | — | — |
 |  | 整章翻譯：原文譯文對照 | — | — |
-|  | 墨水屏：黑白更清、翻頁不閃 | — | — |
 |  | 介面動效：翻頁與切章過渡，可關 | — | — |
 
 ### 介面語言
@@ -690,6 +690,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 |  | 縦組み：EPUB / TXT | — | ✓ |
 |  | 並べて対照：別の本と段落を同期 | ✓ | ✓ |
 |  | 全体マップ：章ごとのハイライト数と一行要約 | ✓ | ✓ |
+|  | E Ink：コントラスト向上、ページ切替でちらつかない | — | ✓ |
 | **取り込み** | Kindle 系（MOBI / AZW3）、FB2、CBZ コミック、PDF | — | ✓ |
 |  | クリップブックを EPUB に：クリップ記事を 1 冊にまとめる | ✓ | ✓ |
 | **PDF を読む** | PDF を読む：ズーム・回転・見開き・スクロール | — | ✓ |
@@ -743,7 +744,6 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 |  | オフライン再生：mp3 をスマホにコピーしても聴ける | — | ✓ |
 | **ロードマップ** | PDF リフロー：固定レイアウトを流し組みに | — | — |
 |  | 章まるごと翻訳：原文と訳文を並べて | — | — |
-|  | E Ink：コントラスト向上、ページ切替でちらつかない | — | — |
 |  | UI アニメーション：ページ・章の切替演出、オフにもできる | — | — |
 
 「一部」＝テキストの引用カードはベーシック版で利用可、画像として書き出すにはプロ版が必要です。
@@ -828,6 +828,7 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 |  | Vertikaler Satz: EPUB / TXT | — | ✓ |
 |  | Nebeneinander: zwei Bücher, Absätze laufen mit | ✓ | ✓ |
 |  | Buchübersicht: Markierungen je Kapitel, Ein-Satz-Zusammenfassung | ✓ | ✓ |
+|  | E Ink: klareres Schwarzweiß, kein Flackern beim Blättern | — | ✓ |
 | **Import** | Kindle-Familie (MOBI / AZW3), FB2, CBZ-Comics, PDF | — | ✓ |
 |  | Clipbook als EPUB: geclippte Artikel in ein EPUB binden | ✓ | ✓ |
 | **PDF lesen** | PDF lesen: zoomen, drehen, Einzel- / Doppelseite, Scrollen | — | ✓ |
@@ -881,7 +882,6 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 |  | Offline hören: MP3s aufs Handy kopieren und weiterhören | — | ✓ |
 | **Roadmap** | PDF-Reflow: feste Layouts als fließender Text | — | — |
 |  | Kapitelübersetzung: Original und Übersetzung nebeneinander | — | — |
-|  | E Ink: klareres Schwarzweiß, kein Flackern beim Blättern | — | — |
 |  | Oberflächen-Animation: Blättern und Kapitelwechsel, abschaltbar | — | — |
 
 ### Oberflächensprachen
@@ -964,6 +964,7 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 |  | Composition verticale : EPUB / TXT | — | ✓ |
 |  | Côte à côte : deux livres, paragraphes synchronisés | ✓ | ✓ |
 |  | Vue d’ensemble : surlignages par chapitre, résumé en une ligne | ✓ | ✓ |
+|  | E Ink : noir et blanc plus net, pas de clignotement en tournant | — | ✓ |
 | **Importer** | Famille Kindle (MOBI / AZW3), FB2, BD en CBZ, PDF | — | ✓ |
 |  | Le cahier de clips en EPUB : relier les articles clippés en un EPUB | ✓ | ✓ |
 | **Lecture PDF** | Lire un PDF : zoom, rotation, page simple ou double, défilement | — | ✓ |
@@ -1017,7 +1018,6 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 |  | Écoute hors ligne : copiez les mp3 sur le téléphone | — | ✓ |
 | **Feuille de route** | Reflow PDF : les mises en page fixes deviennent du texte fluide | — | — |
 |  | Traduction de chapitre : original et traduction côte à côte | — | — |
-|  | E Ink : noir et blanc plus net, pas de clignotement en tournant | — | — |
 |  | Animations : changements de page et de chapitre, désactivables | — | — |
 
 ### Langues de l'interface
@@ -1100,6 +1100,7 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 |  | Composición vertical: EPUB / TXT | — | ✓ |
 |  | En paralelo: dos libros, párrafos sincronizados | ✓ | ✓ |
 |  | Vista general: subrayados por capítulo, resumen en una línea | ✓ | ✓ |
+|  | E Ink: blanco y negro más nítido, sin parpadeo al pasar página | — | ✓ |
 | **Importar** | Familia Kindle (MOBI / AZW3), FB2, cómics en CBZ, PDF | — | ✓ |
 |  | Clipbook a EPUB: encuaderna los artículos recortados en un EPUB | ✓ | ✓ |
 | **Lectura de PDF** | Leer un PDF: zoom, rotación, una o dos páginas, desplazamiento | — | ✓ |
@@ -1153,7 +1154,6 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 |  | Escucha sin conexión: copia los mp3 al móvil | — | ✓ |
 | **Hoja de ruta** | Reflujo de PDF: los diseños fijos pasan a texto fluido | — | — |
 |  | Traducción de capítulo: original y traducción en paralelo | — | — |
-|  | E Ink: blanco y negro más nítido, sin parpadeo al pasar página | — | — |
 |  | Animación: cambios de página y capítulo, se puede desactivar | — | — |
 
 ### Idiomas de la interfaz
@@ -1236,6 +1236,7 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 |  | Composição vertical: EPUB / TXT | — | ✓ |
 |  | Lado a lado: dois livros, parágrafos sincronizados | ✓ | ✓ |
 |  | Visão geral: destaques por capítulo, resumo em uma linha | ✓ | ✓ |
+|  | E Ink: preto e branco mais nítido, sem piscar ao virar | — | ✓ |
 | **Importar** | Família Kindle (MOBI / AZW3), FB2, quadrinhos em CBZ, PDF | — | ✓ |
 |  | Clipbook em EPUB: encaderne os artigos recortados num EPUB | ✓ | ✓ |
 | **Leitura de PDF** | Ler um PDF: zoom, rotação, uma ou duas páginas, rolagem | — | ✓ |
@@ -1289,7 +1290,6 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 |  | Escuta offline: copie os mp3 para o celular | — | ✓ |
 | **Roteiro** | Reflow de PDF: layouts fixos viram texto fluido | — | — |
 |  | Tradução de capítulo: original e tradução lado a lado | — | — |
-|  | E Ink: preto e branco mais nítido, sem piscar ao virar | — | — |
 |  | Animação: trocas de página e capítulo, pode ser desligada | — | — |
 
 ### Idiomas da interface

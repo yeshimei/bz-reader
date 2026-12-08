@@ -222,9 +222,9 @@ describe('对照表 · 新增行的八种语言', () => {
 });
 
 describe('对照表 · 合计', () => {
-  it('基础版 34 项、高级版 69 项，全表 73 行', () => {
-    expect(planTotals()).toEqual({ free: 34, pro: 69 });
+  it('基础版 34 项、高级版 70 项，全表 73 行', () => {
+    expect(planTotals()).toEqual({ free: 34, pro: 70 });
     expect(PLAN_TABLE).toHaveLength(73);
-    expect(PLAN_TABLE.length - planTotals().pro).toBe(4);
+    expect(PLAN_TABLE.length - planTotals().pro).toBe(3);
   });
 });

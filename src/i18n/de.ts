@@ -548,6 +548,7 @@ export const DE: Record<MsgKey, string> = {
   'settings.grp.ui': 'Oberfläche',
   'settings.grp.layout': 'Satz',
   'settings.grp.look': 'Aussehen',
+  'settings.grp.eink': 'E-Ink',
   'settings.grp.header': 'Werkzeugleiste',
   'settings.grp.tts': 'Vorlesen',
   'settings.grp.marks': 'Markierungen',
@@ -593,6 +594,10 @@ export const DE: Record<MsgKey, string> = {
 
   /* ── Einstellungen: Aussehen ────────────────────────────── */
   'settings.accent': 'Akzentfarbe',
+  'settings.eink': 'E-Ink-Modus',
+  'settings.eink.hint': 'Reines Schwarzweiß, keine Animationen oder Schatten. Cover und Bilder in Graustufen, Akzentfarben nur Schwarz oder Weiß.',
+  'settings.eink.on': 'An',
+  'settings.eink.off': 'Aus',
   'settings.chapterLabel': 'Kapitelname',
   'settings.pageLabel': 'Seitenzahlen',
   'settings.pageLabel.off': 'Aus',
