@@ -51,17 +51,9 @@ describe('paginator 调试埋点', () => {
 });
 
 describe('paginator 跨页行为', () => {
-  it('贴边按住走完进度才翻页，且不重设原生 Selection', () => {
-    expect(src).toContain('edge-hold')
-    expect(src).toContain('#edgeHoldArm')
-    /* 进度条 850ms 才走完；扩选每次变化都重来，没走完不翻 */
-    expect(src).toContain('850ms linear')
-    /* 翻页后手指没再动，不能靠同一次 selectionchange 连续翻 */
-    expect(src).toContain('#edgeHoldCooldown')
-    /* iframe 里的选区方向必须用选区自己的 document 判断 */
-    expect(src).toContain('sel.anchorNode?.ownerDocument')
-    /* 一碰 Selection，iOS/Android 的系统选区手柄就会丢 */
-    expect(src).not.toContain('sel.setBaseAndExtent')
+  it('边缘自动翻页已经删干净', () => {
+    expect(src).not.toContain('checkPointerSelection');
+    expect(src).not.toContain('isPointerSelecting');
   });
 
   it('粗指针拖选把容器吸回上一次程序认定的页位置', () => {

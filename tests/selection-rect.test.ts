@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectionCrossesPages, unionClientRects } from '../src/engine/selection-rect';
+import { unionClientRects } from '../src/engine/selection-rect';
 
 /**
  * 选区 / 划线可能是多行，贴浮层要用整段的外接矩形：
@@ -31,32 +31,5 @@ describe('unionClientRects', () => {
 
   it('没有矩形时返回零矩形（调用方退回兜底位置）', () => {
     expect(unionClientRects([], geom)).toEqual({ left: 0, top: 0, width: 0, height: 0 });
-  });
-});
-
-describe('selectionCrossesPages', () => {
-  const page = 300;
-
-  it('同一页里的多行不算跨页', () => {
-    expect(selectionCrossesPages([
-      rect(0, 0, 280, 20),
-      rect(12, 24, 260, 20),
-    ], page)).toBe(false);
-  });
-
-  it('一行落在下一页就算跨页', () => {
-    expect(selectionCrossesPages([
-      rect(0, 0, 280, 20),
-      rect(page + 8, 24, 240, 20),
-    ], page)).toBe(true);
-  });
-
-  it('右边界刚好压在页边界上，仍算前一页', () => {
-    expect(selectionCrossesPages([rect(page - 280, 0, 280, 20)], page)).toBe(false);
-  });
-
-  it('没有页宽 / 没有矩形时不判跨页', () => {
-    expect(selectionCrossesPages([rect(0, 0, 10, 10)], 0)).toBe(false);
-    expect(selectionCrossesPages([], page)).toBe(false);
   });
 });

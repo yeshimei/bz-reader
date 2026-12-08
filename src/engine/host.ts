@@ -39,7 +39,7 @@ import { decodeTxtBytes } from './encoding';
 import { findTocHref } from './toc';
 import { chapterTitles, sectionIndexOfChapter } from './chapter-titles';
 import { teardownView } from './view-teardown';
-import { selectionCrossesPages, unionClientRects } from './selection-rect';
+import { unionClientRects } from './selection-rect';
 import {
   chooseSectionIndex,
   domToFNode,
@@ -92,8 +92,6 @@ export interface SelectionInfo {  text: string;
   anchor: Rect;
   /** 整个选区的外接矩形（判断上边放不放得下时用） */
   bounds: Rect;
-  /** EPUB 分页：选区跨了两页以上。划词条改贴底居中，不能按整段外接框摆 */
-  crossPage?: boolean;
   /**
    * PDF 框选：一块矩形区域（页内比例 0..1）。文字划词时没有这个字段。
    * 有它时 text 是空的——扫描页本来就没有文字可选。
@@ -1547,10 +1545,6 @@ export class EngineHost {
     const first = rects[0];
     const g = this.frameGeom(doc);
     const bounds = unionClientRects(rects, g);
-    /* 分页模式下 iframe 展开到整章宽，rect.left 就是「第几页」的坐标。
-       选区跨过页边界时 bounds 会横跨两页，划词条不能再按它居中。 */
-    const pageSize = Number((view.renderer as unknown as { size?: number })?.size) || 0;
-    const crossPage = selectionCrossesPages(rects, pageSize);
     return {
       text: text.slice(0, 5000),
       cfiRange,
@@ -1562,7 +1556,6 @@ export class EngineHost {
         height: first.height * g.scale,
       },
       bounds,
-      crossPage,
     };
   }
 
