@@ -5327,6 +5327,17 @@ export class ReaderView extends ItemView {
        移动端想放下方、实际却浮在上方。 */
     const rootRect = root.getBoundingClientRect();
     const barRect = bar.getBoundingClientRect();
+    /* 跨页选区：bounds 横跨两页，anchoredPlacement 会把条子摆到屏幕外或
+       半空中。贴阅读区底部居中，翻回上一页条子也不跳。 */
+    if (info.crossPage && this.stage) {
+      const stageRect = this.stage.getBoundingClientRect();
+      const left = stageRect.left - rootRect.left + (stageRect.width - barRect.width) / 2;
+      const top = stageRect.bottom - rootRect.top - barRect.height - 18;
+      bar.style.left = `${Math.max(8, Math.min(rootRect.width - barRect.width - 8, left))}px`;
+      bar.style.top = `${Math.max(8, top)}px`;
+      this.selbar = bar;
+      return;
+    }
     const pos = anchoredPlacement(
       {
         left: info.bounds.left - rootRect.left,

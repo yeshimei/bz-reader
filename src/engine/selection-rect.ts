@@ -51,3 +51,22 @@ export function unionClientRects(rects: readonly ClientRect[], geom: FrameGeom):
     height: (bottom - top) * geom.scale,
   };
 }
+
+/**
+ * 选区是否跨页。分页模式下 iframe 展开到整章宽，`rect.left` 就是
+ * 「第几页」的坐标；取所有行的最小/最大页号，差一页以上就是跨页。
+ * 一行的右边界刚好落在页边界时算前一页（减 0.01 避免把下一页首字算进来）。
+ */
+export function selectionCrossesPages(
+  rects: readonly Pick<ClientRect, 'left' | 'right'>[],
+  pageSize: number,
+): boolean {
+  if (!(pageSize > 0) || !rects.length) return false;
+  let minPage = Infinity;
+  let maxPage = -Infinity;
+  for (const r of rects) {
+    minPage = Math.min(minPage, Math.floor(r.left / pageSize));
+    maxPage = Math.max(maxPage, Math.floor((r.right - 0.01) / pageSize));
+  }
+  return maxPage > minPage;
+}
