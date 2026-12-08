@@ -15,7 +15,7 @@
 import type { ReaderBook } from './schema';
 import { dayKey } from './stats';
 import { clampDailyGoal } from './goal';
-import { MIN_LIVE_SECONDS, liveToSession } from './live-session';
+import { liveSessionFor } from './live-session';
 
 const DAY = 86_400_000;
 
@@ -230,9 +230,7 @@ export function analyzeFull(input: FullStatsInput): FullStats {
     /* 进行中会话（2026-12-08）：读着的这一段还没进 sessions，但它确实已经
        发生了——不算进来的话，用户边读边看统计就会觉得「比实际短」。
        与 ActivityTracker 同一把尺子：不足 30 秒不记。 */
-    const liveSession = reading.live ? liveToSession(reading.live) : null;
-    const countedLive =
-      liveSession && liveSession.durationSeconds >= MIN_LIVE_SECONDS ? liveSession : null;
+    const countedLive = liveSessionFor(reading, now);
     if (countedLive) liveSeconds += countedLive.durationSeconds;
     const sessions = countedLive ? stored.concat(countedLive) : stored;
     const position = reading.position ?? { percent: 0 };
@@ -249,6 +247,8 @@ export function analyzeFull(input: FullStatsInput): FullStats {
 
     for (let i = 0; i < sessions.length; i++) {
       const s = sessions[i];
+      /* 进行中会话还没结算：墙钟与进度倒退都不该拿它去报警 */
+      const isLive = countedLive !== null && s === countedLive;
       if (!s.start || s.start <= 0) continue;
       allCount += 1;
       nAll += 1;
@@ -258,9 +258,9 @@ export function analyzeFull(input: FullStatsInput): FullStats {
       /* 老数据 / 手改数据可能没写 stats.lastReadTime：用最后一节会话的结束时间兜底，
          否则「沉没」列和搁置榜会整列变成不知道。 */
       if (!lastStat) last = Math.max(last, Number(s.end) || s.start);
-      if (w - e > 1) wallGreater += 1;
+      if (!isLive && w - e > 1) wallGreater += 1;
       const prev = sessions[i - 1];
-      if (prev && typeof s.percent === 'number' && typeof prev.percent === 'number' && s.percent < prev.percent - 1e-9) {
+      if (!isLive && prev && typeof s.percent === 'number' && typeof prev.percent === 'number' && s.percent < prev.percent - 1e-9) {
         regress += 1;
       }
       const k = dayKey(s.start);

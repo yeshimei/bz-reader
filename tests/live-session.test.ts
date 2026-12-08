@@ -51,7 +51,7 @@ function makeBook(opts: { live?: LiveReading; sessions?: ReadingSession[]; total
 
 describe('liveToSession', () => {
   it('把草稿映射成正式会话：end 用最后一次活动时间，不用当前时间', () => {
-    const s = liveToSession(live());
+    const s = liveToSession(live(), NOW);
     expect(s).not.toBeNull();
     expect(s!.start).toBe(NOW - 10 * MIN);
     expect(s!.end).toBe(NOW - 20_000);
@@ -65,27 +65,31 @@ describe('liveToSession', () => {
   });
 
   it('lastActive 早于 start（时钟回拨）：end 不早于 start', () => {
-    const s = liveToSession(live({ start: NOW, lastActive: NOW - 5 * MIN }));
+    const s = liveToSession(live({ start: NOW, lastActive: NOW - 5 * MIN }), NOW);
+    expect(s!.end).toBe(NOW);
+  });
+
+  it('lastActive 在未来：end 夹到现在的时刻，不把未来算成阅读', () => {
+    const s = liveToSession(live({ lastActive: NOW + 10 * MIN }), NOW);
     expect(s!.end).toBe(NOW);
   });
 
   it('start 非法或秒数为 0：不收（免得造一条 bz 会丢的垃圾会话）', () => {
-    expect(liveToSession(live({ start: 0 }))).toBeNull();
-    expect(liveToSession(live({ start: Number.NaN }))).toBeNull();
-    expect(liveToSession(live({ seconds: 0 }))).toBeNull();
+    expect(liveToSession(live({ start: 0 }), NOW)).toBeNull();
+    expect(liveToSession(live({ start: Number.NaN }), NOW)).toBeNull();
+    expect(liveToSession(live({ seconds: 0 }), NOW)).toBeNull();
   });
 
   it('percent 夹在 0..1', () => {
-    expect(liveToSession(live({ percent: 3 }))!.percent).toBe(1);
-    expect(liveToSession(live({ percent: -1 }))!.percent).toBe(0);
+    expect(liveToSession(live({ percent: 3 }), NOW)!.percent).toBe(1);
+    expect(liveToSession(live({ percent: -1 }), NOW)!.percent).toBe(0);
   });
 });
 
 describe('recoverLive · 启动时收尾', () => {
   it('正常草稿：补一条会话、累加总时长、刷新最后阅读时间、清掉草稿', () => {
     const b = makeBook({ live: live() });
-    const changed = recoverLive(b, NOW);
-    expect(changed).toBe(true);
+    expect(recoverLive(b, NOW)).toBe('restored');
     expect(b.reading.sessions).toHaveLength(1);
     expect(b.reading.sessions[0].durationSeconds).toBe(9 * MIN + 30);
     expect(b.reading.stats.totalReadTime).toBe(9 * MIN + 30);
@@ -95,7 +99,7 @@ describe('recoverLive · 启动时收尾', () => {
 
   it('不足 30 秒：不记会话，但草稿要清掉（否则每次启动都白跑）', () => {
     const b = makeBook({ live: live({ seconds: 12 }) });
-    expect(recoverLive(b, NOW)).toBe(true);
+    expect(recoverLive(b, NOW)).toBe('cleaned');
     expect(b.reading.sessions).toHaveLength(0);
     expect(b.reading.stats.totalReadTime).toBe(0);
     expect(b.reading.live).toBeUndefined();
@@ -112,29 +116,49 @@ describe('recoverLive · 启动时收尾', () => {
     expect(b.reading.sessions).toHaveLength(1);
     expect(b.reading.sessions[0].durationSeconds).toBe(480);
     expect(b.reading.stats.totalReadTime).toBe(480);
+    /* 最后阅读时间也要跟着草稿走，否则跨设备恢复后「最后阅读」停在旧值 */
+    expect(b.reading.stats.lastReadTime).toBe(NOW - 20_000);
     expect(b.reading.live).toBeUndefined();
+  });
+
+  it('进度只增不减：草稿里的 percent 比已记录的旧进度还小，不往回改', () => {
+    const start = NOW - 10 * MIN;
+    const b = makeBook({
+      total: 300,
+      sessions: [{ start, end: start + 300_000, durationSeconds: 300, percent: 0.5 }],
+      live: live({ start, seconds: 480, percent: 0.2 }),
+    });
+    recoverLive(b, NOW);
+    expect(b.reading.sessions[0].percent).toBe(0.5);
   });
 
   it('没有草稿：什么都不动', () => {
     const b = makeBook();
-    expect(recoverLive(b, NOW)).toBe(false);
+    expect(recoverLive(b, NOW)).toBe('none');
     expect(b.reading.sessions).toHaveLength(0);
   });
 
   it('草稿 start 非法：只清草稿，不写会话', () => {
     const b = makeBook({ live: live({ start: 0 }) });
-    expect(recoverLive(b, NOW)).toBe(true);
+    expect(recoverLive(b, NOW)).toBe('cleaned');
+    expect(b.reading.sessions).toHaveLength(0);
+    expect(b.reading.live).toBeUndefined();
+  });
+
+  it('start 在未来（时钟回拨过的垃圾数据）：丢弃，不写会污染这几天统计的会话', () => {
+    const b = makeBook({ live: live({ start: NOW + 60 * MIN }) });
+    expect(recoverLive(b, NOW)).toBe('cleaned');
     expect(b.reading.sessions).toHaveLength(0);
     expect(b.reading.live).toBeUndefined();
   });
 });
 
 describe('recoverLiveSessions · 多本一起收', () => {
-  it('返回真正补回了几本（不足 30 秒的不算）', () => {
+  it('分别报补回几本、清掉几本', () => {
     const a = makeBook({ live: live() });
     const b = makeBook({ live: live({ seconds: 5 }) });
     const c = makeBook();
-    expect(recoverLiveSessions({ books: [a, b, c] }, NOW)).toBe(1);
+    expect(recoverLiveSessions({ books: [a, b, c] }, NOW)).toEqual({ restored: 1, cleaned: 1 });
   });
 });
 

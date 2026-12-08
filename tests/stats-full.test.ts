@@ -260,6 +260,17 @@ describe('统计 · 体检、重算、报告', () => {
     input.books[0].reading.live = { start: NOW - 60_000, lastActive: NOW - 5_000, seconds: 120, percent: 0.02 };
     expect(analyzeFull(input).clockDrift).toBe(analyzeFull(fixture()).clockDrift);
   });
+
+  it('同一 start 已经有正式会话：草稿不再算一遍（挂载重试 / 跨设备恢复）', () => {
+    const start = NOW - 600_000;
+    const input = fixture();
+    input.books[0].reading.sessions.push({ start, end: start + 60_000, durationSeconds: 60, percent: 0.02 });
+    input.books[0].reading.live = { start, lastActive: NOW - 10_000, seconds: 600, percent: 0.02 };
+    const withLive = analyzeFull(input);
+    const plain = analyzeFull(fixture());
+    /* 只多了那条 60 秒的正式会话，草稿那 600 秒不重复计 */
+    expect(withLive.total - plain.total).toBe(60);
+  });
   it('切到「今天」后每 1% 投入不缩水：分子分母都取全量', () => {
     const all = analyzeFull(fixture('all'));
     const today = analyzeFull(fixture('today'));

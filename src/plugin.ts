@@ -506,10 +506,8 @@ export function createPlugin(cfg: PluginConfig) {
       /* 强杀恢复（2026-12-08）：上次没走完关书流程的会话草稿，这里补成正式
          会话。正常关书时草稿已经在 settle() 里清掉、这里什么都不做。 */
       {
-        const data = this.store.get();
-        const hadLive = data.books.some((b) => b.reading?.live);
-        recoverLiveSessions(data);
-        if (hadLive) this.store.touch();
+        const recovered = recoverLiveSessions(this.store.get());
+        if (recovered.restored > 0 || recovered.cleaned > 0) this.store.touch();
       }
       this.repo = new BookRepo(this.store.get().books);
       /* 书架「对话」页的真实记录（2026-11-16）：读 <数据目录>/ai-sessions.json，

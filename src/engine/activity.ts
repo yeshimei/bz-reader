@@ -16,12 +16,10 @@
  * 可解析的毫秒戳（缺失会被 bz 整条丢弃，见 data/schema.ts 的说明）。
  * ============================================================ */
 
-import type { LiveReading, ReadingSession } from '../data/schema';
+import { MIN_SESSION_MS, type LiveReading, type ReadingSession } from '../data/schema';
 
 const TICK_MS = 15_000;
 const IDLE_MS = 60_000;
-/** 短于这个时长的会话不记（误触/闪进闪出会把分布打散） */
-const MIN_SESSION_MS = 30_000;
 /** 两次 tick 之间最多认多少：定时器被系统挂起后回来，不能把整段都算成阅读 */
 const MAX_SPAN_MS = TICK_MS * 2;
 
@@ -289,7 +287,8 @@ export class ActivityTracker {
     const out: LiveReading = {
       start: this.sessionStart,
       lastActive: this.lastActive,
-      seconds: Math.round(this.accumulated / 1000),
+      /* 向下取整：与 MIN_SESSION_MS 的判定同向，29.5 秒不能四舍五入成 30 秒 */
+      seconds: Math.floor(this.accumulated / 1000),
     };
     const p = typeof percent === 'number' && Number.isFinite(percent) ? percent : this.lastPercent;
     if (Number.isFinite(p)) out.percent = Math.min(1, Math.max(0, p));

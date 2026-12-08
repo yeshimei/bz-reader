@@ -1272,7 +1272,8 @@ export class ReaderView extends ItemView {
          强制落盘，别等 60 秒心跳。下次打开由 data/live-session.ts 补回。 */
       if (!visible) {
         this.persistLive();
-        void this.api.store.flush().catch(() => undefined);
+        /* 强制写：这一刻进程随时可能被系统回收，等 2 秒防抖就来不及了 */
+        void this.api.store.flush(true).catch(() => undefined);
       }
     });
     if (this.prefs.keepAwake) void this.wakeLock.enable();
@@ -5739,6 +5740,9 @@ export class ReaderView extends ItemView {
         });
         book.reading.stats.totalReadTime += carried.durationSeconds;
         book.reading.stats.lastReadTime = Date.now();
+        /* 上一段已经结算，旧草稿必须清掉：不清的话下一次心跳前崩溃，
+           恢复会拿它再算一遍（统计页也会因此双计）。 */
+        delete book.reading.live;
       }
       /* 打卡按增量记：新会话从 0 起算，每 60 秒（以及每次翻页）把差额写进当天 */
       this.lastCheckinElapsed = 0;
@@ -6927,11 +6931,13 @@ export class ReaderView extends ItemView {
   /* ─────────────────── 打卡结算 ─────────────────── */
 
   /** 把「自上次记账以来 tracker 新增的已读秒数」写进当天 */
-  private flushCheckin(): void {
+  private flushCheckin(heartbeat = false): void {
     if (!this.tracker.isRunning) return;
     /* 同拍把进行中会话写进数据并落盘（2026-12-08）：强杀 / 后台回收后
-       下次启动靠 data/live-session.ts 把这一段补回来。 */
-    this.persistLive();
+       下次启动靠 data/live-session.ts 把这一段补回来。
+       只在心跳这一拍写：翻页也会调到这里，每翻一页落一次盘会变成
+       移动端每页一次 IO。 */
+    if (heartbeat) this.persistLive();
     const elapsed = this.tracker.elapsedSeconds;
     const delta = elapsed - this.lastCheckinElapsed;
     if (delta < 30) return;
@@ -6955,13 +6961,15 @@ export class ReaderView extends ItemView {
     if (typeof pos.chapterIndex === 'number') snap.chapterIndex = pos.chapterIndex;
     if (pos.chapterTitle) snap.chapterTitle = pos.chapterTitle;
     book.reading.live = { ...snap, ...this.sessionTag() };
+    /* 阅读中书架 / 统计的「最后阅读时间」也跟着走，不然要等关书才更新 */
+    book.reading.stats.lastReadTime = Math.max(book.reading.stats.lastReadTime || 0, snap.lastActive);
     this.api.store.touch();
   }
 
   /** 每 60 秒记一次：停在同一页读很久时，只靠翻页触发会漏记 */
   private startCheckinTimer(): void {
     this.stopCheckinTimer();
-    this.checkinTimer = window.setInterval(() => this.flushCheckin(), 60_000);
+    this.checkinTimer = window.setInterval(() => this.flushCheckin(true), 60_000);
   }
 
   private stopCheckinTimer(): void {

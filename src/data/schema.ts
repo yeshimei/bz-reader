@@ -46,6 +46,14 @@ export type BookFormat = 'epub' | 'txt' | 'mobi' | 'azw3' | 'fb2' | 'cbz' | 'pdf
  */
 export const SCHEMA_VERSION = 4;
 
+/**
+ * 一次阅读会话的最短时长（毫秒）：短于它的不记。
+ *
+ * 误触、闪进闪出会把会话分布打散。会话计时（engine/activity.ts）与强杀恢复
+ * （data/live-session.ts）必须用同一个值——以前两处各写一个 30，口径会分叉。
+ */
+export const MIN_SESSION_MS = 30_000;
+
 export interface BookMeta {
   title: string;
   /**
