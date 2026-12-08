@@ -72,6 +72,7 @@ import { loadAiLog } from './data/ai-log';
 import { StudyView, VIEW_TYPE_STUDY } from './shell/study-view';
 import { OverlayLayer } from './shell/overlay';
 import { attachAiContext, dispatchAction, requireCap, stopMarketWatch } from './shell/actions';
+import { closeBookMenuPanel } from './shell/book-menu-panel';
 import { findCollapsibleAncestor } from './shell/drawer-collapse';
 import { clampDailyGoal } from './shell/checkin';
 import {
@@ -764,6 +765,7 @@ export function createPlugin(cfg: PluginConfig) {
     async shutdown(): Promise<void> {
       try {
         closeAllModals();
+        closeBookMenuPanel(false);
         /* 还在跑的长任务先掐掉：AI 请求与建画像都持有 AbortController 和定时器，
            插件卸载后它们仍会 resolve 回来，然后对着已经销毁的 DOM 写进度。
            以前只关视图，任务照跑——禁用插件后网络面板里还有请求在走。 */

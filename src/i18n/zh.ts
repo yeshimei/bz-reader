@@ -830,6 +830,15 @@ export const ZH = {
   'shelves.assigned.none': '已移出分类',
   'shelves.renamed': '已改名为「{name}」',
   'shelves.deleted': '已删除「{name}」',
+  'bookmenu.title': '书籍菜单',
+  'bookmenu.back': '返回书卡菜单',
+  'bookmenu.shelf.title': '归入分类',
+  'bookmenu.shelf.multi': '可多选',
+  'bookmenu.hint.enrich': '仅补空白',
+  'bookmenu.hint.archive': '仅归档',
+  'bookmenu.new.ph': '新分类名称',
+  'bookmenu.new.create': '创建',
+  'bookmenu.new.cancel': '取消',
 
   /* ── 对话页（书架第三个页签，原型 prototype/ai-history） ──
      页签与页内标题都叫「对话」；「AI」只在两处出现：空态里指向工具条上那颗

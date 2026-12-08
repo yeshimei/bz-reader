@@ -505,6 +505,15 @@ export const FR: Record<MsgKey, string> = {
   'shelves.assigned.none': 'Retiré de la catégorie',
   'shelves.renamed': 'Renommé en « {name} »',
   'shelves.deleted': '« {name} » supprimé',
+  'bookmenu.title': 'Menu du livre',
+  'bookmenu.back': 'Retour au menu du livre',
+  'bookmenu.shelf.title': 'Ajouter à une catégorie',
+  'bookmenu.shelf.multi': 'Sélection multiple',
+  'bookmenu.hint.enrich': 'Compléter les vides uniquement',
+  'bookmenu.hint.archive': 'Archiver uniquement',
+  'bookmenu.new.ph': 'Nom de la nouvelle catégorie',
+  'bookmenu.new.create': 'Créer',
+  'bookmenu.new.cancel': 'Annuler',
 
   /* ── Réglages : bandeau À propos ────────────────────────── */
   'settings.about': 'À propos',

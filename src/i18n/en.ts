@@ -530,6 +530,15 @@ export const EN: Record<MsgKey, string> = {
   'shelves.assigned.none': 'Removed from category',
   'shelves.renamed': 'Renamed to "{name}"',
   'shelves.deleted': 'Deleted "{name}"',
+  'bookmenu.title': 'Book menu',
+  'bookmenu.back': 'Back to book menu',
+  'bookmenu.shelf.title': 'Add to category',
+  'bookmenu.shelf.multi': 'Multi-select',
+  'bookmenu.hint.enrich': 'Fill blanks only',
+  'bookmenu.hint.archive': 'Archive only',
+  'bookmenu.new.ph': 'New category name',
+  'bookmenu.new.create': 'Create',
+  'bookmenu.new.cancel': 'Cancel',
 
 
   /* ── Settings: about bar ────────────────────────────────── */
