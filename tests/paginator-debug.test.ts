@@ -13,6 +13,9 @@ import { describe, expect, it } from 'vitest';
  * 同一天定稿：上游的「拖选越界自动翻页」整段删掉（真机日志里两次跳章都是
  * 它），粗指针拖选时把容器吸回整页（页面完全不动）。
  *
+ * 2026-12-08 补 touchStart / touchCancel：拖手柄误翻页要能一眼看出
+ * 「hadSel=true + 只有 snapBack、没有 pageTurn / swipeTurn」这条因果。
+ *
  * 升级 foliate 或重装依赖把补丁冲掉时，这几条会先红。 */
 const PAGINATOR = new URL('../node_modules/foliate-js/paginator.js', import.meta.url);
 const src = readFileSync(PAGINATOR, 'utf8');
@@ -29,7 +32,9 @@ const KEYS = [
   'chapter',
   'selRaw',
   'selDrag',
+  'touchStart',
   'touchEnd',
+  'touchCancel',
   'scrollSel',
   'snapBack',
   'snapGo',
@@ -38,7 +43,7 @@ const KEYS = [
 ];
 
 describe('paginator 调试埋点', () => {
-  it('十五条关键路径都接上了全局钩子', () => {
+  it('十九条关键路径都接上了全局钩子', () => {
     for (const key of KEYS) {
       expect(src).toContain(`__bzrDbg?.('${key}'`);
     }

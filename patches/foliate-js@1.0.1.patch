@@ -80,7 +80,7 @@ index 86be1a612a782c23f4190a1a28ce61f03d13e5a3..b842e3f8a08e56ea41dcc8dac26b8698
      }
      static outline(rects, options = {}) {
 diff --git a/paginator.js b/paginator.js
-index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034de09a04a 100644
+index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..c6d2dc261c4b6c0924b9d15e57aeb9386029c447 100644
 --- a/paginator.js
 +++ b/paginator.js
 @@ -240,38 +240,158 @@ class View {
@@ -277,7 +277,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              'overflow': 'hidden',
              // force wrap long words
              'overflow-wrap': 'break-word',
-@@ -441,6 +563,14 @@ export class Paginator extends HTMLElement {
+@@ -441,6 +563,16 @@ export class Paginator extends HTMLElement {
      #touchState
      #touchScrolled
      #lastVisibleRange
@@ -289,10 +289,12 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
 +    /* bz-reader：抬手吸附的动画时长。按最后一次滑动速度定：快扫短、慢推长，
 +       手感和微信读书一致。只在 `animated` 属性存在时用得上。 */
 +    #snapDuration = 280
++    /* bz-reader：粗指针（手指/触控笔）。拖选吸回只在移动端做，桌面鼠标不动。 */
++    #coarsePointer = matchMedia('(pointer: coarse)')
      constructor() {
          super()
          this.#root.innerHTML = `<style>
-@@ -460,7 +590,7 @@ export class Paginator extends HTMLElement {
+@@ -460,7 +592,7 @@ export class Paginator extends HTMLElement {
              --_margin: 48px;
              --_max-inline-size: 720px;
              --_max-block-size: 1440px;
@@ -301,7 +303,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              --_max-column-count-portrait: 1;
              --_max-column-count-spread: var(--_max-column-count);
              --_half-gap: calc(var(--_gap) / 2);
-@@ -473,10 +603,16 @@ export class Paginator extends HTMLElement {
+@@ -473,10 +605,16 @@ export class Paginator extends HTMLElement {
                  minmax(0, calc(var(--_max-width) - var(--_gap)))
                  var(--_half-gap)
                  minmax(var(--_half-gap), 1fr);
@@ -321,7 +323,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              &.vertical {
                  --_max-column-count-spread: var(--_max-column-count-portrait);
                  --_max-width: var(--_max-block-size);
-@@ -556,6 +692,49 @@ export class Paginator extends HTMLElement {
+@@ -556,14 +694,46 @@ export class Paginator extends HTMLElement {
              }
          }, 250))
  
@@ -344,34 +346,31 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
 +           #container 的 scrollLeft 就是页位置（overflow: hidden 拦不住程序
 +           滚动），于是整页横移半屏：左边每行少一个字，右边露出下一列每行的
 +           第一个字（2026-11-08 安卓截图）。粗指针上只要正文有非空选区，就把
-+           容器吸回整页边界；桌面鼠标不动它。#locked 期间（翻页动画）不插手，
-+           否则会把正在跑的翻页拉回来。 */
-+        const coarsePointer = matchMedia('(pointer: coarse)')
-+        this.#container.addEventListener('scroll', () => {
-+            if (this.scrolled || this.#locked || !coarsePointer.matches) return
-+            /* bz-reader：手指正按着的时候不吸回。拖选误扩出来的选区会让这里
-+               把每帧 scrollBy 都拉回原位（划一次只动十几像素就顶住），
-+               抬手后由 #onTouchEnd 收掉误选并做翻页判定。选择手柄拖动走
-+               系统层、页面收不到 touchmove，那时 #touchState 为空，照旧吸回。 */
-+            if (this.#touchState) return
-+            const sel = this.#view?.document?.getSelection()
-+            if (!sel || sel.collapsed || !sel.rangeCount) return
-+            const pos = this.containerPosition
-+            /* 回到上一次程序认定的页位置，不是「最近的整页」：
-+               后者在偏移过半页时会吸到相邻页，用户看到的是整页翻过去。 */
-+            if (Math.abs(pos - this.#goodPos) > 2) {
-+                this.containerPosition = this.#goodPos
-+                globalThis.__bzrDbg?.('snapBack', {
-+                    from: Math.round(pos),
-+                    to: Math.round(this.#goodPos),
-+                })
-+            }
-+        })
++           容器吸回上一次程序认定的页位置；桌面鼠标不动它。#locked 期间
++           （翻页动画）不插手，否则会把正在跑的翻页拉回来。
++
++           2026-12-08：这里不能再因为「手指正按着」（#touchState）而让路。
++           选择手柄的拖动由系统接管，页面收不到 touchmove，但会收到 touchstart；
++           一旦让路，浏览器 scrollIntoView 把容器推走一整页后没人补吸回，
++           表现就是拖手柄翻到下一页、选区横跨两页。正常滑动翻页时没有非空
++           选区（误扩的折叠插入点已在 #onTouchMove 清掉），sel 判断会直接
++           返回，不受影响。 */
++        this.#container.addEventListener('scroll', () => this.#snapBackToPage('scroll'))
 +
          const opts = { passive: false }
          this.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
          this.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
-@@ -575,19 +754,18 @@ export class Paginator extends HTMLElement {
+         this.addEventListener('touchend', this.#onTouchEnd.bind(this))
++        this.addEventListener('touchcancel', this.#onTouchCancel.bind(this))
+         this.addEventListener('load', ({ detail: { doc } }) => {
+             doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
+             doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
+             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
++            doc.addEventListener('touchcancel', this.#onTouchCancel.bind(this))
+         })
+ 
+         this.addEventListener('relocate', ({ detail }) => {
+@@ -575,19 +745,18 @@ export class Paginator extends HTMLElement {
                  else setSelectionTo(this.#anchor, -1)
              }
          })
@@ -402,7 +401,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              let isKeyboardSelecting = false
              doc.addEventListener('keydown', () => isKeyboardSelecting = true)
              doc.addEventListener('keyup', () => isKeyboardSelecting = false)
-@@ -597,18 +775,42 @@ export class Paginator extends HTMLElement {
+@@ -597,18 +766,42 @@ export class Paginator extends HTMLElement {
                  if (!range) return
                  const sel = doc.getSelection()
                  if (!sel.rangeCount) return
@@ -450,7 +449,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          })
  
          this.#mediaQueryListener = () => {
-@@ -670,7 +872,9 @@ export class Paginator extends HTMLElement {
+@@ -670,7 +863,9 @@ export class Paginator extends HTMLElement {
      }
      #replaceBackground(background, columnCount) {
          const doc = this.#view?.document
@@ -461,7 +460,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          const htmlStyle = doc.defaultView.getComputedStyle(doc.documentElement)
          const themeBgColor = htmlStyle.getPropertyValue('--theme-bg-color')
          if (background && themeBgColor) {
-@@ -771,6 +975,9 @@ export class Paginator extends HTMLElement {
+@@ -771,6 +966,9 @@ export class Paginator extends HTMLElement {
      }
      render() {
          if (!this.#view) return
@@ -471,7 +470,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          this.#view.render(this.#beforeRender({
              vertical: this.#vertical,
              rtl: this.#rtl,
-@@ -824,10 +1031,10 @@ export class Paginator extends HTMLElement {
+@@ -824,10 +1022,10 @@ export class Paginator extends HTMLElement {
          const rtl = this.#rtl
          const min = rtl ? offset - b : offset - a
          const max = rtl ? offset + a : offset + b
@@ -484,7 +483,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
      snap(vx, vy) {
          const velocity = this.#vertical ? vy : vx
          const [offset, a, b] = this.#scrollBounds
-@@ -839,20 +1046,51 @@ export class Paginator extends HTMLElement {
+@@ -839,25 +1037,93 @@ export class Paginator extends HTMLElement {
              Math.max(min, Math.min(max, (start + end) / 2
                  + (isNaN(d) ? 0 : d))) / size)
  
@@ -514,8 +513,36 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
 +                    anchor: dir < 0 ? () => 1 : () => 0,
 +                })
 +            }
++        })
++    }
++    /* bz-reader：把被原生滚动推走的分页容器吸回上一次程序认定的整页。
++       只在「正文有非空选区」时生效——用户正在选字/拖手柄，页面必须完全不动。
++       没有选区时不插手，手指滑动翻页照旧。 */
++    #snapBackToPage(why) {
++        if (this.scrolled || this.#locked || !this.#coarsePointer.matches) return
++        const sel = this.#view?.document?.getSelection()
++        if (!sel || sel.collapsed || !sel.rangeCount) return
++        const pos = this.containerPosition
++        /* 回到 #goodPos，不是「最近的整页」：偏移过半页时后者会吸到相邻页，
++           用户看到的是整页翻过去。 */
++        if (Math.abs(pos - this.#goodPos) <= 2) return
++        this.containerPosition = this.#goodPos
++        globalThis.__bzrDbg?.('snapBack', {
++            from: Math.round(pos),
++            to: Math.round(this.#goodPos),
++            why,
++            moved: Math.round(this.#touchState?.moved ?? -1),
++            hadSel: this.#touchState ? this.#touchState.hadSel : null,
          })
      }
++    /* bz-reader：手势被系统打断（来电、多指、系统接管选区）时也要收尾，
++       否则 #touchState 会卡住，下一次吸回又被旧状态影响。 */
++    #onTouchCancel() {
++        globalThis.__bzrDbg?.('touchCancel')
++        this.#touchScrolled = false
++        this.#touchState = null
++        this.#snapBackToPage('touch-cancel')
++    }
      #onTouchStart(e) {
          const touch = e.changedTouches[0]
 +        /* bz-reader：换章定位（goTo / 恢复进度）会在正文里留一个**折叠的**
@@ -530,6 +557,13 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
 +           按下时没有选区的，后面出现的选区都是插入点被拖出来的，见 #onTouchMove。 */
 +        const hadSel = !!(sel && sel.rangeCount > 0 && !sel.isCollapsed)
 +        if (sel?.rangeCount > 0 && sel.isCollapsed) sel.removeAllRanges()
++        /* bz-reader：调试埋点。真机排查「拖手柄误翻页」时，先看这一条：
++           hadSel=true 且后面只有 snapBack、没有 pageTurn / swipeTurn，
++           就说明容器是被系统 scrollIntoView 推走的，不是翻页代码干的。 */
++        globalThis.__bzrDbg?.('touchStart', {
++            hadSel,
++            page: this.page,
++        })
          this.#touchState = {
              x: touch?.screenX, y: touch?.screenY,
              t: e.timeStamp,
@@ -541,7 +575,15 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          }
      }
      #onTouchMove(e) {
-@@ -866,8 +1104,36 @@ export class Paginator extends HTMLElement {
+         const state = this.#touchState
+-        if (state.pinched) return
++        /* bz-reader：没有起手状态（touch 被系统打断后迟到的 move）直接忽略，
++           否则下面读 state.pinched 会抛，整条手势链断掉。 */
++        if (!state || state.pinched) return
+         state.pinched = globalThis.visualViewport.scale > 1
+         if (this.scrolled || state.pinched) return
+         if (e.touches.length > 1) {
+@@ -866,8 +1132,36 @@ export class Paginator extends HTMLElement {
          }
          const doc = this.#view?.document
          const selection = doc?.getSelection()
@@ -580,7 +622,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          }
          e.preventDefault()
          const touch = e.changedTouches[0]
-@@ -879,25 +1145,123 @@ export class Paginator extends HTMLElement {
+@@ -879,25 +1173,128 @@ export class Paginator extends HTMLElement {
          state.t = e.timeStamp
          state.vx = dx / dt
          state.vy = dy / dt
@@ -622,11 +664,16 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
 +        })
 +        if (this.scrolled || tapOnly) {
 +            this.#touchState = null
++            /* bz-reader：安卓长按选字 / 拖手柄时系统会把容器滚去让选区可见，
++               这一下常被判成 tapOnly——早退前补一次吸回，不能让偏移留下。 */
++            this.#snapBackToPage('touch-end')
 +            return
 +        }
-+        /* bz-reader：手势期间不清 #touchState，上面的「拖选吸回」靠它让路；
-+           这里开始处理抬手，先把手套摘掉。 */
++        /* bz-reader：手势期间不清 #touchState 的旧逻辑已删——拖手柄收不到
++           touchmove，靠手势状态给吸回让路会把整页推走。这里抬手先清状态，
++           再补一次吸回，最后才判翻页。 */
 +        this.#touchState = null
++        this.#snapBackToPage('touch-end')
 +        const sel = this.#view?.document?.getSelection?.()
 +        if (sel?.rangeCount > 0 && !sel.isCollapsed) {
 +            if (state?.hadSel) {
@@ -708,7 +755,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
      // allows one to process rects as if they were LTR and horizontal
      #getRectMapper() {
          if (this.scrolled) {
-@@ -924,8 +1288,16 @@ export class Paginator extends HTMLElement {
+@@ -924,8 +1321,16 @@ export class Paginator extends HTMLElement {
          const offset = this.#getRectMapper()(rect).left
          return this.#scrollToPage(Math.floor(offset / this.size) + (this.#rtl ? -1 : 1), reason)
      }
@@ -726,7 +773,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          if (this.containerPosition === offset) {
              this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
              this.#afterScroll(reason)
-@@ -933,8 +1305,11 @@ export class Paginator extends HTMLElement {
+@@ -933,8 +1338,11 @@ export class Paginator extends HTMLElement {
          }
          // FIXME: vertical-rl only, not -lr
          if (this.scrolled && this.#vertical) offset = -offset
@@ -739,7 +786,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              x => this.containerPosition = x,
          ).then(() => {
              this.#scrollBounds = [offset, this.atStart ? 0 : size, this.atEnd ? 0 : size]
-@@ -946,14 +1321,19 @@ export class Paginator extends HTMLElement {
+@@ -946,14 +1354,19 @@ export class Paginator extends HTMLElement {
              this.#afterScroll(reason)
          }
      }
@@ -761,7 +808,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          this.#anchor = anchor
          const rects = uncollapse(anchor)?.getClientRects?.()
          // if anchor is an element or a range
-@@ -987,6 +1367,12 @@ export class Paginator extends HTMLElement {
+@@ -987,6 +1400,12 @@ export class Paginator extends HTMLElement {
      #afterScroll(reason) {
          const range = this.#getVisibleRange()
          this.#lastVisibleRange = range
@@ -774,7 +821,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          // don't set new anchor if relocation was to scroll to anchor
          if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
              this.#anchor = range
-@@ -1037,6 +1423,8 @@ export class Paginator extends HTMLElement {
+@@ -1037,6 +1456,8 @@ export class Paginator extends HTMLElement {
          return index >= 0 && index <= this.sections.length - 1
      }
      async #goTo({ index, anchor, select }) {
@@ -783,7 +830,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          if (index === this.#index) await this.#display({ index, anchor, select })
          else {
              const oldIndex = this.#index
-@@ -1097,6 +1485,14 @@ export class Paginator extends HTMLElement {
+@@ -1097,6 +1518,14 @@ export class Paginator extends HTMLElement {
          this.#locked = true
          const prev = dir === -1
          const shouldGo = await (prev ? this.#scrollPrev(distance) : this.#scrollNext(distance))
@@ -798,7 +845,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          if (shouldGo) await this.#goTo({
              index: this.#adjacentIndex(dir),
              anchor: prev ? () => 1 : () => 0,
-@@ -1105,9 +1501,12 @@ export class Paginator extends HTMLElement {
+@@ -1105,9 +1534,12 @@ export class Paginator extends HTMLElement {
          this.#locked = false
      }
      async prev(distance) {
@@ -811,7 +858,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
          return await this.#turnPage(1, distance)
      }
      prevSection() {
-@@ -1145,6 +1544,7 @@ export class Paginator extends HTMLElement {
+@@ -1145,6 +1577,7 @@ export class Paginator extends HTMLElement {
  
          // NOTE: needs `requestAnimationFrame` in Chromium
          requestAnimationFrame(() => {
@@ -819,7 +866,7 @@ index 95c4d0dae16bd96c3ace91bbd87fd1bea1c9f571..d3f97c307356bf74667e4d80b18ec034
              this.#replaceBackground(this.#view.docBackground, this.columnCount)
          })
  
-@@ -1156,11 +1556,11 @@ export class Paginator extends HTMLElement {
+@@ -1156,11 +1589,11 @@ export class Paginator extends HTMLElement {
      }
      destroy() {
          this.#observer.unobserve(this)

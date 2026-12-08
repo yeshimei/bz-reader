@@ -14,6 +14,10 @@ import { describe, expect, it } from 'vitest';
  * 吸附动画按抬手速度定长（`animated` 由「翻页动画」设置项控制，默认关）。
  *
  * 升级 foliate 或重装依赖冲掉补丁时，这里先红。
+ *
+ * 2026-12-08 真机回归：拖选区手柄会翻到下一页。原因是上面的「手势期间不吸回」
+ * 把系统 scrollIntoView 也放行了；手柄拖动只来 touchstart、不来 touchmove。
+ * 现在 scroll 吸回不再看手势状态，抬手 / touchcancel 再补一次。
  */
 const PAGINATOR = new URL('../node_modules/foliate-js/paginator.js', import.meta.url);
 const src = readFileSync(PAGINATOR, 'utf8');
@@ -76,11 +80,13 @@ describe('抬手：轻扫翻页', () => {
     expect(src).not.toContain('this.snap(rawVx, rawVy)');
   });
 
-  it('非折叠选区在抬手时直接放弃，不翻页也不吸附', () => {
+  it('非折叠选区在抬手时直接放弃翻页，但先把位置吸回', () => {
     const body = methodBody('#onTouchEnd()');
     const guard = body.indexOf('state?.hadSel');
     expect(guard).toBeGreaterThan(-1);
     expect(body.slice(guard, guard + 160)).toContain('return');
+    /* 吸回必须在 hadSel 早退之前：拖手柄时系统把容器推走，抬手要拉回来 */
+    expect(body.indexOf("this.#snapBackToPage('touch-end')")).toBeLessThan(guard);
   });
 
   it('竖排与从右往左的书方向不乱', () => {
@@ -95,11 +101,33 @@ describe('抬手：轻扫翻页', () => {
   });
 });
 
-describe('拖选吸回让路', () => {
-  it('手势进行中不吸回，也不把 scrollBy 记成原生滚动', () => {
-    expect(src).toContain('if (this.#touchState) return');
-    const hits = src.split('if (this.#touchState) return').length - 1;
-    expect(hits).toBeGreaterThanOrEqual(2);
+describe('拖选吸回：有选区时绝不让路', () => {
+  it('scroll 吸回不再因为手势状态跳过', () => {
+    /* 2026-12-08：拖选区手柄时页面收不到 touchmove，但会收到 touchstart。
+       以前 scroll 监听里的 `if (this.#touchState) return` 会把吸回整段跳过，
+       浏览器 scrollIntoView 推走一页后就没人拉回来——真机表现是拖手柄翻页。 */
+    expect(src).toContain("addEventListener('scroll', () => this.#snapBackToPage('scroll'))");
+    const body = methodBody('#snapBackToPage(why)');
+    expect(body).not.toContain('if (this.#touchState) return');
+    expect(body).toContain('this.#goodPos');
+    expect(body).toContain('this.containerPosition = this.#goodPos');
+  });
+
+  it('抬手早退与正常路径都补一次吸回', () => {
+    const body = methodBody('#onTouchEnd()');
+    const hits = body.split("#snapBackToPage('touch-end')").length - 1;
+    expect(hits).toBe(2);
+  });
+
+  it('touchcancel 也清状态并吸回，避免状态卡死', () => {
+    const body = methodBody('#onTouchCancel()');
+    expect(body).toContain('this.#touchState = null');
+    expect(body).toContain("#snapBackToPage('touch-cancel')");
+  });
+
+  it('没有起手状态的迟到 touchmove 不会抛异常', () => {
+    const body = methodBody('#onTouchMove(e)');
+    expect(body).toContain('if (!state || state.pinched) return');
   });
 
   it('抬手后清掉手势状态', () => {
