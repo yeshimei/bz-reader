@@ -99,11 +99,6 @@ export interface FullStats {
   wallGreater: number;
   regress: number;
   clockDrift: number;
-  /**
-   * 其中有多少秒来自「进行中会话」（reading.live，还没进 sessions）。
-   * 统计页据此提示「读着的这一段已计入」，0 表示当前没有书在读。
-   */
-  liveSeconds: number;
   peakKey: string;
   peakSec: number;
   bestHour: number;
@@ -206,7 +201,6 @@ export function analyzeFull(input: FullStatsInput): FullStats {
   let weekPrev = 0;
   let monthCur = 0;
   let monthPrev = 0;
-  let liveSeconds = 0;
 
   const wk = weekStart(now);
   const prevWk = wk - 7 * DAY;
@@ -231,7 +225,6 @@ export function analyzeFull(input: FullStatsInput): FullStats {
        发生了——不算进来的话，用户边读边看统计就会觉得「比实际短」。
        与 ActivityTracker 同一把尺子：不足 30 秒不记。 */
     const countedLive = liveSessionFor(reading, now);
-    if (countedLive) liveSeconds += countedLive.durationSeconds;
     const sessions = countedLive ? stored.concat(countedLive) : stored;
     const position = reading.position ?? { percent: 0 };
     const percent = Number(position.percent) || 0;
@@ -380,7 +373,6 @@ export function analyzeFull(input: FullStatsInput): FullStats {
     wallGreater,
     regress,
     clockDrift,
-    liveSeconds,
     peakKey,
     peakSec: peakKey ? fullEff[peakKey] : 0,
     bestHour,
