@@ -1266,7 +1266,14 @@ export class ReaderView extends ItemView {
     /* 常亮：切后台浏览器会自动释放，回前台重申请（见 core/wake-lock）。
        用 registerDomEvent，宿主卸载视图时自动摘监听，不用手写 teardown。 */
     this.registerDomEvent(document, 'visibilitychange', () => {
-      this.wakeLock.onVisibilityChange(document.visibilityState === 'visible');
+      const visible = document.visibilityState === 'visible';
+      this.wakeLock.onVisibilityChange(visible);
+      /* 切后台随时可能被系统回收（安卓最常见）：这一刻把进行中会话写下去并
+         强制落盘，别等 60 秒心跳。下次打开由 data/live-session.ts 补回。 */
+      if (!visible) {
+        this.persistLive();
+        void this.api.store.flush().catch(() => undefined);
+      }
     });
     if (this.prefs.keepAwake) void this.wakeLock.enable();
     await this.maybeMount();
@@ -6875,6 +6882,9 @@ export class ReaderView extends ItemView {
         book.reading.stats.totalReadTime += session.durationSeconds;
         book.reading.stats.lastReadTime = Date.now();
       }
+      /* 正式会话已经进 sessions，草稿必须清掉：留着它下次启动会再收一遍，
+         统计里就会多算一份。 */
+      delete book.reading.live;
       /* 打卡收尾：把本次会话里还没记进当天的那一段补上。
          口径是 tracker 的「活跃已读秒数」，与 sessions 统计同源——
          以前在这里按 session.durationSeconds 记一次，但 session 只在关 tab 时
@@ -6919,11 +6929,33 @@ export class ReaderView extends ItemView {
   /** 把「自上次记账以来 tracker 新增的已读秒数」写进当天 */
   private flushCheckin(): void {
     if (!this.tracker.isRunning) return;
+    /* 同拍把进行中会话写进数据并落盘（2026-12-08）：强杀 / 后台回收后
+       下次启动靠 data/live-session.ts 把这一段补回来。 */
+    this.persistLive();
     const elapsed = this.tracker.elapsedSeconds;
     const delta = elapsed - this.lastCheckinElapsed;
     if (delta < 30) return;
     addCheckin(this.api.store.get(), delta, Date.now());
     this.lastCheckinElapsed = elapsed;
+  }
+
+  /**
+   * 把进行中的会话草稿写进数据（2026-12-08）。
+   *
+   * 以前时长只在关书时结算，强杀 / 安卓后台回收 / 崩溃就整段丢。
+   * 这里每 60 秒（与打卡同一拍）写一份快照并 `touch()`——最多丢最后一分钟，
+   * 剩下的下次启动由 data/live-session.ts 收成正式会话。
+   */
+  private persistLive(): void {
+    const book = this.book;
+    if (!book || !this.tracker.isRunning) return;
+    const snap = this.tracker.snapshot(book.reading.position.percent);
+    if (!snap || snap.seconds <= 0) return;
+    const pos = book.reading.position;
+    if (typeof pos.chapterIndex === 'number') snap.chapterIndex = pos.chapterIndex;
+    if (pos.chapterTitle) snap.chapterTitle = pos.chapterTitle;
+    book.reading.live = { ...snap, ...this.sessionTag() };
+    this.api.store.touch();
   }
 
   /** 每 60 秒记一次：停在同一页读很久时，只靠翻页触发会漏记 */
@@ -6944,4 +6976,3 @@ export class ReaderView extends ItemView {
   }
 
 }
-

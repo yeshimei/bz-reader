@@ -36,6 +36,58 @@ describe('accrueTick', () => {
   });
 });
 
+describe('ActivityTracker.snapshot · 强杀前的落盘快照', () => {
+  function withFakeWindow(fn: () => void): void {
+    const orig = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      setInterval: () => 1,
+      clearInterval: () => undefined,
+    };
+    try {
+      fn();
+    } finally {
+      (globalThis as { window?: unknown }).window = orig;
+    }
+  }
+
+  it('没开始会话：没有快照可写', () => {
+    const t = new ActivityTracker();
+    expect(t.snapshot(0.5)).toBeNull();
+  });
+
+  it('会话中：start / lastActive / 已累计秒数 / 当前进度都在', () => {
+    withFakeWindow(() => {
+      const tracker = new ActivityTracker();
+      const before = Date.now();
+      tracker.begin(0.1);
+      tracker.touch(0.42);
+      const snap = tracker.snapshot(0.42)!;
+      expect(snap.start).toBeGreaterThanOrEqual(before);
+      expect(snap.lastActive).toBeGreaterThanOrEqual(before);
+      expect(snap.seconds).toBe(0);
+      expect(snap.percent).toBe(0.42);
+      tracker.end();
+    });
+  });
+
+  it('快照前把「上一拍到现在」结掉：写的秒数与内存一致，不重复计', () => {
+    withFakeWindow(() => {
+      const tracker = new ActivityTracker();
+      tracker.begin(0);
+      const t = tracker as unknown as { lastTickAt: number; lastActive: number };
+      t.lastTickAt = Date.now() - 6_000;
+      t.lastActive = Date.now() - 1_000;
+      const snap = tracker.snapshot(0)!;
+      expect(snap.seconds).toBeGreaterThanOrEqual(5);
+      expect(snap.seconds).toBeLessThanOrEqual(7);
+      /* 再快照一次：不会把同一段又算一遍 */
+      const again = tracker.snapshot(0)!;
+      expect(again.seconds).toBe(snap.seconds);
+      tracker.end();
+    });
+  });
+});
+
 describe('ActivityTracker.settle · 切章不丢尾段', () => {
   it('停 20 秒切走：整拍 15 秒 + 尾段 5 秒都要结算给章节时钟', () => {
     const orig = (globalThis as { window?: unknown }).window;

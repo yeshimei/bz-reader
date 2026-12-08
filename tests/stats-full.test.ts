@@ -233,6 +233,33 @@ describe('统计 · 体检、重算、报告', () => {
   /* 2026-11-09 发版复核：「每 1% 投入」是「累计花了多少秒 / 已读百分比」，
      分子必须取全量有效时长。以前分子跟着范围一起收窄，切到「今天」后
      这一列整体塌到接近零——用户看到的是「数据坏了」。 */
+  /* 2026-12-08 反馈（Pluto）：读着的时候打开统计页，看不到当前这一段。
+     进行中会话（reading.live）也要算进总时长 / 今天，否则用户边读边看
+     永远觉得「统计比实际短」。 */
+  it('进行中会话计入总时长、今天与会话数', () => {
+    const base = analyzeFull(fixture());
+    const withLive = analyzeFull({
+      ...fixture(),
+      books: [
+        ...fixture().books,
+        (() => {
+          const b = book('丁', [], { percent: 0.2 });
+          b.reading.live = { start: NOW - 600_000, lastActive: NOW - 10_000, seconds: 600, percent: 0.2 };
+          return b;
+        })(),
+      ],
+    });
+    expect(withLive.total - base.total).toBe(600);
+    expect(withLive.today - base.today).toBe(600);
+    expect(withLive.fullEffTotal - base.fullEffTotal).toBe(600);
+    expect(withLive.sessionCount - base.sessionCount).toBe(1);
+  });
+
+  it('进行中会话不算进「台账对不上」：clockDrift 只数已落盘的会话', () => {
+    const input = fixture();
+    input.books[0].reading.live = { start: NOW - 60_000, lastActive: NOW - 5_000, seconds: 120, percent: 0.02 };
+    expect(analyzeFull(input).clockDrift).toBe(analyzeFull(fixture()).clockDrift);
+  });
   it('切到「今天」后每 1% 投入不缩水：分子分母都取全量', () => {
     const all = analyzeFull(fixture('all'));
     const today = analyzeFull(fixture('today'));

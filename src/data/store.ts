@@ -38,6 +38,7 @@ import {
   EMPTY_DATA,
   SCHEMA_VERSION,
   emptyReading,
+  type LiveReading,
   type ReaderBook,
   type ReaderData,
   type ReadingPosition,
@@ -93,6 +94,38 @@ function num(v: unknown): number | undefined {
 
 function clamp01(n: number): number {
   return n < 0 ? 0 : n > 1 ? 1 : n;
+}
+
+/**
+ * 进行中会话草稿的校验（2026-12-08）。
+ *
+ * `reading` 重建时漏掉一个字段，读一次盘就永久丢掉——`live` 漏掉的后果
+ * 不是少一个值，而是强杀恢复永远不触发。这里把能救的字段救回来；
+ * start 非法 / 秒数为 0 的当成不存在（与 ActivityTracker 的口径一致）。
+ */
+function liveOf(v: unknown): LiveReading | undefined {
+  if (!isObj(v)) return undefined;
+  const raw = v as Partial<LiveReading>;
+  const start = num(raw.start);
+  const seconds = num(raw.seconds);
+  if (start === undefined || start <= 0 || seconds === undefined || seconds < 1) return undefined;
+  const out: LiveReading = {
+    start,
+    seconds: Math.round(seconds),
+    lastActive: Math.max(start, num(raw.lastActive) ?? start),
+  };
+  const percent = num(raw.percent);
+  if (percent !== undefined) out.percent = clamp01(percent);
+  const chapterIndex = num(raw.chapterIndex);
+  if (chapterIndex !== undefined) out.chapterIndex = chapterIndex;
+  if (typeof raw.chapterTitle === 'string' && raw.chapterTitle) out.chapterTitle = raw.chapterTitle;
+  for (const key of ['interruptions', 'turns', 'ttsSeconds'] as const) {
+    const n = num(raw[key]);
+    if (n !== undefined && n > 0) out[key] = n;
+  }
+  if (raw.mode === 'paged' || raw.mode === 'scroll') out.mode = raw.mode;
+  if (raw.device === 'desktop' || raw.device === 'mobile') out.device = raw.device;
+  return out;
 }
 
 /** 标注数组：留下 id 合规的，其余原样记进 dropped（用户还能手动捞回来） */
@@ -186,6 +219,8 @@ export function sanitizeDataDetailed(v: unknown): SanitizeResult | null {
                 ...(num(s.percent) !== undefined ? { percent: clamp01(num(s.percent)!) } : {}),
               }))
           : [],
+        /* 进行中会话草稿：漏掉它，读一次盘就把强杀恢复的线索清没了 */
+        ...(liveOf(reading.live) ? { live: liveOf(reading.live)! } : {}),
       },
       notes: {
         /* 只保证是数组还不够：`[null]` 会让笔记页读 h.text 时 TypeError；

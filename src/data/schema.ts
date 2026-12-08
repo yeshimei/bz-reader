@@ -214,6 +214,33 @@ export interface ReadingSession {
   ttsSeconds?: number;
 }
 
+/**
+ * 进行中会话的草稿（2026-12-08）。
+ *
+ * 会话时长只在关书时才进 `sessions`；Obsidian 被强杀、手机后台被回收、
+ * 进程崩溃时关书流程走不到，整段阅读就丢了。阅读中每 60 秒把这份快照
+ * 写进数据并落盘，下次启动按它补一条正式会话（见 data/live-session.ts）。
+ *
+ * `seconds` 只写「已经算出来的有效秒数」——恢复时绝不按 `now - start`
+ * 推算，否则离开、挂机的那段时间会被当成阅读。
+ */
+export interface LiveReading {
+  /** 会话开始（毫秒戳） */
+  start: number;
+  /** 最后一次活动（翻页 / 滚动 / 点按）的时间 */
+  lastActive: number;
+  /** 已经累计的有效秒数（心跳时写入，不含闲置） */
+  seconds: number;
+  percent?: number;
+  chapterIndex?: number;
+  chapterTitle?: string;
+  interruptions?: number;
+  turns?: number;
+  ttsSeconds?: number;
+  mode?: 'paged' | 'scroll';
+  device?: 'desktop' | 'mobile';
+}
+
 export interface Highlight {
   id: string;
   /** 选中文本 */
@@ -303,6 +330,11 @@ export interface ReadingBlock {
    * 普通 EPUB 没有这一段（读到不认识的键会忽略）。
    */
   chapterSeconds?: Record<string, number>;
+  /**
+   * 进行中的会话草稿（2026-12-08）：每 60 秒落盘一次，强杀后启动时收尾。
+   * 正式会话进了 `sessions` 之后必须清掉，否则统计会双计。
+   */
+  live?: LiveReading;
 }
 
 export interface ReaderBook {

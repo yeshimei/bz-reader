@@ -18,6 +18,7 @@
  * ============================================================ */
 import type { ReaderBook } from './schema';
 import { dayKey } from './stats';
+import { MIN_LIVE_SECONDS, liveToSession } from './live-session';
 import {
   analyzeFull,
   rangeStart,
@@ -329,8 +330,12 @@ export function analyzeRich(input: RichInput): RichStats {
       ratingDist[rating - 1] += 1;
     }
 
-    /* 会话：一次遍历同时喂字数 / 时段 / 星期 / 日明细 / 速度趋势 */
+    /* 会话：一次遍历同时喂字数 / 时段 / 星期 / 日明细 / 速度趋势。
+       进行中会话（reading.live）也算进来，与 analyzeFull 同一口径——
+       否则「今天读了多久」的柱状与总时长会对不上。 */
     const sessions = Array.isArray(reading.sessions) ? reading.sessions.slice() : [];
+    const liveSession = reading.live ? liveToSession(reading.live) : null;
+    if (liveSession && liveSession.durationSeconds >= MIN_LIVE_SECONDS) sessions.push(liveSession);
     sessions.sort((x, y) => num(x.start) - num(y.start));
     let prevPct = 0;
     let bWords = 0;

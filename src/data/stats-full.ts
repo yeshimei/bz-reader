@@ -15,6 +15,7 @@
 import type { ReaderBook } from './schema';
 import { dayKey } from './stats';
 import { clampDailyGoal } from './goal';
+import { MIN_LIVE_SECONDS, liveToSession } from './live-session';
 
 const DAY = 86_400_000;
 
@@ -98,6 +99,11 @@ export interface FullStats {
   wallGreater: number;
   regress: number;
   clockDrift: number;
+  /**
+   * 其中有多少秒来自「进行中会话」（reading.live，还没进 sessions）。
+   * 统计页据此提示「读着的这一段已计入」，0 表示当前没有书在读。
+   */
+  liveSeconds: number;
   peakKey: string;
   peakSec: number;
   bestHour: number;
@@ -200,6 +206,7 @@ export function analyzeFull(input: FullStatsInput): FullStats {
   let weekPrev = 0;
   let monthCur = 0;
   let monthPrev = 0;
+  let liveSeconds = 0;
 
   const wk = weekStart(now);
   const prevWk = wk - 7 * DAY;
@@ -219,7 +226,15 @@ export function analyzeFull(input: FullStatsInput): FullStats {
     const meta = b.meta ?? ({} as ReaderBook['meta']);
     const reading = b.reading ?? ({} as ReaderBook['reading']);
     const bstats = reading.stats ?? {};
-    const sessions = reading.sessions ?? [];
+    const stored = reading.sessions ?? [];
+    /* 进行中会话（2026-12-08）：读着的这一段还没进 sessions，但它确实已经
+       发生了——不算进来的话，用户边读边看统计就会觉得「比实际短」。
+       与 ActivityTracker 同一把尺子：不足 30 秒不记。 */
+    const liveSession = reading.live ? liveToSession(reading.live) : null;
+    const countedLive =
+      liveSession && liveSession.durationSeconds >= MIN_LIVE_SECONDS ? liveSession : null;
+    if (countedLive) liveSeconds += countedLive.durationSeconds;
+    const sessions = countedLive ? stored.concat(countedLive) : stored;
     const position = reading.position ?? { percent: 0 };
     const percent = Number(position.percent) || 0;
     const lastStat = Number(bstats.lastReadTime) || 0;
@@ -267,7 +282,8 @@ export function analyzeFull(input: FullStatsInput): FullStats {
       }
     }
 
-    const sessionSum = sessions.reduce((x, s) => x + (s.durationSeconds || 0), 0);
+    /* 台账对账只看已落盘的会话：进行中那一段还没结算，算进来就成了假告警 */
+    const sessionSum = stored.reduce((x, s) => x + (s.durationSeconds || 0), 0);
     if (Math.abs((Number(bstats.totalReadTime) || 0) - sessionSum) > 0) clockDrift += 1;
     const idleDays = last ? (now - last) / DAY : null;
     /* 每 1% 投入 = 累计有效时长 / 已读百分比。分子分母都取全量：
@@ -364,6 +380,7 @@ export function analyzeFull(input: FullStatsInput): FullStats {
     wallGreater,
     regress,
     clockDrift,
+    liveSeconds,
     peakKey,
     peakSec: peakKey ? fullEff[peakKey] : 0,
     bestHour,

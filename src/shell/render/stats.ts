@@ -646,8 +646,18 @@ function compareHtml(a: RichStats): string {
   ).join('') + '</div>';
 }
 
+/**
+ * 有效时长的口径说明（2026-12-08 反馈：用户不知道统计的是哪段时间）。
+ * 有书在读时前面补一句「读着的这段已计入」，解释为什么数字会动。
+ */
+function ruleTipHtml(a: RichStats): string {
+  const parts = [T('stats.f.rule')];
+  if (a.liveSeconds > 0) parts.unshift(T('stats.f.liveOn', { sec: clock(a.liveSeconds) }));
+  return `<div class="tip">${esc(parts.join(' · '))}</div>`;
+}
+
 function overviewHtml(a: RichStats): string {
-  return insightsHtml(a) +
+  return ruleTipHtml(a) + insightsHtml(a) +
     section('stats.f.ledger.title') + ledgerHtml(a) +
     section('stats.f.sect.compare', T('stats.f.unit.minSec')) + compareHtml(a) +
     `<div class="grid2">` +
@@ -788,5 +798,4 @@ export function statsReportOf(v: StatsView, ui: StatsUiState = defaultStatsUi())
 export function statsModelOf(v: StatsView, ui: StatsUiState = defaultStatsUi()): RichStats {
   return model(v, ui);
 }
-
 

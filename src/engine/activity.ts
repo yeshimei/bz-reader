@@ -16,7 +16,7 @@
  * 可解析的毫秒戳（缺失会被 bz 整条丢弃，见 data/schema.ts 的说明）。
  * ============================================================ */
 
-import type { ReadingSession } from '../data/schema';
+import type { LiveReading, ReadingSession } from '../data/schema';
 
 const TICK_MS = 15_000;
 const IDLE_MS = 60_000;
@@ -272,6 +272,30 @@ export class ActivityTracker {
     /* 老会话没有这两个字段：只在真的有值时写，别给数据里添一堆 0 */
     if (this.turns > 0) out.turns = this.turns;
     const tts = Math.round(this.ttsAccum / 1000);
+    if (tts > 0) out.ttsSeconds = tts;
+    return out;
+  }
+
+  /**
+   * 当前会话的快照（2026-12-08）：写给 `reading.live`，强杀后靠它补时长。
+   *
+   * 先 accrue 一拍：快照要写「截至此刻」的秒数，否则心跳写下去的总是
+   * 上一次 tick 的值（最多差 15 秒）。提前结账不丢时间——下一次 tick 的
+   * span 从此刻起算，总和不变。
+   */
+  snapshot(percent?: number, now = Date.now()): LiveReading | null {
+    if (!this.running) return null;
+    this.accrue(now);
+    const out: LiveReading = {
+      start: this.sessionStart,
+      lastActive: this.lastActive,
+      seconds: Math.round(this.accumulated / 1000),
+    };
+    const p = typeof percent === 'number' && Number.isFinite(percent) ? percent : this.lastPercent;
+    if (Number.isFinite(p)) out.percent = Math.min(1, Math.max(0, p));
+    if (this.interruptions > 0) out.interruptions = this.interruptions;
+    if (this.turns > 0) out.turns = this.turns;
+    const tts = this.ttsSeconds;
     if (tts > 0) out.ttsSeconds = tts;
     return out;
   }

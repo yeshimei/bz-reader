@@ -1551,6 +1551,8 @@ export const ZH = {
   'stats.f.ins.idleValue': '{n} 本',
   'stats.f.ins.streakValue': '{n} 天',
   'stats.f.kpi.total': '总有效时长',
+  'stats.f.liveOn': '读着的这段已计入 {sec}',
+  'stats.f.rule': '口径：只算真的在看的时间，连续 60 秒没翻页 / 滚动 / 点按不计，单段不足 30 秒不记；关书时结算，读着的时候每分钟落盘一次，程序被强杀后下次打开自动补回',
   'stats.f.kpi.today': '今日',
   'stats.f.kpi.active': '有记录',
   'stats.f.kpi.streak': '连续',

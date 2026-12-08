@@ -1917,4 +1917,6 @@ export const DE: Record<MsgKey, string> = {
   'settings.pdfDark.on': '[TODO] settings.pdfDark.on',
   'settings.pdfDark.off': '[TODO] settings.pdfDark.off',
   'settings.pdfDarkDim': '[TODO] settings.pdfDarkDim',
+  'stats.f.liveOn': '[TODO] stats.f.liveOn {sec}',
+  'stats.f.rule': '[TODO] stats.f.rule',
 };

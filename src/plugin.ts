@@ -33,6 +33,7 @@ import { BookRepo, BASE_FORMATS, PRO_FORMATS, formatOf, planRelocations, scanVau
 import { backfillFingerprints, fillBookMetas, readFingerprint, needsFingerprintRecheck, upgradeFingerprints } from './data/book-scan';
 import { registerShelfFileMenu } from './ui/shelf-file-menu';
 import { ReaderStore, verifyCopiedJson } from './data/store';
+import { recoverLiveSessions } from './data/live-session';
 import { backupFileName, buildBackup, parseBackup, replaceWithBackup } from './data/backup';
 import { pickJsonFile } from './core/file-pick';
 import { copyTree, dirHasFiles, findDataDirs, removeTree } from './data/migrate';
@@ -502,6 +503,14 @@ export function createPlugin(cfg: PluginConfig) {
 
       this.store = new ReaderStore(this.app);
       await this.store.load();
+      /* 强杀恢复（2026-12-08）：上次没走完关书流程的会话草稿，这里补成正式
+         会话。正常关书时草稿已经在 settle() 里清掉、这里什么都不做。 */
+      {
+        const data = this.store.get();
+        const hadLive = data.books.some((b) => b.reading?.live);
+        recoverLiveSessions(data);
+        if (hadLive) this.store.touch();
+      }
       this.repo = new BookRepo(this.store.get().books);
       /* 书架「对话」页的真实记录（2026-11-16）：读 <数据目录>/ai-sessions.json，
          灌进 data/ai-session 的内存列表。文件不存在 / 读坏都降级成空列表，
