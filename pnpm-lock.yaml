@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  foliate-js@1.0.1: c2a288b9d3b39e828f63ac0947cc39af3c5f5266885cc4dbfd3c329465378540
+  foliate-js@1.0.1: 77137bff9b94ed3c45d64f0513ad13a12cc94af490f187ece9b66bda3dde893e
 
 importers:
 
@@ -13,7 +13,7 @@ importers:
     dependencies:
       foliate-js:
         specifier: 1.0.1
-        version: 1.0.1(patch_hash=c2a288b9d3b39e828f63ac0947cc39af3c5f5266885cc4dbfd3c329465378540)
+        version: 1.0.1(patch_hash=77137bff9b94ed3c45d64f0513ad13a12cc94af490f187ece9b66bda3dde893e)
       pdfjs-dist:
         specifier: 5.5.207
         version: 5.5.207
@@ -965,7 +965,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  foliate-js@1.0.1(patch_hash=c2a288b9d3b39e828f63ac0947cc39af3c5f5266885cc4dbfd3c329465378540):
+  foliate-js@1.0.1(patch_hash=77137bff9b94ed3c45d64f0513ad13a12cc94af490f187ece9b66bda3dde893e):
     dependencies:
       construct-style-sheets-polyfill: 3.1.0
 
