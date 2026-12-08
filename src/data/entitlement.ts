@@ -61,6 +61,13 @@ export type Cap =
   | 'fullFormats' // mobi / azw3 / fb2 / cbz（PDF 2026-11-10 起单列，见 pdf）
   | 'vertical' // 竖排（双栏已于 2026-11-05 下放基础版，不再挂在这个能力上）
   /**
+   * 墨水屏模式（2026-12-09 从路线图转正）。
+   *
+   * 它不是主题：不新增色板，只把壳层与书页压成纯黑白、关掉动效/阴影/
+   * 模糊、封面与插图转灰。卖点在「少残影」，不在「多一套皮肤」。
+   */
+  | 'eink'
+  /**
    * 朗读 · 预生成（2026-11-14 分级）。
    *
    * 朗读本体已下放基础版：点一下就念、逐句高亮、自动翻页、导出本章音频
@@ -986,6 +993,17 @@ const CAP_TEXT: Record<Cap, Record<Locale, string>> = {
     es: 'Composición vertical',
     pt: 'Composição vertical',
   },
+  /* 墨水屏模式（2026-12-09）：卖的是一块更干净的屏，不是第五套皮肤。 */
+  eink: {
+    zh: '纯黑白、零动效：墨水屏上少残影，翻页不闪',
+    'zh-TW': '純黑白、零動效：墨水屏上少殘影，翻頁不閃',
+    en: 'Pure black and white, no motion: less ghosting, no page-turn flashing',
+    ja: '純白黒・動きなし：残像が減り、ページ切替でちらつかない',
+    de: 'Reines Schwarzweiß, keine Bewegung: weniger Nachzieher, kein Flackern',
+    fr: 'Noir et blanc pur, sans mouvement : moins de rémanence, pas de clignotement',
+    es: 'Blanco y negro puro, sin movimiento: menos estelas, sin parpadeos',
+    pt: 'Preto e branco puro, sem movimento: menos fantasmas, sem piscar',
+  },
   /* 2026-11-14 分级：朗读本体下放基础版，这道门只剩「整章预生成」。
      卖点句跟着改口径——被拦的用户点的是浮条上那颗「预生成」。 */
   tts: {
@@ -1161,6 +1179,9 @@ export const PLAN_TABLE: PlanRow[] = [
      2026-11-22 下放基础版：两边各挂一套引擎，不产生额外成本。 */
   row('parallel', 'yes', 'yes'),
   row('bookmap', 'yes', 'yes'),
+  /* 墨水屏模式 2026-12-09 从路线图转正：设置里一颗开关，壳层与书页一起
+     压成纯黑白、关掉动效/阴影/模糊，封面与插图转灰。 */
+  row('eink', 'no', 'yes', 'eink'),
   /* 漫画模式 2026-11-22 从路线图转正后**独立成段**（见下面 pdfOcr 之后的
      九行）。这里不再留一行「漫画模式」——九行才说得清它到底能做什么。 */
   /* ── 导入：书从哪儿来 ──
@@ -1281,24 +1302,23 @@ export const PLAN_TABLE: PlanRow[] = [
      再给它一个能力位只是摆样子。 */
   row('ttsOffline', 'no', 'yes'),
   /* ── 路线图（2026-11-11 起叫「探索中」，2026-11-21 改叫「路线图」） ──
-   * 四项都还没实现：两版都不打勾、不挂能力位，状态由段名说。
+   * 三项都还没实现：两版都不打勾、不挂能力位，状态由段名说。
    * 它们不进合计——图上的基础版与高级版项数只数打勾的行。
-   * 「复习」2026-11-21 已上线、「漫画」2026-11-22 从路线图转正，
-   * 两条都搬去上面的正式段，不再留在这里。 */
+   * 「复习」2026-11-21 已上线、「漫画」2026-11-22 从路线图转正、
+   * 「墨水屏」2026-12-09 从路线图转正，三条都搬去上面的正式段。 */
   row('pdfReflow', 'no', 'no'),
   row('transChapter', 'no', 'no'),
-  row('eink', 'no', 'no'),
   row('motion', 'no', 'no'),
 ];
 
 /**
  * 对照表底部的合计：各档打勾的项数。
  *
- * 商品图上写的「34 项 / 69 项」不是手工维护的数字——它就是这张表里
+ * 商品图上写的「34 项 / 70 项」不是手工维护的数字——它就是这张表里
  * `free === 'yes'` 与 `pro === 'yes'` 的行数。写死的话，下次加一行忘了改，
  * 弹层就会对外少报一项；这张表是用户决定要不要付钱的地方，数字得跟着表走。
  *
- * 「路线图」那五行两版都不打勾，所以天然不计入：不是特例，是同一条规则。
+ * 「路线图」那三行两版都不打勾，所以天然不计入：不是特例，是同一条规则。
  * 反过来说，哪天给路线图里的某项打了勾，它会自动进合计——这正是想要的。
  */
 export function planTotals(): { free: number; pro: number } {
@@ -1336,7 +1356,7 @@ export function unlockModeFor(format: BookFormat): 'pdf' | 'fullFormats' {
  * 切法每段只回答一个问题，段名压到 2–4 字：
  *   · 书架：书怎么管（信息与封面、归档、多分类，2026-11-26 独立）；
  *   · 阅读：基础版够不够用；
- *   · 排版：字怎么放（单双栏免费，竖排 / 并排 / 鸟瞰）；
+ *   · 排版：字怎么放（单双栏免费，竖排 / 并排 / 鸟瞰 / 墨水屏）；
  *   · 导入：书从哪儿来（更多格式 + 剪藏成书）；
  *   · PDF 阅读：PDF 怎么读、怎么拿出来；
  *   · 漫画：CBZ 怎么打开、怎么翻、怎么逐格看（2026-11-22 独立成段，九行）；
@@ -1346,7 +1366,7 @@ export function unlockModeFor(format: BookFormat): 'pdf' | 'fullFormats' {
  *   · 数据：找回某句话、把数据带走；
  *   · AI：划词、全书问答、伴读、补书目、知识库；
  *   · 听书：朗读、三台引擎、音色、语速、续听、缓存、预生成与离线书；
- *   · 路线图：还没实现的四项，两版都不打勾，只作为收尾。 */
+ *   · 路线图：还没实现的三项，两版都不打勾，只作为收尾。 */
 export interface PlanGroup {
   key: PlanGroupKey;
   /** 这一段包含哪些行，按表里的顺序 */
@@ -1377,7 +1397,7 @@ export const PLAN_GROUPS: PlanGroup[] = [
   },
   {
     key: 'layout',
-    rows: ['columns', 'vertical', 'parallel', 'bookmap'],
+    rows: ['columns', 'vertical', 'parallel', 'bookmap', 'eink'],
   },
   {
     key: 'import',
@@ -1446,6 +1466,6 @@ export const PLAN_GROUPS: PlanGroup[] = [
      「被拦时高亮」那一套。 */
   {
     key: 'roadmap',
-    rows: ['pdfReflow', 'transChapter', 'eink', 'motion'],
+    rows: ['pdfReflow', 'transChapter', 'motion'],
   },
 ];

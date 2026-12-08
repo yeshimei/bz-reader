@@ -147,8 +147,8 @@ describe('吸附动画', () => {
     expect(src).toContain("await this.#scrollToPage(clamped, 'page', true, this.#snapDuration)");
   });
 
-  it('animated 由翻页动画开关控制（默认关）', () => {
-    expect(host).toContain("if (prefs.pageAnimation) pag.setAttribute?.('animated', '')");
+  it('animated 由翻页动画开关控制（默认关，墨水屏强制关）', () => {
+    expect(host).toContain("if (eff.pageAnimation && !eff.eink) pag.setAttribute?.('animated', '')");
     expect(host).toContain("pag.removeAttribute?.('animated')");
   });
 });

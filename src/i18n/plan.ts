@@ -51,6 +51,8 @@ export type PlanKey =
   | 'vertical'
   | 'parallel'
   | 'bookmap'
+  /* 墨水屏（2026-12-09 从路线图转正）：排版段的最后一行。 */
+  | 'eink'
   /* ── 导入 ── */
   | 'formats'
   | 'clipEpub'
@@ -134,7 +136,6 @@ export type PlanKey =
   /* ── 路线图 ── */
   | 'pdfReflow'
   | 'transChapter'
-  | 'eink'
   | 'motion';
 
 /**

@@ -73,13 +73,13 @@ describe('对照表 · 朗读与听书段', () => {
     }
   });
 
-  it('排版段收四行：单双栏、竖排、并排、鸟瞰；漫画已单独成段', () => {
+  it('排版段收五行：单双栏、竖排、并排、鸟瞰、墨水屏；漫画已单独成段', () => {
     const layout = PLAN_GROUPS.find((g) => g.key === 'layout');
-    expect(layout?.rows).toEqual(['columns', 'vertical', 'parallel', 'bookmap']);
+    expect(layout?.rows).toEqual(['columns', 'vertical', 'parallel', 'bookmap', 'eink']);
   });
 
-  it('合计 34 / 69，全表 73 行', () => {
-    expect(planTotals()).toEqual({ free: 34, pro: 69 });
+  it('合计 34 / 70，全表 73 行', () => {
+    expect(planTotals()).toEqual({ free: 34, pro: 70 });
     expect(PLAN_TABLE).toHaveLength(73);
   });
 

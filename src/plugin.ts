@@ -55,6 +55,7 @@ import { releaseCovers } from './data/cover';
 import { activateLicense as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
+import { applyEinkMode, einkActive } from './shell/eink';
 import { refreshPatrons } from './data/patrons';
 import { currentAnnouncement, refreshBzrData } from './data/bzr-data';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
@@ -785,6 +786,8 @@ export function createPlugin(cfg: PluginConfig) {
           }
         }
       } finally {
+        /* 墨水屏是 body 级类名：插件卸了还留着，宿主会跟着一起变黑白 */
+        applyEinkMode(false);
         releaseCovers(); // 封面 objectURL 不释放会一直占着内存里的整张图
         /* 两个全局函数（createObjectURL / iframe.src）是我们改的，要还回去，
            否则禁用插件后它们还在收别的插件造的 Blob（P2-13） */
@@ -853,6 +856,9 @@ export function createPlugin(cfg: PluginConfig) {
     /* ── 壳层接线 ── */
 
     private injectShellSource(): void {
+      /* 墨水屏模式是 body 级的一层渲染约束（含更新日志 / 支持作者这些
+         挂在 body 上的弹窗），必须在任何壳层挂载之前先落到 body 上。 */
+      applyEinkMode(einkActive(this.currentPrefs()));
       setShellSource({
         app: this.app,
         repo: this.repo,
@@ -899,7 +905,11 @@ export function createPlugin(cfg: PluginConfig) {
         activate: (code) => this.activateLicense(code),
         clearLicense: () => {
           const had = clearLicense();
-          if (had) void this.flushCfg();
+          if (had) {
+            void this.flushCfg();
+            /* 降级后墨水屏必须立刻落回普通渲染（存着的开关还在） */
+            applyEinkMode(einkActive(this.currentPrefs()));
+          }
           notifyShell();
           return had;
         },
@@ -1352,6 +1362,7 @@ export function createPlugin(cfg: PluginConfig) {
         if (isMobileEnv()) data.prefsMobile = next;
         else data.prefsDesktop = next;
         this.store.touch();
+        applyEinkMode(einkActive(next));
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_READER)) {
           /* 必须是 instanceof：DeferredView 上没有 updatePrefs，强转会抛
              「is not a function」并中断整轮循环（后面的视图收不到新排版）。 */
@@ -1536,6 +1547,8 @@ export function createPlugin(cfg: PluginConfig) {
       const res = await applyLicense(code);
       if (res.ok) {
         await this.flushCfg();
+        /* 激活成功后立刻让存着的墨水屏开关生效，不用重开书架 */
+        applyEinkMode(einkActive(this.currentPrefs()));
         notifyShell();
       }
       return res;

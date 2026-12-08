@@ -122,7 +122,7 @@ describe('对照表 · 稿子与勾叉', () => {
     expect(PLAN_TABLE[kbAt]?.name).toBe('AI 知识库：增量阅读、知识输入、整理与输出的闭环');
     expect(PLAN_TABLE[kbAt + 1]?.key).toBe('tts');
     const layout = PLAN_GROUPS.find((g) => g.key === 'layout');
-    expect(layout?.rows).toEqual(['columns', 'vertical', 'parallel', 'bookmap']);
+    expect(layout?.rows).toEqual(['columns', 'vertical', 'parallel', 'bookmap', 'eink']);
   });
 });
 

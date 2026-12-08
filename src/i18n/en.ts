@@ -576,6 +576,7 @@ export const EN: Record<MsgKey, string> = {
   'settings.grp.ui': 'Interface',
   'settings.grp.layout': 'Layout',
   'settings.grp.look': 'Appearance',
+  'settings.grp.eink': 'E Ink',
   'settings.grp.header': 'Reader toolbar',
   'settings.grp.tts': 'Read aloud',
   'settings.grp.marks': 'Highlights',
@@ -628,6 +629,10 @@ export const EN: Record<MsgKey, string> = {
 
   /* ── Settings: appearance ───────────────────────────────── */
   'settings.accent': 'Accent',
+  'settings.eink': 'E Ink mode',
+  'settings.eink.hint': 'Pure black and white, no animation or shadows. Covers and images turn grayscale; accents become black or white.',
+  'settings.eink.on': 'On',
+  'settings.eink.off': 'Off',
   'settings.chapterLabel': 'Chapter name',
   'settings.pageLabel': 'Page numbers',
   'settings.pageLabel.off': 'Off',

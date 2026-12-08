@@ -16,6 +16,7 @@ import { normalizePath } from 'obsidian';
 import { notify } from '../../core/notice';
 import type { EngineMeta } from '../../data/book-meta';
 import { collectPdfBacklinks, invalidatePdfBacklinks, pdfBacklinkHits } from '../../data/pdf-backlink';
+import { can } from '../../data/entitlement';
 import { pdfDisplayLabel } from '../../data/pdf-link';
 import type { ReaderPrefs } from '../../data/prefs';
 import { t } from '../../i18n';
@@ -119,7 +120,9 @@ export class PdfEngineHost implements ReaderEngine {
         zoom: this.prefs?.pdfZoom ?? 'auto',
         annots: this.prefs?.pdfAnnots !== false,
         backlinks: this.prefs?.pdfBacklinks === true,
-        dark: this.prefs?.pdfDark ?? 'auto',
+        /* 墨水屏（2026-12-09）：反色只会多一层灰、多一次整页重绘，
+           强制关掉；PDF 页本身保持原样。 */
+        dark: this.prefs?.eink === true && can('eink') ? 'off' : (this.prefs?.pdfDark ?? 'auto'),
         dim: this.prefs?.pdfDarkDim ?? 100,
       }),
       /* 缩略图拖到笔记：引擎只给「这条链接长什么样」，怎么显示由设置决定 */

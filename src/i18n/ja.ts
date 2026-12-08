@@ -543,6 +543,7 @@ export const JA: Record<MsgKey, string> = {
   'settings.grp.ui': '表示',
   'settings.grp.layout': '組版',
   'settings.grp.look': '外観',
+  'settings.grp.eink': 'E Ink',
   'settings.grp.header': 'リーダーのツールバー',
   'settings.grp.tts': '読み上げ',
   'settings.grp.marks': 'ハイライト',
@@ -588,6 +589,10 @@ export const JA: Record<MsgKey, string> = {
 
   /* ── 設定：外観 ─────────────────────────────────────────── */
   'settings.accent': 'アクセント色',
+  'settings.eink': 'E Ink モード',
+  'settings.eink.hint': '純白黒・アニメーションなし・影なし。表紙と挿絵はグレースケール、アクセント色は白黒になります。',
+  'settings.eink.on': 'オン',
+  'settings.eink.off': 'オフ',
   'settings.chapterLabel': '章名',
   'settings.pageLabel': 'ページ番号',
   'settings.pageLabel.off': 'オフ',

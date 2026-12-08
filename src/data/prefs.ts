@@ -93,6 +93,14 @@ export interface ReaderPrefs {
   accent: AccentName;
   /** 排版方向。竖排只影响书页内容，界面照旧横排 */
   layout: LayoutMode;
+  /**
+   * 墨水屏模式（2026-12-09，高级版）。
+   *
+   * 不是第五套皮肤：界面仍跟随宿主明暗，只是把颜色压成纯黑纯白、
+   * 关掉全部动效/阴影/模糊，并把封面与插图转灰。目标只有一个——
+   * 让墨水屏少残影、少全屏刷新，黑字更实。
+   */
+  eink: boolean;
   /** 分页栏数。竖排时引擎强制单栏（竖排双栏的扫描顺序没人看得懂） */
   columns: ColumnCount;
   /**
@@ -302,6 +310,8 @@ export const DEFAULT_PREFS: ReaderPrefs = {
   align: 'justify',
   accent: 'copper',
   layout: 'horizontal',
+  /* 墨水屏默认关：普通屏幕上纯黑白 + 零动效只会显得简陋 */
+  eink: false,
   columns: 1,
   footnote: 'popup',
   ttsRate: 1,
@@ -550,6 +560,8 @@ export function normalizePrefs(raw: unknown): ReaderPrefs {
     align: p.align === 'left' ? 'left' : 'justify',
     accent,
     layout: p.layout === 'vertical' ? 'vertical' : 'horizontal',
+    /* 墨水屏：只认显式 true——新默认是关，老数据里没有这一项也是关 */
+    eink: p.eink === true,
     columns: p.columns === 2 ? 2 : 1,
     footnote: p.footnote === 'jump' ? 'jump' : 'popup',
     ttsRate: Math.round(clamp(p.ttsRate, TTS_RATE_RANGE.min, TTS_RATE_RANGE.max, DEFAULT_PREFS.ttsRate) * 10) / 10,
@@ -645,7 +657,10 @@ function exportScaleOf(value: unknown): number {
  *
  * 只改「实际生效的值」，不动用户存下来的偏好——到期降级后重新激活，
  * 原来的竖排会自动回来，不用再设一次。
+ *
+ * 墨水屏模式（2026-12-09）同属高级版：到期后落回普通渲染，设置里的
+ * 开关与偏好原样保留，续费后自动恢复。
  */
 export function gatedPrefs(p: ReaderPrefs, unlocked: boolean): ReaderPrefs {
-  return unlocked ? p : { ...p, layout: 'horizontal' };
+  return unlocked ? p : { ...p, layout: 'horizontal', eink: false };
 }

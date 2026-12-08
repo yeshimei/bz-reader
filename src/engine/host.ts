@@ -1888,7 +1888,7 @@ export class EngineHost {
          属性在时才走动画，且所有 `smooth` 的翻页（点击 next/prev、松手吸附）
          共用它；关掉后一律瞬时到位。按住拖动不受影响——touchmove 直接
          scrollBy 改 containerPosition，不经过 #scrollTo 的动画分支。 */
-      if (prefs.pageAnimation) pag.setAttribute?.('animated', '');
+      if (eff.pageAnimation && !eff.eink) pag.setAttribute?.('animated', '');
       else pag.removeAttribute?.('animated');
       const cols = String(eff.columns);
       pag.setCssProps?.({ '--_column-count': cols });

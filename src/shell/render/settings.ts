@@ -16,7 +16,7 @@
  *
  * 2026-12-02 折叠化（原型见 bz-private/settings-redesign 的 v4）：
  *   · 两列列流与顶部胶囊索引一起退场，改成**一列折叠组**；组头一行交代
- *     「图标 · 组名 · 当前值 · 项数 · 箭头」，收起时整页只剩十四行；
+ *     「图标 · 组名 · 当前值 · 项数 · 箭头」，收起时整页只剩十五行；
  *   · 关于条改成品牌头：铜底书页图标 + bz Reader + 版本 + 授权徽章 +
  *     五个出口（原先是「关于」两个字的标题 + 一串文字链接）；
  *   · 展开状态记在模块级 FOLD_OPEN：改任一设置都会整页 repaint，状态
@@ -199,6 +199,7 @@ const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
   ui: 'theme',
   layout: 'read',
   look: 'sparkle',
+  eink: 'eink',
   marks: 'pen',
   data: 'folder',
   pdf: 'note',
@@ -220,7 +221,7 @@ const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
  * 理由：改任一设置都会 repaint() 整页重绘，状态若挂在 DOM 上会被一起
  * 冲掉——用户刚点开一组、改个开关，整页又全收起来了。
  *
- * **默认全收起**：设置项多，一屏先看 14 个组名比先看一堵墙好。
+ * **默认全收起**：设置项多，一屏先看 15 个组名比先看一堵墙好。
  */
 export const FOLD_OPEN = new Set<string>();
 
@@ -538,7 +539,10 @@ export function viewSettings(v: SettingsView): string {
   const lookGrp = grp(
     'look',
     t('settings.grp.look'),
-    `<div class="bzs-setrow is-stack"><label>${t('settings.accent')}</label><div class="bzs-seg bzs-seg-wrap">${accentBtns}</div></div>
+    /* 墨水屏模式已独立成组（2026-12-09）。它打开后强调色不再生效
+       （书页与壳层都按到墨色），所以本组仍先收起那一行，免得留一个
+       「选了没反应」的假开关；关掉即恢复。 */
+    `${p.eink === true ? '' : `<div class="bzs-setrow is-stack"><label>${t('settings.accent')}</label><div class="bzs-seg bzs-seg-wrap">${accentBtns}</div></div>`}
       <div class="bzs-setrow"><label>${t('settings.toolbarStyle')}</label>${toolbarStyleBtns}</div>
       ${tbBlock}
       <div class="bzs-setrow"><label>${t('settings.pageLabel')}</label>${pageLabelBtns}</div>
@@ -552,7 +556,17 @@ export function viewSettings(v: SettingsView): string {
         ],
         p.footnote,
       )}</div>`,
-    { summary: accentLabel(p.accent) },
+    { summary: p.eink === true ? '' : accentLabel(p.accent) },
+  );
+
+  /* 墨水屏单独成组（2026-12-09）：它是整套渲染约束，不是强调色旁边的
+     又一颗附属开关。组里只放开关和一句边界说明，收起时摘要报开 / 关。 */
+  const einkGrp = grp(
+    'eink',
+    t('settings.grp.eink'),
+    `${prefToggle('eink', p.eink === true, t('settings.eink'))}
+      <div class="bzs-mini" style="margin-top:2px">${t('settings.eink.hint')}</div>`,
+    { summary: p.eink === true ? t('settings.eink.on') : t('settings.eink.off') },
   );
 
   /* 标注组只剩能动手的三项：画笔、导出目录、带想法。「摘录链接」那一行没有
@@ -1504,12 +1518,12 @@ export function viewSettings(v: SettingsView): string {
         summary: t('settings.fold.items', { n: String(v.hotkeys.length) }),
       });
 
-  /* 单列折叠（2026-12-02）：原来是「两条列流 + 顶部胶囊索引」——14 个组
+  /* 单列折叠（2026-12-02）：原来是「两条列流 + 顶部胶囊索引」——15 个组
      各占一屏，索引条自己又长得像第二排页签。现在改成一列折叠组：组头一行
      交代「叫什么、现在是什么值、有几项」，点开才铺内容；组与组之间只隔
      8px，一屏能扫完所有组名。
      顺序沿用原型 v4：本机怎么显示 → 读什么格式 → 接什么服务 → 页尾杂项。 */
-  const folds = `${languageGrp}${layoutGrp}${lookGrp}${marksGrp}${dataGrp}${pdfGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${licGrp}${headerGrp}${keysGrp}`;
+  const folds = `${languageGrp}${layoutGrp}${lookGrp}${einkGrp}${marksGrp}${dataGrp}${pdfGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${licGrp}${headerGrp}${keysGrp}`;
 
   return `<div class="bzs-set-page">${aboutBar(v.version || '', paid, ent.patron, ent.name)}<div class="bzs-set-folds">${folds}</div></div>`;
 }

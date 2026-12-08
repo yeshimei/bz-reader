@@ -1,0 +1,323 @@
+/* ==========================================================
+   墨水屏模式（2026-12-09，高级版）
+
+   设置里一颗开关，落在 body 的 .bzr-eink 上（见 shell/eink.ts）。
+   它不是第五套皮肤：底色与字色仍跟随宿主明暗，只把颜色压成
+   纯黑纯白、关掉全部动效 / 阴影 / 模糊，封面与插图转灰。
+
+   三条原则：
+     1. 只用实色：不用半透明叠色、不用渐变、不用 color-mix 跟宿主混，
+        墨水屏的抖动会把它们画成噪点；
+     2. 层次靠 1px 实线，不靠阴影；
+     3. 所有动效归零：过渡、关键帧、背景模糊一律关掉，
+        少一次局部刷新就少一次残影。
+
+   选择器以 body. 开头，构建时原样保留（见 esbuild.config.mjs）；
+   壳层、弹窗、遮罩一处收口，不在每个视图里各挂一个类。
+   ========================================================== */
+
+/* ── 壳层令牌：浅色宿主 ──
+   纯白底、纯黑字；中间色只留三档实灰，给次要文字与 1px 线。 */
+body.bzr-eink .bzs-shell {
+  --bg: #ffffff;
+  --bg-2: #f6f6f6;
+  --bg-3: #ededed;
+  --glass: #ffffff;
+  --glass-line: #666666;
+  --surface: #f6f6f6;
+  --surface-2: #e8e8e8;
+  --sunken: #f2f2f2;
+  --line: #666666;
+  --line-2: #000000;
+  --t1: #000000;
+  --t2: #333333;
+  --t3: #555555;
+  --ink: #000000;
+  --ink-2: #333333;
+
+  --copper: #000000;
+  --copper-soft: #e0e0e0;
+  --copper-line: #000000;
+  --copper-2: #000000;
+  --copper-3: #777777;
+  --vermilion: #000000;
+
+  /* 阴影全部失效：--shadow 被下面那条「效果清零」直接盖掉也不可惜，
+     这里仍写明 none，读代码的人不用去猜 */
+  --shadow: none;
+  --shadow-lg: none;
+  --overlay: rgba(0, 0, 0, .55);
+
+  /* 旧面板（导入 / 统计 / 跨书搜索）的 --bzr-* 令牌 */
+  --bzr-surface-0: #ffffff;
+  --bzr-surface-1: #ffffff;
+  --bzr-surface-2: #f6f6f6;
+  --bzr-surface-3: #ffffff;
+  --bzr-surface-4: #ffffff;
+  --bzr-surface-sunken: #f2f2f2;
+  --bzr-surface-hover: #e8e8e8;
+  --bzr-surface-active: #dcdcdc;
+  --bzr-text-1: #000000;
+  --bzr-text-2: #333333;
+  --bzr-text-3: #555555;
+  --bzr-text-invert: #ffffff;
+  --bzr-brand: #000000;
+  --bzr-brand-hover: #000000;
+  --bzr-brand-soft: #e0e0e0;
+  --bzr-on-brand: #ffffff;
+  --bzr-success: #000000;
+  --bzr-warning: #000000;
+  --bzr-danger: #000000;
+  --bzr-on-danger: #ffffff;
+  --bzr-info: #000000;
+  --bzr-border: #666666;
+  --bzr-border-strong: #000000;
+  --bzr-border-hover: #000000;
+  --bzr-track: #000000;
+  --bzr-thumb: #000000;
+  --bzr-thumb-soft: #666666;
+  --bzr-code-bg: #ededed;
+  --bzr-mark-bg: #d0d0d0;
+  --bzr-star: #000000;
+
+  /* 对照表：高级版那一列铺淡灰、列头反白 */
+  --plan-tint: #ededed;
+  --plan-head-bg: #000000;
+  --plan-head-fg: #ffffff;
+  --plan-head-sub: #dddddd;
+}
+
+/* ── 壳层令牌：深色宿主 ──
+   仍是纯黑白，只是反相；不沿用宿主那一套半透明分隔线。 */
+body.theme-dark.bzr-eink .bzs-shell {
+  --bg: #000000;
+  --bg-2: #0a0a0a;
+  --bg-3: #141414;
+  --glass: #000000;
+  --glass-line: #999999;
+  --surface: #0a0a0a;
+  --surface-2: #1c1c1c;
+  --sunken: #000000;
+  --line: #999999;
+  --line-2: #ffffff;
+  --t1: #ffffff;
+  --t2: #cccccc;
+  --t3: #999999;
+  --ink: #ffffff;
+  --ink-2: #cccccc;
+
+  --copper: #ffffff;
+  --copper-soft: #333333;
+  --copper-line: #ffffff;
+  --copper-2: #ffffff;
+  --copper-3: #aaaaaa;
+  --vermilion: #ffffff;
+
+  --overlay: rgba(0, 0, 0, .7);
+
+  --bzr-surface-0: #000000;
+  --bzr-surface-1: #000000;
+  --bzr-surface-2: #0a0a0a;
+  --bzr-surface-3: #000000;
+  --bzr-surface-4: #0a0a0a;
+  --bzr-surface-sunken: #000000;
+  --bzr-surface-hover: #1c1c1c;
+  --bzr-surface-active: #2a2a2a;
+  --bzr-text-1: #ffffff;
+  --bzr-text-2: #cccccc;
+  --bzr-text-3: #999999;
+  --bzr-text-invert: #000000;
+  --bzr-brand: #ffffff;
+  --bzr-brand-hover: #ffffff;
+  --bzr-brand-soft: #333333;
+  --bzr-on-brand: #000000;
+  --bzr-success: #ffffff;
+  --bzr-warning: #ffffff;
+  --bzr-danger: #ffffff;
+  --bzr-on-danger: #000000;
+  --bzr-info: #ffffff;
+  --bzr-border: #999999;
+  --bzr-border-strong: #ffffff;
+  --bzr-border-hover: #ffffff;
+  --bzr-track: #ffffff;
+  --bzr-thumb: #ffffff;
+  --bzr-thumb-soft: #999999;
+  --bzr-code-bg: #1a1a1a;
+  --bzr-mark-bg: #444444;
+  --bzr-star: #ffffff;
+
+  --plan-tint: #161616;
+  --plan-head-bg: #ffffff;
+  --plan-head-fg: #000000;
+  --plan-head-sub: #333333;
+}
+
+/* 强调色档位在 tokens.css 里按 data-bzaccent 覆盖 --copper；
+   墨水屏下所有档位都归到墨色，这里统一压掉（含深色宿主那一套）。 */
+body.bzr-eink .bzs-shell[data-bzaccent] {
+  --copper: #000000;
+  --copper-soft: #e0e0e0;
+  --copper-line: #000000;
+  --copper-2: #000000;
+  --copper-3: #777777;
+}
+
+body.theme-dark.bzr-eink .bzs-shell[data-bzaccent] {
+  --copper: #ffffff;
+  --copper-soft: #333333;
+  --copper-line: #ffffff;
+  --copper-2: #ffffff;
+  --copper-3: #aaaaaa;
+}
+
+/* ── 效果清零 ──
+   动画、过渡、阴影、文字阴影、背景模糊：全部关掉。墨水屏上每一次
+   渐变重绘都换来一次残影，0.35s 的整屏淡入更是灾难。
+
+   Obsidian 上架规范不许用 important；这里照 tokens.css 里
+   prefers-reduced-motion 那套办法，用 `html … [class][class]` 把权重
+   抬到 0,4+ ——散在各文件里的动画声明最高也就 0,2,0，压得住。 */
+html body.bzr-eink .bzs-shell[class][class],
+html body.bzr-eink .bzs-shell[class][class] *[class],
+html body.bzr-eink .bzs-shell[class][class] *[class]::before,
+html body.bzr-eink .bzs-shell[class][class] *[class]::after,
+html body.bzr-eink .bzr-overlay-popup[class][class],
+html body.bzr-eink .bzr-overlay-popup[class][class] *[class],
+html body.bzr-eink .bzr-overlay-popup[class][class] *[class]::before,
+html body.bzr-eink .bzr-overlay-popup[class][class] *[class]::after,
+html body.bzr-eink .bzs-chgn-dialog[class][class],
+html body.bzr-eink .bzs-chgn-dialog[class][class] *[class],
+html body.bzr-eink .bzs-chgn-dialog[class][class] *[class]::before,
+html body.bzr-eink .bzs-chgn-dialog[class][class] *[class]::after,
+html body.bzr-eink .bzs-sup-dialog[class][class],
+html body.bzr-eink .bzs-sup-dialog[class][class] *[class],
+html body.bzr-eink .bzs-sup-dialog[class][class] *[class]::before,
+html body.bzr-eink .bzs-sup-dialog[class][class] *[class]::after,
+html body.bzr-eink .bzs-ann-dialog[class][class],
+html body.bzr-eink .bzs-ann-dialog[class][class] *[class],
+html body.bzr-eink .bzs-ann-dialog[class][class] *[class]::before,
+html body.bzr-eink .bzs-ann-dialog[class][class] *[class]::after {
+  animation: none;
+  transition: none;
+  box-shadow: none;
+  text-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 阴影关掉之后焦点环会一起消失：用 2px 实线补回来 */
+body.bzr-eink .bzs-shell button:focus-visible,
+body.bzr-eink .bzs-shell [href]:focus-visible,
+body.bzr-eink .bzs-shell input:focus-visible,
+body.bzr-eink .bzs-shell select:focus-visible,
+body.bzr-eink .bzs-shell textarea:focus-visible {
+  outline: 2px solid var(--t1);
+  outline-offset: 2px;
+}
+
+/* ── 图像 ──
+   彩色封面在墨水屏上是一团抖动噪点：统一转灰并提一点对比。
+   只碰封面与插图，UI 图标是 SVG 遮罩，不动。 */
+body.bzr-eink .bzs-covimg,
+body.bzr-eink .bzs-cov img {
+  filter: grayscale(1) contrast(1.08);
+}
+
+/* 占位封面的渐变底是行内样式，CSS 覆盖不到；不强行改——
+   真封面是 <img>，已经在上面转灰了。 */
+
+/* ── 弹层遮罩 ──
+   毛玻璃在墨水屏上只会拖影；压成一块实色半透明遮罩（合成后仍是实灰）。 */
+html body.bzr-eink .bzr-overlay-mask[class] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(0, 0, 0, .55);
+}
+
+html body.theme-dark.bzr-eink .bzr-overlay-mask[class] {
+  background: rgba(0, 0, 0, .7);
+}
+
+/* ── 挂在 body 上的三个弹窗 ──
+   更新日志 / 支持作者 / 公告都不在 .bzs-shell 里，各自一组局部令牌，
+   这里直接把它们也压成纯黑白。 */
+body.bzr-eink .bzs-chgn,
+body.bzr-eink .bzs-chgn-m {
+  --chg-accent: #000000;
+  --chg-accent-soft: #e0e0e0;
+  --chg-panel: #ffffff;
+  --chg-ink: #000000;
+  --chg-ink-2: #333333;
+  --chg-ink-3: #555555;
+  --chg-line: #666666;
+  --chg-line-soft: #999999;
+}
+
+body.theme-dark.bzr-eink .bzs-chgn,
+body.theme-dark.bzr-eink .bzs-chgn-m {
+  --chg-accent: #ffffff;
+  --chg-accent-soft: #333333;
+  --chg-panel: #000000;
+  --chg-ink: #ffffff;
+  --chg-ink-2: #cccccc;
+  --chg-ink-3: #999999;
+  --chg-line: #999999;
+  --chg-line-soft: #555555;
+}
+
+body.bzr-eink .bzs-sup,
+body.bzr-eink .bzs-sup-dialog {
+  --sup-accent: #000000;
+  --sup-accent-soft: #e0e0e0;
+  --sup-panel: #ffffff;
+  --sup-ink: #000000;
+  --sup-ink-2: #333333;
+  --sup-ink-3: #555555;
+  --sup-line: #666666;
+  --sup-line-soft: #999999;
+}
+
+body.theme-dark.bzr-eink .bzs-sup,
+body.theme-dark.bzr-eink .bzs-sup-dialog {
+  --sup-accent: #ffffff;
+  --sup-accent-soft: #333333;
+  --sup-panel: #000000;
+  --sup-ink: #ffffff;
+  --sup-ink-2: #cccccc;
+  --sup-ink-3: #999999;
+  --sup-line: #999999;
+  --sup-line-soft: #555555;
+}
+
+body.bzr-eink .bzs-ann,
+body.bzr-eink .bzs-ann-dialog {
+  --ann-accent: #000000;
+  --ann-panel: #ffffff;
+  --ann-ink: #000000;
+  --ann-ink-2: #333333;
+  --ann-line: #666666;
+  --ann-soft: #ededed;
+}
+
+body.theme-dark.bzr-eink .bzs-ann,
+body.theme-dark.bzr-eink .bzs-ann-dialog {
+  --ann-accent: #ffffff;
+  --ann-panel: #000000;
+  --ann-ink: #ffffff;
+  --ann-ink-2: #cccccc;
+  --ann-line: #999999;
+  --ann-soft: #1a1a1a;
+}
+
+/* 更新提示条在壳层里，但它的淡底是强调色混出来的：压成实灰更干净 */
+body.bzr-eink .bzs-updbar {
+  --upd-accent: #000000;
+  background: #ededed;
+  border-bottom-color: #666666;
+}
+
+body.theme-dark.bzr-eink .bzs-updbar {
+  --upd-accent: #ffffff;
+  background: #141414;
+  border-bottom-color: #999999;
+}

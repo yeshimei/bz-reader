@@ -542,6 +542,7 @@ export const ZH_TW: Record<MsgKey, string> = {
   'settings.grp.ui': '介面',
   'settings.grp.layout': '版式',
   'settings.grp.look': '外觀',
+  'settings.grp.eink': '墨水屏',
   'settings.grp.header': '閱讀頁圖示',
   'settings.grp.tts': '朗讀',
   'settings.grp.marks': '標註',
@@ -587,6 +588,10 @@ export const ZH_TW: Record<MsgKey, string> = {
 
   /* ── 設定頁：外觀 ────────────────────────────────────────── */
   'settings.accent': '強調色',
+  'settings.eink': '墨水屏模式',
+  'settings.eink.hint': '純黑白、零動效、零陰影；封面與插圖轉灰，強調色統一為黑白。',
+  'settings.eink.on': '開',
+  'settings.eink.off': '關',
   'settings.chapterLabel': '章節名',
   'settings.pageLabel': '閱讀頁頁碼',
   'settings.pageLabel.off': '關',
