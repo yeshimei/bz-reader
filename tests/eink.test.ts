@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { installDomStub } from './helpers/dom-stub';
 import { DEFAULT_PREFS, gatedPrefs, normalizePrefs } from '../src/data/prefs';
 import { DEFAULT_SETTINGS } from '../src/data/settings';
@@ -131,5 +132,27 @@ describe('设置页 · 墨水屏分组', () => {
     expect(groupOf(settingsHtml(true), 'eink')).toContain('bzs-foldsum">开</span>');
     expect(groupOf(settingsHtml(false), 'eink')).toContain('bzs-foldsum">关</span>');
     expect(groupOf(settingsHtml(false), 'eink')).toContain('零动效');
+  });
+});
+
+describe('墨水屏 · 划词工具条样式', () => {
+  const css = readFileSync(new URL('../src/shell/styles/eink.css', import.meta.url), 'utf8');
+
+  it('覆盖壳层之外的划词条与「⋯」菜单', () => {
+    for (const selector of ['.bzs-selbar[class]', '.bzs-tb[class]', '.bzs-tb-more[class]']) {
+      expect(css, selector).toContain(selector);
+    }
+    /* 构建会给非 body 开头的选择器补 `.bzs-shell `；写成 html body… 必失效 */
+    expect(css).not.toMatch(/^html /m);
+  });
+
+  it('色点转灰、悬停不放大，选中环只用黑白', () => {
+    expect(css).toContain('filter: grayscale(1) contrast(1.25)');
+    expect(css).toContain('transform: none');
+    expect(css).toContain('0 0 0 2.5px #ffffff, 0 0 0 4px #000000');
+  });
+
+  it('仍然没有 !important', () => {
+    expect(css).not.toMatch(/!\s*important/);
   });
 });
