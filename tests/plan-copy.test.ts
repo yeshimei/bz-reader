@@ -140,8 +140,7 @@ describe('对照表 · 十三段分组', () => {
       'stats',
       'data',
       'ai',
-      'voice',
-      'roadmap',
+      'voice'
     ]);
   });
 });

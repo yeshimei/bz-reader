@@ -43,8 +43,7 @@ describe('对照表 · 朗读与听书段', () => {
       'stats',
       'data',
       'ai',
-      'voice',
-      'roadmap',
+      'voice'
     ]);
     const g = PLAN_GROUPS.find((x) => x.key === 'voice');
     expect(g?.rows).toEqual([...FREE_ROWS, ...PAID_ROWS]);
@@ -78,9 +77,9 @@ describe('对照表 · 朗读与听书段', () => {
     expect(layout?.rows).toEqual(['columns', 'vertical', 'parallel', 'bookmap', 'eink']);
   });
 
-  it('合计 34 / 70，全表 73 行', () => {
-    expect(planTotals()).toEqual({ free: 34, pro: 70 });
-    expect(PLAN_TABLE).toHaveLength(73);
+  it('合计 38 / 74，全表 74 行', () => {
+    expect(planTotals()).toEqual({ free: 38, pro: 74 });
+    expect(PLAN_TABLE).toHaveLength(74);
   });
 
   it('导出本章音频不上表：功能照旧，只是不列在对比里', () => {

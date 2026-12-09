@@ -60,43 +60,80 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 
 | Categoría | Función | Base | Pro |
 |---|:---|:---:|:---:|
-| **Lectura y estantería** | EPUB / TXT listos para leer | ✓ | ✓ |
-|  | Una o dos columnas | ✓ | ✓ |
+| **Estante** | Información y portada: editar, cambiar, restaurar | ✓ | ✓ |
+|  | Archivo: fuera del estante, datos intactos | ✓ | ✓ |
+|  | Varias categorías: un libro, varios estantes | ✓ | ✓ |
+| **Lectura** | EPUB / TXT listos para leer | ✓ | ✓ |
+|  | Mantener la pantalla encendida al leer | ✓ | ✓ |
 |  | Índice, marcadores, cuatro colores de subrayado y notas | ✓ | ✓ |
-|  | Búsqueda dentro del libro | ✓ | ✓ |
-|  | Volver a la posición anterior: un toque tras cualquier salto | ✓ | ✓ |
-|  | Notas al pie en ventana: sin salir de la página | ✓ | ✓ |
+|  | Barra de selección: reordena y oculta botones | ✓ | ✓ |
+|  | Subrayado automático: suelta la selección y queda marcada | ✓ | ✓ |
 |  | Imágenes de tarjetas de cita | ✓ | ✓ |
-|  | Gestión de categorías | ✓ | ✓ |
-| **Formatos y exportación** | Familia Kindle (MOBI / AZW3), FB2, cómics en CBZ, PDF | — | ✓ |
-|  | Subrayados como wikienlaces: volver al texto desde la nota | — | ✓ |
-|  | Pestaña Citas: qué notas citan este libro | — | ✓ |
-|  | Exportar todos los extractos, cada uno con un wikienlace | — | ✓ |
-| **Lectura de PDF** | Abrir un PDF: zoom, rotación, una o dos páginas, desplazamiento; vista por libro | — | ✓ |
+|  | Cuatro estilos de tarjeta: clásico, carta, noche, film | ✓ | ✓ |
+|  | Visor de imágenes: zoom, arrastrar, pasar | ✓ | ✓ |
+|  | Modo inmersivo: ocultar las barras superior e inferior | ✓ | ✓ |
+|  | Número de página y capítulo, siempre visibles | ✓ | ✓ |
+|  | Búsqueda dentro del libro | ✓ | ✓ |
+|  | Historial: un toque para volver a donde estaba | ✓ | ✓ |
+|  | Notas al pie en ventana: sin salir de la página | ✓ | ✓ |
+|  | Categorías: crea las tuyas y ordena tus libros | ✓ | ✓ |
+| **Diseño** | Una o dos columnas | ✓ | ✓ |
+|  | Composición vertical: EPUB / TXT | — | ✓ |
+|  | En paralelo: dos libros, párrafos sincronizados | ✓ | ✓ |
+|  | Vista general: subrayados por capítulo, resumen en una línea | ✓ | ✓ |
+|  | E Ink: blanco y negro más nítido, sin parpadeo al pasar página | — | ✓ |
+| **Importar** | Familia Kindle (MOBI / AZW3), FB2, cómics en CBZ, PDF | — | ✓ |
+|  | Clipbook a EPUB: encuaderna los artículos recortados en un EPUB | ✓ | ✓ |
+| **Lectura de PDF** | Leer un PDF: zoom, rotación, una o dos páginas, desplazamiento | — | ✓ |
 |  | Miniaturas: encontrar una página en un libro largo | — | ✓ |
-|  | Copiar enlaces de página: página / vista / incrustación / anotación | — | ✓ |
-|  | Retroenlaces de esta página y anotaciones del archivo | — | ✓ |
+|  | Copiar enlaces de página: página, vista, incrustación, anotación | — | ✓ |
+|  | Retroenlaces: las notas que citan esta página se muestran en ella | — | ✓ |
+|  | Anotaciones del archivo: leer lo que otros marcaron | — | ✓ |
 |  | Exportar una página como imagen | — | ✓ |
-|  | OCR de páginas escaneadas: seleccionarlas, buscarlas y resaltarlas como texto | — | ✓ |
-| **Estadísticas y búsqueda** | Panel de datos: tiempo, tendencias, ritmo, detalle por libro | — | ✓ |
+|  | Zona a imagen: enmarcar un área como tarjeta | — | ✓ |
+|  | OCR: seleccionar, buscar y subrayar como texto | — | ✓ |
+| **Manga** | CBZ y carpetas, abrir y leer directamente | — | ✓ |
+|  | Sigue automáticamente la dirección de lectura de ComicInfo | — | ✓ |
+|  | Derecha a izquierda / izquierda a derecha | — | ✓ |
+|  | Página simple / doble, dobles páginas divididas y unidas automáticamente | — | ✓ |
+|  | Una página por pantalla / continuo / tira vertical | — | ✓ |
+|  | Viñeta a viñeta: división automática, sin spoilers | — | ✓ |
+|  | Seis modos de ajuste, zoom y arrastre | — | ✓ |
+|  | Recortar márgenes, ajuste de tono en un toque | — | ✓ |
+|  | Miniaturas, retoma donde lo dejaste | — | ✓ |
+| **Notas y exportación** | Subrayados como wikienlaces: volver al texto desde la nota | — | ✓ |
+|  | Pestaña Citas: qué notas citan este libro | — | ✓ |
+|  | Exportar todos los extractos, cada uno con un wikienlace | ✓ | ✓ |
+|  | Registro de lectura: tiempo por capítulo y relecturas | ✓ | ✓ |
+|  | Plantillas de exportación: cuatro ajustes + multilínea | ✓ | ✓ |
+| **Repaso** | Repaso: releer completo, tarjetas y preguntas con IA | ✓ | ✓ |
+|  | Pestaña Repaso: elegir, crear tarjetas y repasar en un solo lugar | ✓ | ✓ |
+|  | Elegir entre subrayados: pasar los del libro a la IA | ✓ | ✓ |
+|  | Tarjetas por capítulo: la IA lee el texto y elige lo clave | ✓ | ✓ |
+|  | Ya en repaso: marcado en el subrayado, sin duplicar | ✓ | ✓ |
+| **Estadísticas** | Estadísticas: ritmo, tendencias, categorías e insignias | — | ✓ |
+|  | Objetivo diario y racha | — | ✓ |
 |  | Póster de lectura: resumen anual e imagen larga | — | ✓ |
-|  | Búsqueda en toda la biblioteca, texto de PDF incluido | — | ✓ |
-| **IA** | IA: explicar, traducir, resumir y repreguntar — sobre una selección | — | ✓ |
+|  | Póster semanal: una semana en una imagen | — | ✓ |
+| **Datos** | Búsqueda en toda la biblioteca, texto de PDF incluido | — | ✓ |
+|  | Búsqueda semántica: por significado, este libro o el estante | — | ✓ |
+|  | Copia y restauración: llévate todos tus datos | ✓ | ✓ |
+| **IA** | IA: explicar, traducir y resumir — sobre una selección | ✓ | ✓ |
+|  | Pregunta IA de seguimiento: seguir sobre este pasaje | — | ✓ |
 |  | Preguntas IA sobre todo el libro: subrayados, texto de la página, capturas y notas como base | — | ✓ |
 |  | Las conversaciones de IA se guardan y se pueden exportar a una nota | — | ✓ |
 |  | Compañero IA: pregunta mientras lees, guía por capítulo | — | ✓ |
+|  | Datos del libro con IA: descripción y categorías | ✓ | ✓ |
 |  | Base de conocimiento IA: lectura incremental, entrada de conocimiento y un ciclo hasta la salida | — | ✓ |
-| **Avanzado** | Composición vertical: EPUB / TXT | — | ✓ |
-|  | Lectura en voz alta: EPUB, TXT y PDF, pasa de página sola | — | ✓ |
-|  | Leer dos libros en paralelo | — | ✓ |
-|  | Vista general del libro | — | ✓ |
-|  | Modo manga: viñetas, derecha a izquierda, dobles páginas | — | ✓ |
-|  | PDF reflow: fixed layouts read as flowing text | — | — |
-|  | Chapter translation: source and translation side by side | — | — |
-|  | Review: reread in full, with AI flashcards and quizzes | — | — |
-|  | E Ink optimization: crisper black and white, no page-turn flashing | — | — |
-|  | Interface motion: page turns, chapter changes and shelf transitions, can be turned off | — | — |
-|  | Clipbook to EPUB: bind clipped articles into one EPUB and read it on the shelf | — | — |
+| **Escucha** | Lectura en voz alta: EPUB, TXT y PDF, pasa de página sola | ✓ | ✓ |
+|  | Tres motores: voz del sistema, en línea, propio | ✓ | ✓ |
+|  | Voces y prueba | ✓ | ✓ |
+|  | Velocidad y resaltado que sigue | ✓ | ✓ |
+|  | Reanudar la escucha: sigue donde lo dejaste | ✓ | ✓ |
+|  | Caché de audio: repetir sin volver a sintetizar | ✓ | ✓ |
+|  | Pregenerar el capítulo | — | ✓ |
+|  | Pregenerar el libro entero | — | ✓ |
+|  | Escucha sin conexión: copia los mp3 al móvil | — | ✓ |
 
 ### Idiomas de la interfaz
 

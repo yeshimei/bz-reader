@@ -111,10 +111,13 @@
 | **阅读** | EPUB / TXT 打开即读 | ✓ | ✓ |
 |  | 阅读时屏幕常亮 | ✓ | ✓ |
 |  | 目录、书签、四色划线、想法 | ✓ | ✓ |
+|  | 划词工具条：按钮自己排、自己收 | ✓ | ✓ |
+|  | 选中自动划线：松手就落笔 | ✓ | ✓ |
 |  | 划线做成书摘图片 | ✓ | ✓ |
 |  | 书摘卡四版式：经典、信笺、夜读、胶片 | ✓ | ✓ |
 |  | 插图查看：缩放、拖动、翻页 | ✓ | ✓ |
 |  | 沉浸模式：藏起上下栏 | ✓ | ✓ |
+|  | 页码与章节名：位置随时看得见 | ✓ | ✓ |
 |  | 书内搜索 | ✓ | ✓ |
 |  | 跳转历史：一键回到上一处 | ✓ | ✓ |
 |  | 脚注浮窗：小注不用离页 | ✓ | ✓ |
@@ -146,6 +149,7 @@
 | **笔记与导出** | 划线存成双链：笔记里点回原文 | — | ✓ |
 |  | 引用页签：看哪些笔记引了这本书 | — | ✓ |
 |  | 导出整本摘录：每条带双链 | ✓ | ✓ |
+|  | 阅读记录：每章花多久、读了几遍 | ✓ | ✓ |
 |  | 导出模板：四档 + 自定义多行 | ✓ | ✓ |
 | **复习** | 复习：全文回顾，AI 抽认卡与出题 | ✓ | ✓ |
 |  | 复习页签：挑内容、制卡、复习都在一起 | ✓ | ✓ |
@@ -175,9 +179,6 @@
 |  | 整章预生成 | — | ✓ |
 |  | 整本预生成 | — | ✓ |
 |  | 离线听书：mp3 拷进手机照样听 | — | ✓ |
-| **路线图** | PDF 重排：固定版式变流式 | — | — |
-|  | 整章翻译：原文译文对照 | — | — |
-|  | 界面动效：翻页与切章过渡，可关 | — | — |
 
 ## 付费说明
 
@@ -339,10 +340,13 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 | **Reading** | EPUB / TXT, open and read | ✓ | ✓ |
 |  | Keep the screen awake while reading | ✓ | ✓ |
 |  | Contents, bookmarks, four-color highlights, notes | ✓ | ✓ |
+|  | Selection toolbar: reorder the buttons, hide what you don’t use | ✓ | ✓ |
+|  | Auto-highlight: release a selection and it stays marked | ✓ | ✓ |
 |  | Highlights as quote card images | ✓ | ✓ |
 |  | Four quote-card styles: classic, letter, night, film | ✓ | ✓ |
 |  | Image viewer: zoom, pan, flip | ✓ | ✓ |
 |  | Immersive mode: hide the top and bottom bars | ✓ | ✓ |
+|  | Page number and chapter name, always on screen | ✓ | ✓ |
 |  | In-book search | ✓ | ✓ |
 |  | Jump history: one tap back to where you were | ✓ | ✓ |
 |  | Footnotes in a popover: no need to leave the page | ✓ | ✓ |
@@ -374,6 +378,7 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 | **Notes & Export** | Highlights as wikilinks: click back from your notes | — | ✓ |
 |  | Citations tab: see which notes cite this book | — | ✓ |
 |  | Export every excerpt, each with a wikilink | ✓ | ✓ |
+|  | Reading log: time per chapter and how often you reread | ✓ | ✓ |
 |  | Export templates: four presets + custom multiline | ✓ | ✓ |
 | **Review** | Review: reread in full, with AI flashcards and quizzes | ✓ | ✓ |
 |  | Review tab: pick, make cards and review in one place | ✓ | ✓ |
@@ -403,9 +408,6 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 |  | Pre-build the chapter | — | ✓ |
 |  | Pre-build the whole book | — | ✓ |
 |  | Offline audio: copy the mp3s to your phone and keep listening | — | ✓ |
-| **Roadmap** | PDF reflow: fixed layouts read as flowing text | — | — |
-|  | Chapter translation: source and translation side by side | — | — |
-|  | Interface motion: page turns and chapter changes, can be off | — | — |
 
 ### Interface languages
 
@@ -542,10 +544,13 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 | **閱讀** | EPUB / TXT 開啟即讀 | ✓ | ✓ |
 |  | 閱讀時螢幕常亮 | ✓ | ✓ |
 |  | 目錄、書籤、四色劃線、想法 | ✓ | ✓ |
+|  | 劃詞工具列：按鈕自己排、自己收 | ✓ | ✓ |
+|  | 選取自動劃線：放開就落筆 | ✓ | ✓ |
 |  | 劃線做成書摘圖片 | ✓ | ✓ |
 |  | 書摘卡四版式：經典、信箋、夜讀、膠片 | ✓ | ✓ |
 |  | 插圖檢視：縮放、拖動、翻頁 | ✓ | ✓ |
 |  | 沉浸模式：藏起上下欄 | ✓ | ✓ |
+|  | 頁碼與章節名：位置隨時看得見 | ✓ | ✓ |
 |  | 書內搜尋 | ✓ | ✓ |
 |  | 跳轉歷史：一鍵回到上一處 | ✓ | ✓ |
 |  | 腳註浮窗：小註不用離頁 | ✓ | ✓ |
@@ -565,7 +570,7 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 |  | 匯出本頁為圖片 | — | ✓ |
 |  | 框選成圖：框一塊做成書摘卡 | — | ✓ |
 |  | 掃描頁識別：像文字版一樣選、搜、劃 | — | ✓ |
-| **漫畫** · [看教學](https://www.bilibili.com/video/BV1Cb1cz3Ebh) | CBZ / 資料夾開啟即讀 | — | ✓ |
+| **漫畫** | CBZ / 資料夾開啟即讀 | — | ✓ |
 |  | ComicInfo 方向自動跟隨 | — | ✓ |
 |  | 右到左 / 左到右 | — | ✓ |
 |  | 單頁 / 雙頁，跨頁自動拆合 | — | ✓ |
@@ -577,6 +582,7 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 | **筆記與匯出** | 劃線存成雙鏈：筆記裡點回原文 | — | ✓ |
 |  | 引用頁籤：看哪些筆記引用了本書 | — | ✓ |
 |  | 匯出整本摘錄：每條帶雙鏈 | ✓ | ✓ |
+|  | 閱讀記錄：每章花多久、讀了幾遍 | ✓ | ✓ |
 |  | 匯出模板：四檔 + 自訂多行 | ✓ | ✓ |
 | **複習** | 複習：全文回顧，AI 抽認卡與出題 | ✓ | ✓ |
 |  | 複習頁籤：挑內容、製卡、複習都在一起 | ✓ | ✓ |
@@ -590,7 +596,7 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 | **資料** | 全庫搜尋：按字面搜所有書，含 PDF | — | ✓ |
 |  | 語意搜尋：按意思找，本書或全庫 | — | ✓ |
 |  | 備份與還原：整份資料帶走 | ✓ | ✓ |
-| **AI** | AI 解釋、翻譯、摘要：即劃即用 | ✓ | ✓ |
+| **AI** · [看教學](https://www.bilibili.com/video/BV1BNsz6zEBx) | AI 解釋、翻譯、摘要：即劃即用 | ✓ | ✓ |
 |  | AI 追問：就這段接著問 | — | ✓ |
 |  | AI 全書問答：劃線、正文、截圖與筆記四種依據都可加入 | — | ✓ |
 |  | AI 對話留存並匯出至筆記 | — | ✓ |
@@ -606,9 +612,6 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 |  | 整章預先產生 | — | ✓ |
 |  | 整本預先產生 | — | ✓ |
 |  | 離線聽書：mp3 拷進手機照樣聽 | — | ✓ |
-| **路線圖** | PDF 重排：固定版式變流式 | — | — |
-|  | 整章翻譯：原文譯文對照 | — | — |
-|  | 介面動效：翻頁與切章過渡，可關 | — | — |
 
 ### 介面語言
 
@@ -678,10 +681,13 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 | **読書** | EPUB / TXT をすぐ読める | ✓ | ✓ |
 |  | 読書中は画面を消さない | ✓ | ✓ |
 |  | 目次・ブックマーク・4 色ハイライトとメモ | ✓ | ✓ |
+|  | 選択ツールバー：ボタンを並べ替え、隠せる | ✓ | ✓ |
+|  | 選択で自動ハイライト：離すとそのまま線が入る | ✓ | ✓ |
 |  | 引用カード画像 | ✓ | ✓ |
 |  | 引用カード 4 種：クラシック・便箋・夜読・フィルム | ✓ | ✓ |
 |  | 画像ビューア：ズーム・移動・めくり | ✓ | ✓ |
 |  | 没入モード：上下のバーを隠す | ✓ | ✓ |
+|  | ページ番号と章名：位置がいつも見える | ✓ | ✓ |
 |  | 本文内検索 | ✓ | ✓ |
 |  | 移動履歴：ワンタップで前の位置へ | ✓ | ✓ |
 |  | 脚注ポップアップ：ページを離れずに読める | ✓ | ✓ |
@@ -713,6 +719,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 | **ノートと書き出し** | ハイライトを双方向リンクに：ノートから原文へ | — | ✓ |
 |  | 引用タブ：この本を引用したノート | — | ✓ |
 |  | 抜粋をまとめて書き出し、各項目に双方向リンク | ✓ | ✓ |
+|  | 読書ログ：章ごとの所要時間と読み返した回数 | ✓ | ✓ |
 |  | 書き出しテンプレート：4 種 + カスタム複数行 | ✓ | ✓ |
 | **復習** | 復習：全文を振り返り、AI がカードと問題を作成 | ✓ | ✓ |
 |  | 復習タブ：選ぶ・カード作成・復習を 1 か所に | ✓ | ✓ |
@@ -742,11 +749,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 |  | 章をまとめて先に生成 | — | ✓ |
 |  | 本全体を先に生成 | — | ✓ |
 |  | オフライン再生：mp3 をスマホにコピーしても聴ける | — | ✓ |
-| **ロードマップ** | PDF リフロー：固定レイアウトを流し組みに | — | — |
-|  | 章まるごと翻訳：原文と訳文を並べて | — | — |
-|  | UI アニメーション：ページ・章の切替演出、オフにもできる | — | — |
 
-「一部」＝テキストの引用カードはベーシック版で利用可、画像として書き出すにはプロ版が必要です。
 
 ### 表示言語
 
@@ -816,10 +819,13 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 | **Lesen** | EPUB / TXT sofort lesbar | ✓ | ✓ |
 |  | Bildschirm beim Lesen anlassen | ✓ | ✓ |
 |  | Inhalt, Lesezeichen, vier Markierungsfarben und Notizen | ✓ | ✓ |
+|  | Auswahlleiste: Schaltflächen anordnen und ausblenden | ✓ | ✓ |
+|  | Automatisch markieren: Auswahl loslassen, Markierung bleibt | ✓ | ✓ |
 |  | Zitatkarten als Bild | ✓ | ✓ |
 |  | Vier Zitatkarten-Stile: klassisch, Brief, Nacht, Film | ✓ | ✓ |
 |  | Bildbetrachter: zoomen, verschieben, blättern | ✓ | ✓ |
 |  | Fokusmodus: obere und untere Leiste ausblenden | ✓ | ✓ |
+|  | Seitenzahl und Kapitelname, immer sichtbar | ✓ | ✓ |
 |  | Suche im Buch | ✓ | ✓ |
 |  | Sprungverlauf – ein Klick zurück zur letzten Stelle | ✓ | ✓ |
 |  | Fußnoten im Pop-up – ohne die Seite zu verlassen | ✓ | ✓ |
@@ -851,6 +857,7 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 | **Notizen & Export** | Markierungen als Wikilinks: aus der Notiz zur Stelle | — | ✓ |
 |  | Zitate-Tab: welche Notizen dieses Buch zitieren | — | ✓ |
 |  | Alle Exzerpte exportieren, jeweils mit Wikilink | ✓ | ✓ |
+|  | Leseprotokoll: Zeit pro Kapitel und wie oft gelesen | ✓ | ✓ |
 |  | Exportvorlagen: vier Presets + eigene Mehrzeiler | ✓ | ✓ |
 | **Wiederholen** | Wiederholen: den ganzen Text Revue passieren, KI-Karten und Fragen | ✓ | ✓ |
 |  | Wiederholen-Tab: auswählen, Karten erstellen und wiederholen an einem Ort | ✓ | ✓ |
@@ -880,9 +887,6 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 |  | Kapitel vorab erzeugen | — | ✓ |
 |  | Ganzes Buch vorab erzeugen | — | ✓ |
 |  | Offline hören: MP3s aufs Handy kopieren und weiterhören | — | ✓ |
-| **Roadmap** | PDF-Reflow: feste Layouts als fließender Text | — | — |
-|  | Kapitelübersetzung: Original und Übersetzung nebeneinander | — | — |
-|  | Oberflächen-Animation: Blättern und Kapitelwechsel, abschaltbar | — | — |
 
 ### Oberflächensprachen
 
@@ -952,10 +956,13 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 | **Lecture** | EPUB / TXT prêts à lire | ✓ | ✓ |
 |  | Garder l’écran allumé pendant la lecture | ✓ | ✓ |
 |  | Sommaire, signets, quatre couleurs de surlignage et notes | ✓ | ✓ |
+|  | Barre de sélection : réorganiser et masquer les boutons | ✓ | ✓ |
+|  | Surlignage auto : relâchez la sélection, elle est marquée | ✓ | ✓ |
 |  | Images de cartes de citation | ✓ | ✓ |
 |  | Quatre styles de carte citation : classique, lettre, nuit, film | ✓ | ✓ |
 |  | Visionneuse d’images : zoom, déplacement, navigation | ✓ | ✓ |
 |  | Mode immersif : masquer les barres haut et bas | ✓ | ✓ |
+|  | Numéro de page et nom du chapitre, toujours visibles | ✓ | ✓ |
 |  | Recherche dans le livre | ✓ | ✓ |
 |  | Historique : un clic pour revenir à votre position | ✓ | ✓ |
 |  | Notes de bas de page en bulle : sans quitter la page | ✓ | ✓ |
@@ -987,6 +994,7 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 | **Notes & export** | Surlignages en wikiliens : revenir au texte depuis la note | — | ✓ |
 |  | Onglet Citations : quelles notes citent ce livre | — | ✓ |
 |  | Exporter tous les extraits, chacun avec un wikilien | ✓ | ✓ |
+|  | Journal de lecture : temps par chapitre et relectures | ✓ | ✓ |
 |  | Modèles d’export : quatre préréglages + multiligne | ✓ | ✓ |
 | **Révision** | Révision : relire en entier, cartes et questions par l’IA | ✓ | ✓ |
 |  | Onglet Révision : choisir, créer des cartes et réviser au même endroit | ✓ | ✓ |
@@ -1016,9 +1024,6 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 |  | Pré-générer le chapitre | — | ✓ |
 |  | Pré-générer tout le livre | — | ✓ |
 |  | Écoute hors ligne : copiez les mp3 sur le téléphone | — | ✓ |
-| **Feuille de route** | Reflow PDF : les mises en page fixes deviennent du texte fluide | — | — |
-|  | Traduction de chapitre : original et traduction côte à côte | — | — |
-|  | Animations : changements de page et de chapitre, désactivables | — | — |
 
 ### Langues de l'interface
 
@@ -1088,10 +1093,13 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 | **Lectura** | EPUB / TXT listos para leer | ✓ | ✓ |
 |  | Mantener la pantalla encendida al leer | ✓ | ✓ |
 |  | Índice, marcadores, cuatro colores de subrayado y notas | ✓ | ✓ |
+|  | Barra de selección: reordena y oculta botones | ✓ | ✓ |
+|  | Subrayado automático: suelta la selección y queda marcada | ✓ | ✓ |
 |  | Imágenes de tarjetas de cita | ✓ | ✓ |
 |  | Cuatro estilos de tarjeta: clásico, carta, noche, film | ✓ | ✓ |
 |  | Visor de imágenes: zoom, arrastrar, pasar | ✓ | ✓ |
 |  | Modo inmersivo: ocultar las barras superior e inferior | ✓ | ✓ |
+|  | Número de página y capítulo, siempre visibles | ✓ | ✓ |
 |  | Búsqueda dentro del libro | ✓ | ✓ |
 |  | Historial: un toque para volver a donde estaba | ✓ | ✓ |
 |  | Notas al pie en ventana: sin salir de la página | ✓ | ✓ |
@@ -1123,6 +1131,7 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 | **Notas y exportación** | Subrayados como wikienlaces: volver al texto desde la nota | — | ✓ |
 |  | Pestaña Citas: qué notas citan este libro | — | ✓ |
 |  | Exportar todos los extractos, cada uno con un wikienlace | ✓ | ✓ |
+|  | Registro de lectura: tiempo por capítulo y relecturas | ✓ | ✓ |
 |  | Plantillas de exportación: cuatro ajustes + multilínea | ✓ | ✓ |
 | **Repaso** | Repaso: releer completo, tarjetas y preguntas con IA | ✓ | ✓ |
 |  | Pestaña Repaso: elegir, crear tarjetas y repasar en un solo lugar | ✓ | ✓ |
@@ -1152,9 +1161,6 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 |  | Pregenerar el capítulo | — | ✓ |
 |  | Pregenerar el libro entero | — | ✓ |
 |  | Escucha sin conexión: copia los mp3 al móvil | — | ✓ |
-| **Hoja de ruta** | Reflujo de PDF: los diseños fijos pasan a texto fluido | — | — |
-|  | Traducción de capítulo: original y traducción en paralelo | — | — |
-|  | Animación: cambios de página y capítulo, se puede desactivar | — | — |
 
 ### Idiomas de la interfaz
 
@@ -1224,10 +1230,13 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 | **Leitura** | EPUB / TXT prontos para ler | ✓ | ✓ |
 |  | Manter a tela ligada durante a leitura | ✓ | ✓ |
 |  | Sumário, marcadores, quatro cores de destaque e notas | ✓ | ✓ |
+|  | Barra de seleção: reordene e oculte botões | ✓ | ✓ |
+|  | Destaque automático: solte a seleção e ela fica marcada | ✓ | ✓ |
 |  | Imagens de cartões de citação | ✓ | ✓ |
 |  | Quatro estilos de cartão: clássico, carta, noite, filme | ✓ | ✓ |
 |  | Visualizador de imagens: zoom, arrastar, passar | ✓ | ✓ |
 |  | Modo imersivo: ocultar as barras superior e inferior | ✓ | ✓ |
+|  | Número da página e capítulo, sempre visíveis | ✓ | ✓ |
 |  | Pesquisa dentro do livro | ✓ | ✓ |
 |  | Histórico: um toque de volta ao ponto anterior | ✓ | ✓ |
 |  | Notas de rodapé em pop-up: sem sair da página | ✓ | ✓ |
@@ -1259,6 +1268,7 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 | **Notas e exportação** | Destaques como wikilinks: voltar ao texto pela nota | — | ✓ |
 |  | Aba Citações: quais notas citam este livro | — | ✓ |
 |  | Exportar todos os excertos, cada um com um wikilink | ✓ | ✓ |
+|  | Registro de leitura: tempo por capítulo e releituras | ✓ | ✓ |
 |  | Modelos de exportação: quatro predefinições + multilinha | ✓ | ✓ |
 | **Revisão** | Revisão: reler inteiro, cartões e questões com IA | ✓ | ✓ |
 |  | Aba Revisão: escolher, criar cartões e revisar num só lugar | ✓ | ✓ |
@@ -1288,9 +1298,6 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 |  | Pré-gerar o capítulo | — | ✓ |
 |  | Pré-gerar o livro inteiro | — | ✓ |
 |  | Escuta offline: copie os mp3 para o celular | — | ✓ |
-| **Roteiro** | Reflow de PDF: layouts fixos viram texto fluido | — | — |
-|  | Tradução de capítulo: original e tradução lado a lado | — | — |
-|  | Animação: trocas de página e capítulo, pode ser desligada | — | — |
 
 ### Idiomas da interface
 
