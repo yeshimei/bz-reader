@@ -54,16 +54,25 @@ function cleanTag(raw: string): string {
   return parts.join('/');
 }
 
+/** 想法正文里某一处标签：`tag` 是清洗后的完整路径，`start` / `end` 是原文下标 */
+export interface IdeaTagHit {
+  tag: string;
+  /** `#` 在原文里的下标 */
+  start: number;
+  /** 标签结束位置（不含） */
+  end: number;
+}
+
 /**
- * 从一段想法正文里解析标签，按出现顺序去重。
+ * 找出正文里每一处标签（不去重、带位置）。
  *
- * `undefined` / 空串 / 纯正文一律给空数组：调用方不必先判空。
+ * 渲染行内标签要用位置把 `#标签` 单独包成一颗小按钮，所以规则与
+ * `parseIdeaTags` 必须同一套——这里就是唯一那份遍历，parse 在它上面去重。
  */
-export function parseIdeaTags(text?: string | null): string[] {
+export function findIdeaTags(text?: string | null): IdeaTagHit[] {
   const src = String(text ?? '');
   if (!src) return [];
-  const out: string[] = [];
-  const seen = new Set<string>();
+  const out: IdeaTagHit[] = [];
   const boundary = new RegExp(TAG_BOUNDARY);
   const re = tagRe();
   let m: RegExpExecArray | null;
@@ -72,9 +81,24 @@ export function parseIdeaTags(text?: string | null): string[] {
     const before = m.index > 0 ? src[m.index - 1] : '';
     if (before && !boundary.test(before)) continue;
     const tag = cleanTag(m[1]);
-    if (!tag || seen.has(tag)) continue;
-    seen.add(tag);
-    out.push(tag);
+    if (!tag) continue;
+    out.push({ tag, start: m.index, end: m.index + m[0].length });
+  }
+  return out;
+}
+
+/**
+ * 从一段想法正文里解析标签，按出现顺序去重。
+ *
+ * `undefined` / 空串 / 纯正文一律给空数组：调用方不必先判空。
+ */
+export function parseIdeaTags(text?: string | null): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const hit of findIdeaTags(text)) {
+    if (seen.has(hit.tag)) continue;
+    seen.add(hit.tag);
+    out.push(hit.tag);
   }
   return out;
 }

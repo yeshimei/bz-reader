@@ -23,6 +23,7 @@ import { anchoredBelowRight, anchoredPlacement } from './anchored-style';
 import { drawerLiftFor, keyboardHeightFromCss, sheetLift } from './keyboard-inset';
 import { ideaSheetBodyHtml, ideaValue } from './idea-sheet';
 import { fitIdeaInput } from './idea-grow';
+import { tagMenuSpot } from './tag-menu-place';
 import {
   applyTagCompletion,
   ideaTagSuggestions,
@@ -2492,6 +2493,23 @@ export class OverlayLayer {
       this.onAction('aifollow', el);
     });
 
+    /* 补全面板跟着光标走（2026-12-09）：框内滚动、点选、左右键移光标都会
+       改位置，面板得重摆；面板自己滚动不算（否则滚候选会被拽回去）。
+       只在面板开着时算，没开时这条监听什么都不做。 */
+    const repinTagMenu = (e: Event): void => {
+      if (!this.tagMenu) return;
+      const t = e.target;
+      if (t instanceof HTMLElement && t.closest('[data-role="tagmenu"]')) return;
+      const ta = this.root.querySelector<HTMLTextAreaElement>('[data-role="idea"]');
+      if (ta) this.placeTagMenu(ta);
+    };
+    this.root.addEventListener('scroll', repinTagMenu, true);
+    this.root.addEventListener('click', repinTagMenu);
+    this.root.addEventListener('keyup', (e) => {
+      /* 普通打字已经由 input 重摆过，这里只补「移光标」那几个键 */
+      if (/^(Arrow|Home|End|Page)/.test((e as KeyboardEvent).key)) repinTagMenu(e);
+    });
+
     this.root.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
       const role = t?.dataset?.role;
@@ -2835,6 +2853,11 @@ export class OverlayLayer {
   /** 视口变化后的统一收口：锚点浮层重新贴字，贴底小卡与抽屉避让键盘 */
   private syncPosition(): void {
     this.placeAnchored();
+    /* 补全面板按视口坐标摆位：键盘弹起 / 改窗口大小后要跟着光标重算 */
+    if (this.tagMenu) {
+      const ta = this.root.querySelector<HTMLTextAreaElement>('[data-role="idea"]');
+      if (ta) this.placeTagMenu(ta);
+    }
     /* 拖出来的卡片是像素坐标：窗口一窄就可能出屏，顺手夹回来 */
     this.settleAiFloat();
     this.syncKeyboardVar();
@@ -2978,13 +3001,10 @@ export class OverlayLayer {
   private updateTagMenu(ta: HTMLTextAreaElement): void {
     const box = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
     if (!box) return;
-    const wasHidden = box.hidden;
     const q = tagQueryAt(ta.value, ta.selectionStart ?? ta.value.length);
     const items = q ? ideaTagSuggestions(this.ideaTagPool(), q.typed) : [];
     if (!items.length) {
       this.hideTagMenu();
-      /* 面板收起来了，卡片变矮——贴字位置要重算一次（只在真的变了时） */
-      if (!wasHidden) this.placeAnchored();
       return;
     }
     this.tagMenu = { items, index: 0 };
@@ -3000,8 +3020,74 @@ export class OverlayLayer {
         )
         .join(''),
     );
-    /* 第一次弹出：卡片变高，重新贴到划线上（内容更新时高度基本不变，不抖） */
-    if (wasHidden) this.placeAnchored();
+    /* 面板不再撑高卡片，不用 placeAnchored；每次输入都按光标重摆一次——
+       光标移了、换行了，候选要跟着走（2026-12-09）。 */
+    this.placeTagMenu(ta);
+  }
+
+  /**
+   * 把补全面板摆到光标旁边（2026-12-09）。
+   *
+   * 位置靠输入框下面的镜像量：同一套字体 / 行高 / 折行，填「光标之前的
+   * 那段字 + 一个零宽标记」，标记的行坐标就是光标的位置。再交给
+   * `tagMenuSpot` 决定贴下沿还是翻上、限高多少。
+   */
+  private placeTagMenu(ta: HTMLTextAreaElement): void {
+    const box = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
+    const wrap = ta.closest<HTMLElement>('.ta-wrap');
+    const mirror = wrap?.querySelector<HTMLElement>('[data-role="tamirror"]');
+    if (!box || box.hidden || !wrap || !mirror) return;
+
+    const caret = ta.selectionStart ?? ta.value.length;
+    mirror.empty();
+    mirror.appendText(ta.value.slice(0, caret));
+    const marker = mirror.createSpan();
+    marker.textContent = '\u200b';
+    /* 宽度对齐输入框的客户区（扣掉滚动条），否则折行位置会差一截 */
+    mirror.setCssProps({ width: `${ta.clientWidth}px`, height: `${ta.clientHeight}px` });
+    mirror.scrollTop = ta.scrollTop;
+
+    const rect = wrap.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 26;
+    const caretX = rect.left + marker.offsetLeft;
+    const lineTop = rect.top + marker.offsetTop - ta.scrollTop;
+    /* 可视底：手机上键盘弹起时视觉视口比窗口小，面板要据此翻上 / 压矮 */
+    const view = this.viewBox();
+    const viewBottom = Math.min(window.innerHeight, view.top + view.height);
+
+    /* 先放开限高量自然高度，再交给纯函数算落点。
+       限高必须写成连字符：setCssProps 直通 style.setProperty，
+       驼峰 `maxHeight` 在真机上不报错也不生效（2026-12-09 真机踩到）。 */
+    box.setCssProps({ 'max-height': 'none', width: '228px' });
+    const spot = tagMenuSpot({
+      caretX,
+      lineTop,
+      lineHeight,
+      width: 228,
+      height: box.offsetHeight,
+      viewWidth: Math.min(window.innerWidth, view.width),
+      viewHeight: viewBottom,
+    });
+    box.setCssProps({
+      left: `${spot.left}px`,
+      top: `${spot.top}px`,
+      width: '228px',
+      'max-height': `${spot.maxHeight}px`,
+    });
+    box.classList.toggle('is-up', spot.up);
+    this.revealTagRow();
+  }
+
+  /** 把当前选中的候选滚进面板的可见范围（上下键换行时用） */
+  private revealTagRow(): void {
+    const box = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
+    const row = box?.findAll('.bzs-tagrow')[this.tagMenu?.index ?? 0];
+    if (!box || !row) return;
+    const pad = 4;
+    const top = row.offsetTop - pad;
+    const bottom = row.offsetTop + row.offsetHeight + pad;
+    if (top < box.scrollTop) box.scrollTop = Math.max(0, top);
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
   }
 
   private hideTagMenu(): void {
@@ -3021,6 +3107,7 @@ export class OverlayLayer {
     /* 主 realm 的 DOM：用 Obsidian 的 findAll，不用已弃用的 querySelectorAll */
     const rows = this.root.findAll('[data-role="tagmenu"] .bzs-tagrow');
     rows.forEach((row, i) => row.classList.toggle('is-cur', i === this.tagMenu?.index));
+    this.revealTagRow();
   }
 
   private commitTagMenu(): void {
@@ -3074,6 +3161,10 @@ export class OverlayLayer {
        挂在面板重绘之后——重绘会把 DOM 换掉，监听器得跟着重建。 */
     const cfCard = this.root.querySelector<HTMLElement>('.bzr-cf-host');
     if (cfCard) bindConfirmGate(cfCard);
+    /* 补全候选要贴光标、允许探出卡片：挂到浮层根上（fixed 按视口定位）。
+       留在卡片里会被 .bzs-float 的 overflow:hidden 裁掉（2026-12-09）。 */
+    const tagMenuEl = this.root.querySelector<HTMLElement>('[data-role="tagmenu"]');
+    if (tagMenuEl) this.root.appendChild(tagMenuEl);
     /* AI 正文按 Markdown 渲染（2026-11-11）：模板里只打 data-ai-md 标记，
        注入完在这里统一换成渲染结果。渲染是异步的，不阻塞这一帧。 */
     renderAiMarkdown(this.root);

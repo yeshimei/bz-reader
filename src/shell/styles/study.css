@@ -908,61 +908,65 @@
   position: relative;
 }
 
-/* 想法标签（2026-12-07，fb-20261127-qqg-06）。
-   卡片上是小胶囊，点一下就按它筛；标签云是同一套胶囊，选中描铜边。
-   做成 button 是为了可点，所以把宿主按钮的底、边、高度全收掉只留胶囊。 */
-.bzs-ntags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+/* 想法标签（2026-12-07；2026-12-09 改版）。
+   标签不再在卡片下面排一排胶囊：它长在想法正文里（`.bzs-itag`，见 overlay.css）。
+   页头只剩一颗「# 标签 · N」按钮，点开是一列限高内滚的标签，
+   照 Obsidian 的标签列表：纵向、可滚，不铺满整行。 */
+.bzs-tagpick {
+  position: relative;
+  display: inline-flex;
 }
 
-.bzs-ntag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
+.bzs-tagpop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: min(288px, calc(100vw - 32px));
+  max-height: min(320px, 52vh);
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.bzs-tagpop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: var(--t2);
-  font-size: 11px;
-  line-height: 1.7;
-  height: auto;
+  color: var(--t1);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.bzs-ntag:hover {
-  border-color: var(--copper);
+.bzs-tagpop-row:hover,
+.bzs-tagpop-row.on {
+  background: color-mix(in srgb, var(--copper) 12%, transparent);
   color: var(--copper);
 }
 
-.bzs-ntag.on {
-  border-color: var(--copper);
-  background: var(--copper);
-  color: var(--bg-1);
-}
-
-.bzs-ntag i {
+.bzs-tagpop-row i {
   font-style: normal;
-  font-size: 10px;
-  opacity: 0.65;
-}
-
-.bzs-ntagpanel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: -8px 0 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--bg-2);
-  max-height: 30vh;
-  overflow-y: auto;
+  font-size: 11px;
+  color: var(--t2);
+  opacity: .7;
 }
 
 /* ── 标注多选（批量操作） ──

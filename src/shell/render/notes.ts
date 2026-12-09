@@ -17,6 +17,7 @@ import { filterMarks, fmtWhen, groupByBook } from '../domain';
 import { allPicked } from '../note-select';
 import { kbLinksHtml } from '../kb-links';
 import { MAG, esc, ico } from './html';
+import { ideaTextHtml } from './idea-inline';
 import { rangeButtonHtml, rangePickListHtml } from './range-ui';
 import { AutoList } from '../../ui/autolist';
 import { NOTES_BATCH } from '../../ui/list-window';
@@ -53,14 +54,7 @@ export function noteCardHtml(m: MarkRow, showLoc = true, picked = false, select 
   return `<div class="bzs-ncard${select ? ' pick' : ''}${picked ? ' on' : ''}" style="--c:${m.css}">
     ${check}
     <div class="tx"><span class="dot" style="background:${m.css}"></span>${esc(m.text)}</div>
-    ${m.comment ? `<div class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></div>` : ''}
-    ${
-      m.tags?.length
-        ? `<div class="bzs-ntags">${m.tags
-            .map((tag) => `<button class="bzs-ntag" data-act="notetag" data-v="${esc(tag)}">#${esc(tag)}</button>`)
-            .join('')}</div>`
-        : ''
-    }
+    ${m.comment ? `<div class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${ideaTextHtml(m.comment)}</span></div>` : ''}
     ${kbLinksHtml(m.kb)}
     ${
       showLoc
@@ -162,35 +156,39 @@ export function viewNotes(v: NotesView): string {
   const rangeBtn = rangeButtonHtml(v.range, v.rangeTotal, 'noterange');
   const pickList = v.rangePick ? rangePickListHtml(v.range, v.rangeBooks, 'noterangepick') : '';
 
-  /* 标签（2026-12-07）：有标签才出按钮；点开是标签云，点一枚就只留带它的
-     标注（父标签连带子标签）。卡片上的标签也走同一个动作。 */
-  const tagBtn = v.tags.length
-    ? `<button type="button" class="bzs-chip${
-        v.tag ? ' on' : ''
-      }" data-act="notetagmenu">${esc(t('notes.tags.n', { n: v.tags.length }))}</button>`
+  /* 标签（2026-12-07，2026-12-09 改下拉）：有标签才出按钮；点开是一列
+     限高内滚的标签（Obsidian 的标签列表样子），不再是铺满一行的胶囊云。
+     点一枚就只留带它的标注（父标签连带子标签）；卡片正文里的标签走同一个动作。 */
+  const tagPick = v.tags.length
+    ? `<div class="bzs-tagpick">
+        <button type="button" class="bzs-chip${
+          v.tag ? ' on' : ''
+        }" data-act="notetagmenu">${esc(t('notes.tags.n', { n: v.tags.length }))}</button>
+        ${
+          v.tagOpen
+            ? `<div class="bzs-tagpop" role="listbox">
+                <button type="button" class="bzs-tagpop-row${
+                  v.tag ? '' : ' on'
+                }" data-act="notetag" data-v="">${esc(t('notes.tags.all'))}</button>
+                ${v.tags
+                  .map(
+                    (s) =>
+                      `<button type="button" class="bzs-tagpop-row${
+                        v.tag === s.tag ? ' on' : ''
+                      }" data-act="notetag" data-v="${esc(s.tag)}"><span>#${esc(s.tag)}</span><i>${s.count}</i></button>`,
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+      </div>`
     : '';
-  const tagPanel =
-    v.tagOpen && v.tags.length
-      ? `<div class="bzs-ntagpanel">
-          <button type="button" class="bzs-ntag${v.tag ? '' : ' on'}" data-act="notetag" data-v="">${esc(
-            t('notes.tags.all'),
-          )}</button>
-          ${v.tags
-            .map(
-              (s) =>
-                `<button type="button" class="bzs-ntag${
-                  v.tag === s.tag ? ' on' : ''
-                }" data-act="notetag" data-v="${esc(s.tag)}">#${esc(s.tag)}<i>${s.count}</i></button>`,
-            )
-            .join('')}
-        </div>`
-      : '';
 
   return `<div class="bzs-noteshead">
       <div class="bzs-well">${MAG}<input data-role="notekw" placeholder="${t('notes.search.ph')}" value="${esc(v.kw)}"></div>
       ${rangeBtn}
       ${chips}
-      ${tagBtn}
+      ${tagPick}
       <span style="flex:1"></span>
       <span class="bzs-mini">${t('notes.summary', {
         n: shown.length,
@@ -202,10 +200,31 @@ export function viewNotes(v: NotesView): string {
       <button class="bzs-btn sm pri" data-act="export">${t('notes.export')}</button>
     </div>
     ${pickList}
-    ${tagPanel}
     ${selBar}
     ${review}
     ${body}`;
+}
+
+/**
+ * 标签下拉夹进视口（2026-12-09）。
+ *
+ * 下拉按按钮左边对齐（`left: 0`）；按钮那枚 chip 落在行尾时（手机上
+ * 一定如此），288px 宽会顶出屏幕右边，末几行文字直接被裁掉。所以挂载
+ * 时量一次：右边放不下就往左挪，挪到视口左缘为止，绝不反向溢出。
+ *
+ * 只在打开时跑（没有下拉就立刻返回），每次重绘顺手调一次即可。
+ */
+export function fitTagPop(root: HTMLElement): void {
+  const pop = root.querySelector<HTMLElement>('.bzs-tagpop');
+  const pick = pop?.parentElement;
+  if (!pop || !pick) return;
+  pop.style.left = '';
+  const pad = 8;
+  const need = pop.getBoundingClientRect().width;
+  const left = pick.getBoundingClientRect().left;
+  const over = left + need - (window.innerWidth - pad);
+  const shift = Math.min(over, Math.max(0, left - pad));
+  if (shift > 0) pop.style.left = `${-shift}px`;
 }
 
 /**

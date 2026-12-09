@@ -975,6 +975,36 @@ body.theme-dark .bzs-aifloat {
   gap: 10px;
 }
 
+/* 输入框与量光标的镜像同处一层：镜像绝对铺在输入框上，量出来的行坐标
+   就是输入框里的视觉坐标（2026-12-09，贴光标的标签补全用）。 */
+.bzs-idea-card .ta-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 量光标用的镜像：看不见、不接事件，只负责排版。
+   字体 / 字号 / 行高 / padding / 折行必须与 .txt 逐项一致——
+   差一点，光标就会量到隔壁行去。宽高由 overlay 按输入框的客户区同步。 */
+.bzs-idea-card .bzs-ta-mirror {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 8px 12px;
+  border-radius: 10px;
+  visibility: hidden;
+  pointer-events: none;
+  font-family: var(--serif);
+  font-size: 14.5px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
 /* 输入区自己是一块浅底：白卡上再放一块白，边界全靠光标才看得出来。
    --sunken 在多数主题里只比白深一点（#fafafa），叠一层铜色才看得出是
    一块「写在这儿」的面。 */
@@ -1023,25 +1053,29 @@ body.theme-dark .bzs-aifloat {
   stroke-linejoin: round;
 }
 
-/* # 标签补全（2026-12-07，fb-20261127-qqg-06）。
-   作为卡片里的一块普通内容排在输入行下面，不用绝对定位：外层浮层 / 手机
-   弹窗都是 overflow:hidden，绝对定位到卡片外会被裁掉；撑高卡片反而两端
-   都能滚到。 */
-.bzs-idea-card .bzs-tagmenu {
+/* # 标签补全（2026-12-07；2026-12-09 改成贴光标的小浮层）。
+   面板由 overlay 挂到浮层根上、按光标坐标摆：窄、矮、内部滚，像 Obsidian /
+   系统的补全窗；不再排在卡片里撑高卡片，也不会被卡片的 overflow 裁掉。 */
+.bzs-tagmenu {
+  position: fixed;
+  z-index: calc(var(--z-toast) + 2);
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin-top: 8px;
+  width: 228px;
+  /* 兜底限高：JS 每帧按剩余空间给具体值，脚本没跑起来也不能拉出屏幕 */
+  max-height: 232px;
   padding: 4px;
-  max-height: 30vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--bg-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 
 /* display:flex 会压过 [hidden]，显式补一条 */
-.bzs-idea-card .bzs-tagmenu[hidden] {
+.bzs-tagmenu[hidden] {
   display: none;
 }
 
@@ -1052,20 +1086,21 @@ body.theme-dark .bzs-aifloat {
   gap: 8px;
   width: 100%;
   height: auto;
-  padding: 4px 8px;
+  padding: 5px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
   color: var(--t1);
   font-size: 13px;
+  line-height: 1.5;
   text-align: left;
   cursor: pointer;
 }
 
 .bzs-tagrow:hover,
 .bzs-tagrow.is-cur {
-  background: var(--bg-2);
+  background: color-mix(in srgb, var(--copper) 12%, transparent);
   color: var(--copper);
 }
 
@@ -1074,6 +1109,32 @@ body.theme-dark .bzs-aifloat {
   font-size: 11px;
   color: var(--t2);
   opacity: .7;
+}
+
+/* 想法正文里的行内标签（2026-12-09）：淡底小标签，跟正文同一条基线，
+   折到第二行时两段都保留圆角（box-decoration-break）。卡片与划线气泡共用。
+   做成 button 是为了点一下就按它筛，所以把宿主按钮的底、边、高度全收掉。 */
+.bzs-itag {
+  display: inline;
+  margin: 0 1px;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--copper) 11%, transparent);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--copper) 78%, var(--t1));
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: normal;
+  line-height: inherit;
+  height: auto;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.bzs-itag:hover {
+  background: color-mix(in srgb, var(--copper) 20%, transparent);
 }
 
 /* ④b 关闭前的二次确认：一条，不是一张卡 */

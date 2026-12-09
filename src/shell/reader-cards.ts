@@ -19,6 +19,7 @@ import {
   type AiFloatTask,
 } from './ai-menu';
 import { esc } from './render/html';
+import { ideaTextHtml } from './render/idea-inline';
 import { SEND_ICON } from './idea-sheet';
 import { isMobileEnv } from '../core/mobile';
 import { floatBoxStyle, type FloatBox } from './float-drag';
@@ -323,10 +324,12 @@ export interface MarkBubbleOpts {
  * 由 overlay 的 hltools 那一列摆位——想法和知识盒彻底分开。
  */
 export function markBubbleHtml(comment: string, opts: MarkBubbleOpts = {}): string {
-  const idea = comment ? esc(comment) : '';
+  /* 标签跟正文一起排（2026-12-09）：气泡里写过的 `#标签` 同样长成行内小标签，
+     不是硬拆一排胶囊。没有标签时这里就是原来的纯文本。 */
+  const idea = ideaTextHtml(comment);
   /* 没有想法就没有这张卡：调用方已经按 comment 判断过，这里再守一道，
      免得有人直接调它拿到一张只有「想」印章的空壳。 */
-  if (!idea.trim()) return '';
+  if (!comment.trim()) return '';
   /* 没有 markId 就不给出口：按钮点下去不知道该开哪一条 */
   const long = ideaNeedsExpand(comment) && !!opts.markId;
   const body = `<div class="scroll"><div class="tx">${idea}</div></div>`;
@@ -345,7 +348,7 @@ export function markBubbleHtml(comment: string, opts: MarkBubbleOpts = {}): stri
  * 保留换行——想法里的分行是用户自己排的。
  */
 export function ideaFullHtml(comment: string): string {
-  return `<div class="bzs-idea-full">${esc(comment)}</div>`;
+  return `<div class="bzs-idea-full">${ideaTextHtml(comment)}</div>`;
 }
 
 export interface BookmarkDeleteInput {

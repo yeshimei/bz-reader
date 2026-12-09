@@ -218,6 +218,13 @@ describe('markBubbleHtml · 划线气泡', () => {
     expect(markBubbleHtml('<b>x</b>')).toContain('&lt;b&gt;');
   });
 
+  it('想法里的 #标签 也长成行内小标签（2026-12-09）', () => {
+    const html = markBubbleHtml('这里有 #重点 一句', { markId: 'm1' });
+    expect(html).toContain('class="bzs-itag"');
+    expect(html).toContain('data-v="重点"');
+    expect(html).toContain('这里有');
+  });
+
   /* 想法放在一个单独的滚动区里：超长时滚的是这一段，不是整张浮层 */
   it('想法正文有自己的滚动区', () => {
     expect(markBubbleHtml('想法')).toContain('class="tx"');

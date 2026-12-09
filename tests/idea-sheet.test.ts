@@ -14,6 +14,12 @@ describe('ideaSheetBodyHtml', () => {
     expect(ideaSheetBodyHtml(base).match(/<textarea/g)?.length).toBe(1);
   });
 
+  it('输入框下面有一层量光标的镜像（补全贴光标用）', () => {
+    const html = ideaSheetBodyHtml(base);
+    expect(html).toContain('class="ta-wrap"');
+    expect(html).toContain('data-role="tamirror"');
+  });
+
   it('已有想法预填进输入框（再点写想法 = 修改）', () => {
     const html = ideaSheetBodyHtml({ ...base, value: '我想到了外婆' });
     expect(html).toContain('我想到了外婆');

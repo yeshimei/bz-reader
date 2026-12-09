@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MarkRow } from '../src/shell/domain';
-import { noteCardHtml, viewNotes } from '../src/shell/render/notes';
+import { noteCardHtml, viewNotes, fitTagPop } from '../src/shell/render/notes';
 
 function mark(id: string, patch: Partial<MarkRow> = {}): MarkRow {
   return {
@@ -114,9 +114,79 @@ describe('笔记页 · 想法标签与书名范围（2026-12-07）', () => {
   });
 
   it('卡片上显示这条想法的标签，点一下就能筛', () => {
-    const h = noteCardHtml(mark('a', { tags: ['对话/父亲视角'] }));
+    const h = noteCardHtml(
+      mark('a', { comment: '想到 #对话/父亲视角 这一层', tags: ['对话/父亲视角'] }),
+    );
     expect(h).toContain('data-act="notetag" data-v="对话/父亲视角"');
     expect(h).toContain('#对话/父亲视角');
+  });
+
+  it('标签长在想法正文里，不再另起一排胶囊', () => {
+    const h = noteCardHtml(
+      mark('a', { comment: '父亲在饭桌上 #对话/父亲视角 说话', tags: ['对话/父亲视角'] }),
+    );
+    const cm = h.match(/<div class="cm">[\s\S]*?<\/div>/)?.[0] ?? '';
+    expect(cm).toContain('class="bzs-itag"');
+    expect(cm).toContain('父亲在饭桌上');
+    expect(h).not.toContain('bzs-ntags');
+  });
+
+  it('标签下拉是一列，不再是横排标签云', () => {
+    const h = html({
+      tags: [{ tag: '对话', count: 3 }],
+      tagOpen: true,
+    });
+    expect(h).toContain('class="bzs-tagpop"');
+    expect(h).toContain('class="bzs-tagpop-row');
+    expect(h).not.toContain('bzs-ntagpanel');
+  });
+
+  /**
+   * 下拉夹进视口（2026-12-09 真机）：手机上标签按钮落在行尾，288px 宽
+   * 的下拉按按钮左边对齐就顶出屏幕右边，末几行文字被裁。挂载时量一次、
+   * 往左挪到贴住视口左缘为止。
+   */
+  describe('标签下拉夹进视口', () => {
+    const rect = (left: number, width: number) => ({ left, top: 0, width, height: 0 });
+
+    function fakeRoot(pickLeft: number, popWidth: number, viewWidth: number): HTMLElement {
+      const pop = {
+        style: { left: '' } as CSSStyleDeclaration,
+        getBoundingClientRect: () => rect(pickLeft, popWidth),
+        parentElement: { getBoundingClientRect: () => rect(pickLeft, 84) },
+      };
+      const g = globalThis as unknown as Record<string, unknown>;
+      g.window = { ...(g.window as object), innerWidth: viewWidth };
+      return { querySelector: () => pop } as unknown as HTMLElement;
+    }
+
+    it('右侧放得下：不动', () => {
+      const root = fakeRoot(100, 288, 1000);
+      fitTagPop(root);
+      const pop = root.querySelector('.bzs-tagpop') as unknown as { style: { left: string } };
+      expect(pop.style.left).toBe('');
+    });
+
+    it('右侧放不下：往左挪，右缘贴住视口', () => {
+      const root = fakeRoot(900, 288, 1024);
+      fitTagPop(root);
+      const pop = root.querySelector('.bzs-tagpop') as unknown as { style: { left: string } };
+      /* 900 + 288 = 1188，超出 1024-8=1016 → 往左 172 */
+      expect(pop.style.left).toBe('-172px');
+    });
+
+    it('按钮本身就贴左缘：最多挪到左缘，不反向溢出', () => {
+      const root = fakeRoot(6, 288, 200);
+      fitTagPop(root);
+      const pop = root.querySelector('.bzs-tagpop') as unknown as { style: { left: string } };
+      /* 挪到 0 就是极限：宁可右边仍被裁，也不让下拉从左边逃出屏幕 */
+      expect(pop.style.left).toBe('');
+    });
+
+    it('没有下拉时静默返回', () => {
+      const root = { querySelector: () => null } as unknown as HTMLElement;
+      expect(() => fitTagPop(root)).not.toThrow();
+    });
   });
 
   it('范围按钮显示当前范围；展开时列书并可勾', () => {

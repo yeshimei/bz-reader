@@ -20,7 +20,7 @@ import { bzSnapshot } from '../data/bz-bridge';
 import { findReviewApi, reviewEmbedReady, reviewInstallState } from '../data/review-bridge';
 import { attachLibraryAuto, viewLibrary, type StudyCounts } from './render/study';
 import { viewSearch } from './render/search';
-import { viewNotes, attachNotesAuto } from './render/notes';
+import { viewNotes, attachNotesAuto, fitTagPop } from './render/notes';
 import { attachHistoryAuto, historyConfirmLayer, viewHistory, type AiKindFilter } from './render/history';
 import { aiSessionCount, aiSessions } from '../data/ai-session';
 import { viewStats, viewStatsLocked } from './render/stats';
@@ -231,7 +231,10 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
         body: viewNotes(notesView),
         counts,
         reviewTab,
-        afterMount: (root) => attachNotesAuto(root, notesView),
+        afterMount: (root) => {
+          fitTagPop(root);
+          return attachNotesAuto(root, notesView);
+        },
       };
     }
     /* 对话（2026-11-16）：按书 / 按时间、类型筛选、搜索、展开、归档、导出。
