@@ -69,6 +69,81 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.8.0',
+    date: '2026-12-10',
+    added: [
+      {
+        domain: { zh: '墨水屏', en: 'E Ink mode' },
+        text: {
+          zh: '新增墨水屏模式（高级版），纯黑白、零动效、零阴影，插图自动转灰。',
+          en: 'A new E-Ink mode (Pro) turns the reader pure black and white: no motion, no shadows, and images are converted to grayscale.',
+        },
+      },
+    ],
+    improved: [
+      {
+        domain: { zh: '多选工具条', en: 'Multi-select bar' },
+        text: {
+          zh: '书架多选收成一行底部悬浮胶囊，手机上不再换行、不压底部导航。',
+          en: 'Multi-select on the shelf collapses into a single floating capsule, so actions stay on one line on mobile and no longer cover the bottom nav.',
+        },
+      },
+      {
+        domain: { zh: '确认弹窗', en: 'Confirmation dialogs' },
+        text: {
+          zh: '移出、删除、重置、清缓存等确认框统一版式，危险与可重建一眼分得清。',
+          en: 'Removing, deleting, resetting and clearing caches now share one dialog layout, so destructive and rebuildable actions are easy to tell apart.',
+        },
+      },
+      {
+        domain: { zh: '想法标签', en: 'Idea tags' },
+        text: {
+          zh: '标签直接显示在想法正文里，不再另起一排；输入 # 候选贴着光标。',
+          en: 'Tags now sit inside the idea text instead of a separate row, and typing # puts the suggestions right at the cursor.',
+        },
+      },
+      {
+        domain: { zh: '标签下拉', en: 'Tag picker' },
+        text: {
+          zh: '笔记页顶栏标签改成「# 标签 · N」下拉，限高内滚，不再横排铺满。',
+          en: 'The tag row on the notes page is now a compact dropdown, capped in height with its own scroll, instead of a long line of chips.',
+        },
+      },
+      {
+        domain: { zh: '书卡菜单', en: 'Book menu' },
+        text: {
+          zh: '桌面右键书卡的菜单改为浮层，菜单项回到扁平行，去掉按钮投影。',
+          en: 'Right-clicking a book on desktop opens the menu as a floating panel, with items back to flat rows and no button shadows.',
+        },
+      },
+      {
+        domain: { zh: '分类管理', en: 'Category manager' },
+        text: {
+          zh: '分类条行首的「分类」二字换成一枚圆钮，点开同一个管理分类弹层。',
+          en: 'The category label at the start of the bar is now a round button that opens the same category manager.',
+        },
+      },
+    ],
+    fixed: [
+      {
+        domain: { zh: '导出笔记', en: 'Exported notes' },
+        text: {
+          zh: '导出、书摘存笔记、AI 归档按书认领同一份，追加内容不再被整份覆盖。',
+          en: 'Exporting, saving a clip and archiving an AI chat now resolve to one note per book, so appended content is no longer overwritten.',
+        },
+        qq: 'https://pd.qq.com/s/bitbrlvi3w',
+      },
+      {
+        domain: { zh: '设置跳转', en: 'Settings jump' },
+        text: {
+          zh: '加入复习跳到设置页只滚设置页，书架不再被整屏推出视口。',
+          en: 'Jumping to settings when adding a review now scrolls only the settings pane, leaving the shelf in place.',
+        },
+        qq: 'https://pd.qq.com/s/fdzzwa40ih',
+      },
+    ],
+  },
+  {
     version: '1.7.4',
     date: '2026-12-03',
     added: [
