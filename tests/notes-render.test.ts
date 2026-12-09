@@ -150,8 +150,16 @@ describe('笔记页 · 想法标签与书名范围（2026-12-07）', () => {
     const rect = (left: number, width: number) => ({ left, top: 0, width, height: 0 });
 
     function fakeRoot(pickLeft: number, popWidth: number, viewWidth: number): HTMLElement {
+      /* 桩要跟真 DOM 同形：`fitTagPop` 复位用 `style.removeProperty('left')`
+         （静态内联赋值会被社区目录 lint 判错），假 style 也得有这个函数。 */
       const pop = {
-        style: { left: '' } as CSSStyleDeclaration,
+        style: {
+          left: '',
+          removeProperty: (name: string) => {
+            if (name === 'left') pop.style.left = '';
+            return '';
+          },
+        } as unknown as CSSStyleDeclaration,
         getBoundingClientRect: () => rect(pickLeft, popWidth),
         parentElement: { getBoundingClientRect: () => rect(pickLeft, 84) },
       };

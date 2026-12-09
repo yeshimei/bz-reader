@@ -1074,6 +1074,11 @@ body.theme-dark .bzs-aifloat {
   box-shadow: var(--shadow-lg);
 }
 
+/* 量自然高度那一瞬：放开兜底限高，量完 JS 立刻按剩余空间压回去 */
+.bzs-tagmenu.is-measuring {
+  max-height: none;
+}
+
 /* display:flex 会压过 [hidden]，显式补一条 */
 .bzs-tagmenu[hidden] {
   display: none;

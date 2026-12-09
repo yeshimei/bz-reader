@@ -47,6 +47,13 @@
   transform: none;
 }
 
+/* 量尺寸阶段（打开后头一帧）：先藏、先给个稳妥起点，量完由 JS 落点 */
+.bzs-bookmenu.is-measuring {
+  visibility: hidden;
+  left: 8px;
+  top: 8px;
+}
+
 body.theme-dark .bzs-bookmenu {
   --bm-accent: #d3b173;
   --bm-danger: #d9705a;

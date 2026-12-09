@@ -218,7 +218,7 @@ export function fitTagPop(root: HTMLElement): void {
   const pop = root.querySelector<HTMLElement>('.bzs-tagpop');
   const pick = pop?.parentElement;
   if (!pop || !pick) return;
-  pop.style.left = '';
+  pop.style.removeProperty('left');
   const pad = 8;
   const need = pop.getBoundingClientRect().width;
   const left = pick.getBoundingClientRect().left;

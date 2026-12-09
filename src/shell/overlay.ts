@@ -2507,7 +2507,7 @@ export class OverlayLayer {
     this.root.addEventListener('click', repinTagMenu);
     this.root.addEventListener('keyup', (e) => {
       /* 普通打字已经由 input 重摆过，这里只补「移光标」那几个键 */
-      if (/^(Arrow|Home|End|Page)/.test((e as KeyboardEvent).key)) repinTagMenu(e);
+      if (/^(Arrow|Home|End|Page)/.test(e.key)) repinTagMenu(e);
     });
 
     this.root.addEventListener('input', (e) => {
@@ -3056,9 +3056,10 @@ export class OverlayLayer {
     const viewBottom = Math.min(window.innerHeight, view.top + view.height);
 
     /* 先放开限高量自然高度，再交给纯函数算落点。
-       限高必须写成连字符：setCssProps 直通 style.setProperty，
-       驼峰 `maxHeight` 在真机上不报错也不生效（2026-12-09 真机踩到）。 */
-    box.setCssProps({ 'max-height': 'none', width: '228px' });
+       放开限高、宽度都走类：静态内联样式会被社区目录 lint 判错
+       （`max-height: none` 与 `width: 228px` 走 `.is-measuring`，
+       落点与限高是变量，仍用内联）。 */
+    box.classList.add('is-measuring');
     const spot = tagMenuSpot({
       caretX,
       lineTop,
@@ -3068,12 +3069,10 @@ export class OverlayLayer {
       viewWidth: Math.min(window.innerWidth, view.width),
       viewHeight: viewBottom,
     });
-    box.setCssProps({
-      left: `${spot.left}px`,
-      top: `${spot.top}px`,
-      width: '228px',
-      'max-height': `${spot.maxHeight}px`,
-    });
+    box.classList.remove('is-measuring');
+    box.style.left = `${spot.left}px`;
+    box.style.top = `${spot.top}px`;
+    box.style.setProperty('max-height', `${spot.maxHeight}px`);
     box.classList.toggle('is-up', spot.up);
     this.revealTagRow();
   }

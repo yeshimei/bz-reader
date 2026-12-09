@@ -56,7 +56,7 @@ function node<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls = '',
 ): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
+  const el = createEl(tag);
   if (cls) el.className = cls;
   return el;
 }
@@ -92,9 +92,9 @@ class BookMenuPanel {
     this.root = root;
     document.body.appendChild(root);
     this.renderMain({ focus: false });
-    root.style.visibility = 'hidden';
-    root.style.left = '8px';
-    root.style.top = '8px';
+    /* 量尺寸前先藏起来：位置由 CSS 类给（left/top 8px），量完再按纯函数落点。
+       内联那三行改类，是社区目录 lint 的要求（静态内联样式一律走类）。 */
+    root.classList.add('is-measuring');
 
     const box = { width: root.offsetWidth, height: root.offsetHeight };
     const pos = placeBookMenu(
@@ -104,8 +104,8 @@ class BookMenuPanel {
     );
     root.style.left = `${pos.left}px`;
     root.style.top = `${pos.top}px`;
-    root.style.visibility = '';
-    requestAnimationFrame(() => {
+    root.classList.remove('is-measuring');
+    window.requestAnimationFrame(() => {
       if (!this.root) return;
       this.root.classList.add('is-open');
       this.syncScroll();
@@ -331,7 +331,7 @@ class BookMenuPanel {
     cover.style.background = row.bg;
     cover.style.color = row.fg;
     if (row.coverUrl) {
-      const img = document.createElement('img');
+      const img = createEl('img');
       img.src = row.coverUrl;
       img.alt = '';
       img.loading = 'lazy';
