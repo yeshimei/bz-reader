@@ -91,6 +91,7 @@ import { fingerprintOf } from '../data/fingerprint';
 import { importFolderOf, uniquePath } from '../data/importer';
 import type { ShellSource } from './source';
 import { flipSetting } from './settings-toggle';
+import { scrollSettingsGroupTo } from './settings-scroll';
 import { rangeFill } from './range-fill';
 import { openHotkeySettings } from '../core/hotkeys';
 import { pickFolder } from '../core/folder-pick';
@@ -4183,9 +4184,12 @@ export function dispatchAction(
       break;
     case 'bzjump': {
       /* 没装 bz 时点功能卡（2026-11-22 原型）：滚回本组顶部的安装卡。
-         下载与功能并组之后不用再跳去别的组，用户视线不离开「bz」。 */
+         下载与功能并组之后不用再跳去别的组，用户视线不离开「bz」。
+         滚动走设置页统一出口（2026-12-09）：以前用 scrollIntoView，
+         会连外层壳层一起滚，整页被顶上去、下面留白。 */
       const page = el.closest('.bzs-set-page');
-      page?.querySelector<HTMLElement>('#bz-set-bz')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const grp = page?.querySelector<HTMLElement>('#bz-set-bz');
+      if (grp) scrollSettingsGroupTo(grp);
       notify(t('settings.bz.needInstall'), 'info');
       break;
     }

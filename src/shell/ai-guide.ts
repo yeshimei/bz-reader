@@ -13,6 +13,7 @@ import { confirmHtml } from '../core/ui/confirm';
 import { notify } from '../core/notice';
 import { t } from '../i18n';
 import { FOLD_OPEN } from './render/settings';
+import { scrollSettingsGroupTo } from './settings-scroll';
 import { getShellSource } from './source';
 
 /** 当前开着的那一层（单例）：连点两次不该叠两层一模一样的窗 */
@@ -43,22 +44,6 @@ export function aiGuideHtml(): string {
 }
 
 /**
- * 组头在滚动区里的目标 scrollTop。
- *
- * 单独抽出来是为了能测：`scrollIntoView` 那套在真机上会连外层
- * `.bzs-shell` 一起滚（overflow:hidden 但可编程滚动），整页被顶上去，
- * 底部留一大片空白。这里只算设置页自己滚动区的落点。
- */
-export function settingsGroupScrollTop(
-  groupTop: number,
-  scrollerTop: number,
-  scrollTop: number,
-  pad = 8,
-): number {
-  return Math.max(0, groupTop - scrollerTop + scrollTop - pad);
-}
-
-/**
  * 打开设置页并滚到「AI 助手」组。
  *
  * 设置页是异步渲染的（书架视图要先建出来才有 DOM），所以这里按 100ms
@@ -82,26 +67,9 @@ export function openReaderAiSettings(tries = 12): void {
         el.querySelector('.bzs-foldhead')?.setAttribute('aria-expanded', 'true');
         FOLD_OPEN.add('ai');
       }
-      /* 2026-12-05 真机：原先用 scrollIntoView，它会把外层 .bzs-shell
-         也滚起来（overflow:hidden 不代表不能滚），整页被顶上去，AI 组
-         下面只剩一大片白。只滚设置页自己的滚动区，并把外壳复位。 */
-      const toGroup = (): void => {
-        const shell = el.closest<HTMLElement>('.bzs-shell');
-        if (shell) shell.scrollTop = 0;
-        const scroller = el.closest<HTMLElement>('.bzs-stubody');
-        if (!scroller) {
-          el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-          return;
-        }
-        scroller.scrollTo({
-          top: settingsGroupScrollTop(
-            el.getBoundingClientRect().top,
-            scroller.getBoundingClientRect().top,
-            scroller.scrollTop,
-          ),
-          behavior: 'smooth',
-        });
-      };
+      /* 滚动只走设置页内层（见 settings-scroll）：scrollIntoView 会把外层
+         壳层一起滚，整页被顶上去，AI 组下面只剩一大片白（2026-12-05 修）。 */
+      const toGroup = (): void => void scrollSettingsGroupTo(el);
       /* 折叠组是 220ms 的 grid 过渡：刚展开时量高度还是收起的 56px，
          滚动会被夹到旧的最大值，等过渡完再落点。 */
       if (opening) window.setTimeout(toGroup, 240);
