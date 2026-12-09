@@ -143,6 +143,35 @@ function marksOf<T>(raw: unknown, dropped: unknown[]): T[] {
 }
 
 /**
+ * 每章累计秒数（剪藏本按文章 key 记）：只收有限数字。
+ *
+ * 这是「重建时漏字段」那一类坑的又一个：字段在 schema 里、写入端也在写，
+ * 读盘这条路径却没把它搬进新对象——插件重载一次就永久丢掉，导出「阅读
+ * 记录」里的每章时长因此永远是空的（2026-12-10 真机发现）。
+ */
+function chapterSecondsOf(raw: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const n = num(value);
+    if (n !== undefined) out[key] = n;
+  }
+  return out;
+}
+
+/** 重读轮次（2026-11-27）：start 必须有效，end 没有就不写 */
+function readthroughsOf(raw: readonly unknown[]): { start: number; end?: number }[] {
+  const out: { start: number; end?: number }[] = [];
+  for (const item of raw) {
+    if (!isObj(item)) continue;
+    const start = num(item.start);
+    if (start === undefined) continue;
+    const end = num(item.end);
+    out.push(end === undefined ? { start } : { start, end });
+  }
+  return out;
+}
+
+/**
  * 结构校验 + 补缺省。
  *
  * 只检查 `books` 是数组是不够的：`{"books":[{"id":"x"}]}` 这种半截记录会被
@@ -222,6 +251,14 @@ export function sanitizeDataDetailed(v: unknown): SanitizeResult | null {
                 ...(num(s.percent) !== undefined ? { percent: clamp01(num(s.percent)!) } : {}),
               }))
           : [],
+        /* 每章时长与重读轮次：漏一个，读一次盘就少一样。前者供导出「阅读
+           记录」的每章时长，后者供统计页的「读过几遍」。 */
+        ...(isObj(reading.chapterSeconds)
+          ? { chapterSeconds: chapterSecondsOf(reading.chapterSeconds) }
+          : {}),
+        ...(Array.isArray(reading.readthroughs)
+          ? { readthroughs: readthroughsOf(reading.readthroughs) }
+          : {}),
         /* 进行中会话草稿：漏掉它，读一次盘就把强杀恢复的线索清没了 */
         ...(liveOf(reading.live) ? { live: liveOf(reading.live)! } : {}),
       },
