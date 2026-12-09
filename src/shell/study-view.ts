@@ -38,6 +38,16 @@ export class StudyView extends ItemView {
   async onOpen(): Promise<void> {
     this.panel = new ShelfPanel(this.contentEl);
     this.panel.mount();
+    /* 工作区恢复时可能在后台先建好这个 leaf，不能无条件当自己是当前页；
+       以宿主当前活动视图为准，active-leaf-change 之后持续校正。 */
+    this.panel.setLeafActive(this.app.workspace.getActiveViewOfType(StudyView) === this);
+    /* 切到阅读页时书架不再占着宿主底栏：active-leaf-change 一到就还原；
+       切回来若仍在多选，再把导航条收掉（状态没丢，画面接得上）。 */
+    this.registerEvent(
+      this.app.workspace.on('active-leaf-change', (leaf) => {
+        this.panel?.setLeafActive(leaf === this.leaf);
+      }),
+    );
   }
 
   async onClose(): Promise<void> {

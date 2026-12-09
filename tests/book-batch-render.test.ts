@@ -102,6 +102,16 @@ describe('多选模式下的书库', () => {
     }
   });
 
+  it('胶囊用短标签，退出是多选钮里的一枚 ✕（读屏文字仍在）', () => {
+    const out = html({ libSelect: true, libSel: ['a'] });
+    expect(out).toContain('bzs-libselx');
+    expect(out).toContain('>归类<');
+    expect(out).toContain('>移出<');
+    expect(out).toContain('bzs-sr-only">退出多选');
+    expect(out).not.toContain('归入分类…');
+    expect(out).not.toContain('移出书架');
+  });
+
   it('仍保留右键菜单的挂载点（多选期间由面板屏蔽，不在 HTML 里删）', () => {
     expect(cardTag(html({ libSelect: true }), 'bzs-bkcard')).toContain('data-bookmenu');
   });

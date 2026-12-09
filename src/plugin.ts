@@ -766,6 +766,9 @@ export function createPlugin(cfg: PluginConfig) {
       try {
         closeAllModals();
         closeBookMenuPanel(false);
+        /* 书库多选时给宿主加的类要先摘掉：视图收尾若没走到 destroy，
+           禁用插件后手机底栏会一直不回来（2026-12-09）。 */
+        if (typeof document !== 'undefined') document.body.classList.remove('bzs-libselect');
         /* 还在跑的长任务先掐掉：AI 请求与建画像都持有 AbortController 和定时器，
            插件卸载后它们仍会 resolve 回来，然后对着已经销毁的 DOM 写进度。
            以前只关视图，任务照跑——禁用插件后网络面板里还有请求在走。 */

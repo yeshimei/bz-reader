@@ -1233,6 +1233,13 @@ body.bzr-immersive .mobile-navbar,
 body.bzr-immersive .status-bar {
   display: none;
 }
+
+/* 书库多选：手机底部导航条让位给选择胶囊（2026-12-09）。
+   ShelfPanel 进入多选时给 body 加 .bzs-libselect，退出即摘掉；
+   只在手机端加类，桌面不受影响。 */
+body.bzs-libselect .mobile-navbar {
+  display: none;
+}
 /* 桌面：tab 栏收掉（切 tab 用快捷键或先退出沉浸），上下不再留白 */
 body.bzr-immersive .workspace-tab-header-container {
   display: none;

@@ -368,14 +368,18 @@ export function viewLibrary(v: LibraryView): string {
   const selectBtn = select
     ? ''
     : `<button class="bzs-round" data-act="libsel"><span class="bzs-sr-only">${t('shelf.select')}</span>${ico('listchecks')}</button>`;
+  /* 多选胶囊（2026-12-09）：桌面与手机都是浮在书库底部的一条，形状取原型 03。
+     手机端挂载后会被 ShelfPanel 挪到 `.bzs-studio` 下并压住宿主底栏，
+     因此这里不再用旧的盒式工具条，也不再让按钮换行。 */
   const selBar = select
     ? `<div class="bzs-libselbar">
-        <span class="bzs-mini">${t('shelf.selected', { n: picked.length })}</span>
+        <span class="bzs-libselcount">${t('shelf.selected', { n: picked.length })}</span>
+        <i class="bzs-libseldiv" aria-hidden="true"></i>
+        <button type="button" class="bzs-libselact" data-act="libselall">${allPicked(picked, shownIds) ? t('shelf.selectNoneShort') : t('shelf.selectAllShort')}</button>
         <span class="sp"></span>
-        <button class="bzs-btn sm" data-act="libselall">${allPicked(picked, shownIds) ? t('shelf.selectNone') : t('shelf.selectAll')}</button>
-        <button class="bzs-btn sm" data-act="libselclass"${picked.length ? '' : ' disabled'}>${t('shelf.batch.classify')}</button>
-        <button class="bzs-btn sm danger" data-act="libselremove"${picked.length ? '' : ' disabled'}>${t('shelf.batch.remove')}</button>
-        <button class="bzs-btn sm" data-act="libsel">${t('shelf.select.exit')}</button>
+        <button type="button" class="bzs-libselact" data-act="libselclass"${picked.length ? '' : ' disabled'}>${t('shelf.batch.classifyShort')}</button>
+        <button type="button" class="bzs-libselact is-danger" data-act="libselremove"${picked.length ? '' : ' disabled'}>${t('shelf.batch.removeShort')}</button>
+        <button type="button" class="bzs-libselx" data-act="libsel">${ico('x')}<span class="bzs-sr-only">${t('shelf.select.exit')}</span></button>
       </div>`
     : '';
 

@@ -62,6 +62,8 @@ export class ShelfPanel {
   private tbDragFrom = '';
   /** 页面挂载钩子的清理函数（长列表 observer）；重绘 / 销毁时先调用 */
   private pageCleanup: (() => void) | null = null;
+  /** 书架 leaf 是否是当前活动页：多选时只有活着的书架才能收住宿主底栏 */
+  private leafActive = false;
 
   /** @param host 挂载点，ItemView 传 contentEl */
   constructor(private host: HTMLElement) {}
@@ -98,6 +100,8 @@ export class ShelfPanel {
   }
 
   destroy(): void {
+    this.clearHostNavbar();
+    this.leafActive = false;
     this.pageCleanup?.();
     this.pageCleanup = null;
     this.teardownSubPage();
@@ -168,6 +172,49 @@ export class ShelfPanel {
     if (body) this.scrollTop = body.scrollTop;
   }
 
+  /**
+   * 多选胶囊的落位（2026-12-09）。
+   *
+   * 旧工具条长在 `.bzs-stubody` 里，跟着正文滚、窄屏还会换行——截图里的
+   * 「已选 / 全选 / 归入分类 / 移出书架」被挤成两行正是这个原因。
+   * 现在把它 append 到 `.bzs-studio`：绝对定位浮在底部，滚动时不动。
+   * 同时给壳层挂 `.is-selecting`，让正文多留一条底，最后一行不被盖住。
+   */
+  private syncSelectChrome(root: HTMLElement | null = this.root): void {
+    const studio = root?.querySelector<HTMLElement>('.bzs-studio') ?? null;
+    const bar = studio?.querySelector<HTMLElement>('.bzs-libselbar') ?? null;
+    if (studio && bar) {
+      if (bar.parentElement !== studio) studio.appendChild(bar);
+      studio.addClass('is-selecting');
+    } else {
+      studio?.removeClass('is-selecting');
+    }
+    this.syncHostNavbar();
+  }
+
+  /**
+   * 手机端多选时收掉宿主底部导航（`.mobile-navbar`），把那条位置让给胶囊；
+   * 退出多选或书架不再是活动页立即还原。只在手机端加类，桌面不受影响。
+   */
+  private syncHostNavbar(): void {
+    const mobile = this.root?.classList.contains('is-mobile') ?? false;
+    const selecting = mobile && this.leafActive && !!this.root?.querySelector('.bzs-libselbar');
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('bzs-libselect', selecting);
+  }
+
+  /** 摘掉宿主底栏的让位类；插件卸载 / 面板销毁都走这里，单独兜底。 */
+  private clearHostNavbar(): void {
+    if (typeof document === 'undefined') return;
+    document.body.classList.remove('bzs-libselect');
+  }
+
+  /** 书架 leaf 切走 / 切回：切走时不能继续占着宿主底栏 */
+  setLeafActive(active: boolean): void {
+    this.leafActive = active;
+    this.syncHostNavbar();
+  }
+
   render(): void {
     const root = this.root;
     if (!root || !getShellSource()) return;
@@ -233,6 +280,9 @@ export class ShelfPanel {
     this.pageCleanup = null;
     setHtml(root, studyShell(state.studyPage, body, counts, layer, reviewTab, notice));
     this.pageCleanup = page.afterMount?.(root) ?? null;
+    /* 多选胶囊要从滚动正文里挪到壳层底部（见 syncSelectChrome）；
+       必须在下面恢复 scrollTop 之前挪好，否则刚画完的一帧会多出一截底。 */
+    this.syncSelectChrome(root);
 
     const scroller = root.querySelector<HTMLElement>('.bzs-stubody');
     if (scroller) {
