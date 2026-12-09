@@ -1116,9 +1116,9 @@ body.theme-dark .bzs-aifloat {
   opacity: .7;
 }
 
-/* 想法正文里的行内标签（2026-12-09）：淡底小标签，跟正文同一条基线，
-   折到第二行时两段都保留圆角（box-decoration-break）。卡片与划线气泡共用。
-   做成 button 是为了点一下就按它筛，所以把宿主按钮的底、边、高度全收掉。 */
+/* 想法正文里的行内标签（2026-12-09）：淡底小标签，跟正文同一条基线。
+   卡片与划线气泡共用。做成 button 是为了点一下就按它筛，
+   所以把宿主按钮的底、边、高度全收掉。 */
 .bzs-itag {
   display: inline;
   margin: 0 1px;
@@ -1134,8 +1134,6 @@ body.theme-dark .bzs-aifloat {
   line-height: inherit;
   height: auto;
   cursor: pointer;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
 }
 
 .bzs-itag:hover {
