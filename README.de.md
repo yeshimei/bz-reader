@@ -60,43 +60,80 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 
 | Bereich | Funktion | Basis | Pro |
 |---|:---|:---:|:---:|
-| **Lesen & Regal** | EPUB / TXT sofort lesbar | ✓ | ✓ |
-|  | Eine oder zwei Spalten | ✓ | ✓ |
+| **Regal** | Buchinfo & Cover: ändern, ersetzen, zurücksetzen | ✓ | ✓ |
+|  | Archiv: vom Regal nehmen, Daten bleiben | ✓ | ✓ |
+|  | Mehrere Kategorien: ein Buch, viele Regale | ✓ | ✓ |
+| **Lesen** | EPUB / TXT sofort lesbar | ✓ | ✓ |
+|  | Bildschirm beim Lesen anlassen | ✓ | ✓ |
 |  | Inhalt, Lesezeichen, vier Markierungsfarben und Notizen | ✓ | ✓ |
-|  | Suche im Buch | ✓ | ✓ |
-|  | Zur vorherigen Stelle zurück – nach jedem Sprung ein Klick | ✓ | ✓ |
-|  | Fußnoten im Pop-up – ohne die Seite zu verlassen | ✓ | ✓ |
+|  | Auswahlleiste: Schaltflächen anordnen und ausblenden | ✓ | ✓ |
+|  | Automatisch markieren: Auswahl loslassen, Markierung bleibt | ✓ | ✓ |
 |  | Zitatkarten als Bild | ✓ | ✓ |
-|  | Regal-Kategorien | ✓ | ✓ |
-| **Formate & Export** | Kindle-Familie (MOBI / AZW3), FB2, CBZ-Comics, PDF | — | ✓ |
-|  | Markierungen als Wikilinks: aus der Notiz zur Stelle | — | ✓ |
-|  | Zitate-Tab: welche Notizen dieses Buch zitieren | — | ✓ |
-|  | Alle Exzerpte exportieren, jeweils mit Wikilink | — | ✓ |
-| **PDF lesen** | PDF öffnen: zoomen, drehen, Einzel- / Doppelseite, Scrollen; Ansicht pro Buch | — | ✓ |
+|  | Vier Zitatkarten-Stile: klassisch, Brief, Nacht, Film | ✓ | ✓ |
+|  | Bildbetrachter: zoomen, verschieben, blättern | ✓ | ✓ |
+|  | Fokusmodus: obere und untere Leiste ausblenden | ✓ | ✓ |
+|  | Seitenzahl und Kapitelname, immer sichtbar | ✓ | ✓ |
+|  | Suche im Buch | ✓ | ✓ |
+|  | Sprungverlauf – ein Klick zurück zur letzten Stelle | ✓ | ✓ |
+|  | Fußnoten im Pop-up – ohne die Seite zu verlassen | ✓ | ✓ |
+|  | Regal-Kategorien: eigene anlegen und Bücher einsortieren | ✓ | ✓ |
+| **Layout** | Eine oder zwei Spalten | ✓ | ✓ |
+|  | Vertikaler Satz: EPUB / TXT | — | ✓ |
+|  | Nebeneinander: zwei Bücher, Absätze laufen mit | ✓ | ✓ |
+|  | Buchübersicht: Markierungen je Kapitel, Ein-Satz-Zusammenfassung | ✓ | ✓ |
+|  | E Ink: klareres Schwarzweiß, kein Flackern beim Blättern | — | ✓ |
+| **Import** | Kindle-Familie (MOBI / AZW3), FB2, CBZ-Comics, PDF | — | ✓ |
+|  | Clipbook als EPUB: geclippte Artikel in ein EPUB binden | ✓ | ✓ |
+| **PDF lesen** | PDF lesen: zoomen, drehen, Einzel- / Doppelseite, Scrollen | — | ✓ |
 |  | Seitenminiaturen: auch in langen Büchern schnell finden | — | ✓ |
-|  | Seitenlinks kopieren: Seite / Ansicht / Einbettung / Anmerkung | — | ✓ |
-|  | Backlinks auf dieser Seite und Anmerkungen in der Datei | — | ✓ |
+|  | Seitenlinks kopieren: Seite, Ansicht, Einbettung, Anmerkung | — | ✓ |
+|  | Backlinks auf der Seite: Notizen, die sie zitieren, erscheinen darauf | — | ✓ |
+|  | Anmerkungen in der Datei: lesen, was andere markiert haben | — | ✓ |
 |  | Seite als Bild exportieren | — | ✓ |
-|  | Gescannte Seiten erkennen: auswählen, suchen und markieren wie echter Text | — | ✓ |
-| **Statistik & Suche** | Statistikpanel: Zeit, Verlauf, Rhythmus, Details je Buch | — | ✓ |
+|  | Bereich als Bild: Auswahl als Zitatkarte | — | ✓ |
+|  | OCR-Scans: auswählen, suchen und markieren wie Text | — | ✓ |
+| **Manga** | CBZ und Ordner direkt öffnen und lesen | — | ✓ |
+|  | Liest die Leserichtung aus ComicInfo automatisch | — | ✓ |
+|  | Rechts nach links / links nach rechts | — | ✓ |
+|  | Einzel- / Doppelseite, Doppelseiten automatisch teilen und zusammenfügen | — | ✓ |
+|  | Eine Seite pro Bildschirm / fortlaufend / Webtoon-Streifen | — | ✓ |
+|  | Panel für Panel: automatische Panels, spoilerfrei | — | ✓ |
+|  | Sechs Anpassungsmodi, Zoom und Verschieben | — | ✓ |
+|  | Ränder beschneiden, Farbton mit einem Tipp | — | ✓ |
+|  | Seitenminiaturen, Leseposition merken | — | ✓ |
+| **Notizen & Export** | Markierungen als Wikilinks: aus der Notiz zur Stelle | — | ✓ |
+|  | Zitate-Tab: welche Notizen dieses Buch zitieren | — | ✓ |
+|  | Alle Exzerpte exportieren, jeweils mit Wikilink | ✓ | ✓ |
+|  | Leseprotokoll: Zeit pro Kapitel und wie oft gelesen | ✓ | ✓ |
+|  | Exportvorlagen: vier Presets + eigene Mehrzeiler | ✓ | ✓ |
+| **Wiederholen** | Wiederholen: den ganzen Text Revue passieren, KI-Karten und Fragen | ✓ | ✓ |
+|  | Wiederholen-Tab: auswählen, Karten erstellen und wiederholen an einem Ort | ✓ | ✓ |
+|  | Aus Markierungen wählen: die Markierungen des Buchs an die KI geben | ✓ | ✓ |
+|  | Karten je Kapitel: Die KI liest den Text und wählt Kernpunkte | ✓ | ✓ |
+|  | Schon in Wiederholung: an der Markierung sichtbar, nie doppelt | ✓ | ✓ |
+| **Statistik** | Statistik: Lesetempo, Rhythmus, Kategorien und Abzeichen | — | ✓ |
+|  | Tagesziel und Serie | — | ✓ |
 |  | Leseposter: Jahresrückblick und Daten-Langbild | — | ✓ |
-|  | Bibliothek durchsuchen, PDF-Text inklusive | — | ✓ |
-| **KI** | KI: erklären, übersetzen, zusammenfassen, nachfragen — direkt zur Auswahl | — | ✓ |
+|  | Wochenposter: eine Woche auf einem Bild | — | ✓ |
+| **Daten** | Bibliothek durchsuchen: wörtlich in allen Büchern, PDF-Text inklusive | — | ✓ |
+|  | Semantische Suche: nach Bedeutung, im Buch oder Regal | — | ✓ |
+|  | Sichern und wiederherstellen: alle Daten mitnehmen | ✓ | ✓ |
+| **KI** | KI: erklären, übersetzen, zusammenfassen — direkt zur Auswahl | ✓ | ✓ |
+|  | KI-Nachfrage: zu dieser Stelle weiterfragen | — | ✓ |
 |  | KI: Fragen zum ganzen Buch — Markierungen, Seitentext, Screenshots und Notizen als Belege | — | ✓ |
 |  | KI-Gespräche bleiben erhalten und lassen sich als Notiz exportieren | — | ✓ |
-|  | KI-Begleiter: beim Lesen fragen, mit Kapitelführer | — | ✓ |
+|  | KI-Begleiter: beim Lesen fragen, Kapitelführer | — | ✓ |
+|  | KI-Buchinfos: Beschreibung und Kategorien automatisch | ✓ | ✓ |
 |  | KI-Wissensbasis: inkrementelles Lesen, Wissensinput und ein Kreislauf bis zur Ausgabe | — | ✓ |
-| **Fortgeschritten** | Vertikaler Satz: EPUB / TXT | — | ✓ |
-|  | Vorlesen: EPUB, TXT und PDF, blättert automatisch weiter | — | ✓ |
-|  | Zwei Bücher nebeneinander lesen | — | ✓ |
-|  | Buchübersicht | — | ✓ |
-|  | Manga-Modus: Panels, rechts nach links, Doppelseiten | — | ✓ |
-|  | PDF reflow: fixed layouts read as flowing text | — | — |
-|  | Chapter translation: source and translation side by side | — | — |
-|  | Review: reread in full, with AI flashcards and quizzes | — | — |
-|  | E Ink optimization: crisper black and white, no page-turn flashing | — | — |
-|  | Interface motion: page turns, chapter changes and shelf transitions, can be turned off | — | — |
-|  | Clipbook to EPUB: bind clipped articles into one EPUB and read it on the shelf | — | — |
+| **Hören** | Vorlesen: EPUB, TXT und PDF, blättert selbst weiter | ✓ | ✓ |
+|  | Drei Stimmen: System, online, selbst gehostet | ✓ | ✓ |
+|  | Stimmen und Probehören | ✓ | ✓ |
+|  | Tempo und mitlaufende Hervorhebung | ✓ | ✓ |
+|  | Hörpause fortsetzen: weiter, wo du aufgehört hast | ✓ | ✓ |
+|  | Audio-Cache: erneut hören ohne neu zu erzeugen | ✓ | ✓ |
+|  | Kapitel vorab erzeugen | — | ✓ |
+|  | Ganzes Buch vorab erzeugen | — | ✓ |
+|  | Offline hören: MP3s aufs Handy kopieren und weiterhören | — | ✓ |
 
 ### Oberflächensprachen
 

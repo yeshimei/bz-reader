@@ -285,17 +285,15 @@ describe('界面文案', () => {
     expect(imp?.rows[0]).toBe('formats');
   });
 
-  it('对照表不再单列向量检索，知识库后面是听书，再往后是路线图段', () => {
+  it('对照表不再单列向量检索，知识库后面是听书，表到听书结束', () => {
     expect(PLAN_TABLE.some((r) => r.name.includes('向量'))).toBe(false);
     const kbAt = PLAN_TABLE.findIndex((r) => r.key === 'kb');
     expect(kbAt).toBeGreaterThan(-1);
     expect(PLAN_TABLE[kbAt]?.name).toBe('AI 知识库：增量阅读、知识输入、整理与输出的闭环');
-    /* 2026-11-21：AI 段收在知识库；后面是听书，再往后是路线图。
-       段长跟着表走，不再写死数字。 */
+    /* 2026-11-21：AI 段收在知识库；后面是听书。2026-12-10 起路线图段整段
+       去掉，表就收在「离线听书」这一行。 */
     expect(PLAN_TABLE[kbAt + 1]?.key).toBe('tts');
-    const roadmap = PLAN_GROUPS.find((g) => g.key === 'roadmap')?.rows ?? [];
-    expect(roadmap.length).toBeGreaterThan(0);
-    expect(PLAN_TABLE.slice(kbAt + 1).map((r) => r.key).slice(-roadmap.length)).toEqual(roadmap);
+    expect(PLAN_TABLE.at(-1)?.key).toBe('ttsOffline');
   });
 
   it('统计那一行写全：字数速度、节律热力、分类与成就', () => {

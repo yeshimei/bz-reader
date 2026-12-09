@@ -38,10 +38,16 @@ export type PlanKey =
   | 'reading'
   | 'keepAwake'
   | 'marks'
+  /* 2026-12-10：划词工具条自定义、选中自动划线都在 1.7.4 上线了，补两行。 */
+  | 'selBar'
+  | 'autoMark'
   | 'card'
   | 'cardTemplates'
   | 'imageViewer'
   | 'immersive'
+  /* 页码与章节名（2026-12-10）：右下的页码可关 / 本章 / 全书，左上的章节名
+     能单独开关，跟着沉浸模式这一行之后读下来顺。 */
+  | 'pageInfo'
   | 'inbookSearch'
   | 'back'
   | 'footnote'
@@ -71,6 +77,8 @@ export type PlanKey =
   | 'bilink'
   | 'cites'
   | 'export'
+  /* 阅读记录（2026-12-10）：导出笔记末尾那一块——每章花了多久、读了几遍。 */
+  | 'readLog'
   /* 导出模板（2026-11-26）：四档 + 自定义多行。导出本身仍免费，
      这一行只说明「拿得漂亮」的那一面。 */
   | 'exportTemplates'
@@ -132,11 +140,10 @@ export type PlanKey =
   | 'mangaPanels'
   | 'mangaFit'
   | 'mangaTone'
-  | 'mangaThumbs'
-  /* ── 路线图 ── */
-  | 'pdfReflow'
-  | 'transChapter'
-  | 'motion';
+  | 'mangaThumbs';
+
+/* 2026-12-10：路线图段整段去掉（PDF 重排 / 整章翻译 / 界面动效三行），
+   行名与段名一并删除——表里不再出现「还没实现的项」。 */
 
 /**
  * 分组 id。和 `PlanKey` 是**两套命名空间**：这里是「段」，那里是「行」。
@@ -157,8 +164,8 @@ export type PlanGroupKey =
   | 'stats'
   | 'data'
   | 'ai'
-  | 'voice'
-  | 'roadmap';
+  | 'voice';
+/* 2026-12-10：段名「路线图」随整段一起删，表到「听书」结束。 */
 
 const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
   reading: {
@@ -202,6 +209,29 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     fr: 'Sommaire, signets, quatre couleurs de surlignage et notes',
     es: 'Índice, marcadores, cuatro colores de subrayado y notas',
     pt: 'Sumário, marcadores, quatro cores de destaque e notas',
+  },
+  /* 划词工具条自定义（2026-12-10 补行）：1.7.4 上线，按钮能排能收，
+     桌面三态、手机两态各存一份。 */
+  selBar: {
+    zh: '划词工具条：按钮自己排、自己收',
+    'zh-TW': '劃詞工具列：按鈕自己排、自己收',
+    en: 'Selection toolbar: reorder the buttons, hide what you don’t use',
+    ja: '選択ツールバー：ボタンを並べ替え、隠せる',
+    de: 'Auswahlleiste: Schaltflächen anordnen und ausblenden',
+    fr: 'Barre de sélection : réorganiser et masquer les boutons',
+    es: 'Barra de selección: reordena y oculta botones',
+    pt: 'Barra de seleção: reordene e oculte botões',
+  },
+  /* 选中自动划线（2026-12-10 补行）：桌面鼠标拖选松手即落线，PDF 也接上。 */
+  autoMark: {
+    zh: '选中自动划线：松手就落笔',
+    'zh-TW': '選取自動劃線：放開就落筆',
+    en: 'Auto-highlight: release a selection and it stays marked',
+    ja: '選択で自動ハイライト：離すとそのまま線が入る',
+    de: 'Automatisch markieren: Auswahl loslassen, Markierung bleibt',
+    fr: 'Surlignage auto : relâchez la sélection, elle est marquée',
+    es: 'Subrayado automático: suelta la selección y queda marcada',
+    pt: 'Destaque automático: solte a seleção e ela fica marcada',
   },
   card: {
     zh: '划线做成书摘图片',
@@ -372,6 +402,18 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     fr: 'Exporter tous les extraits, chacun avec un wikilien',
     es: 'Exportar todos los extractos, cada uno con un wikienlace',
     pt: 'Exportar todos os excertos, cada um com um wikilink',
+  },
+  /* 阅读记录（2026-12-10 补行）：导出的笔记末尾会多一块「阅读记录」，
+     每章花了多久、重读了几遍都记在书的 reading 数据里，走免费导出那条路。 */
+  readLog: {
+    zh: '阅读记录：每章花多久、读了几遍',
+    'zh-TW': '閱讀記錄：每章花多久、讀了幾遍',
+    en: 'Reading log: time per chapter and how often you reread',
+    ja: '読書ログ：章ごとの所要時間と読み返した回数',
+    de: 'Leseprotokoll: Zeit pro Kapitel und wie oft gelesen',
+    fr: 'Journal de lecture : temps par chapitre et relectures',
+    es: 'Registro de lectura: tiempo por capítulo y relecturas',
+    pt: 'Registro de leitura: tempo por capítulo e releituras',
   },
   /* ── 数据与搜索 ── */
   stats: {
@@ -603,17 +645,6 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     es: 'OCR: seleccionar, buscar y subrayar como texto',
     pt: 'OCR: selecionar, pesquisar e destacar como texto',
   },
-  /* ── 路线图（都还没实现，两版都不打勾） ── */
-  pdfReflow: {
-    zh: 'PDF 重排：固定版式变流式',
-    'zh-TW': 'PDF 重排：固定版式變流式',
-    en: 'PDF reflow: fixed layouts read as flowing text',
-    ja: 'PDF リフロー：固定レイアウトを流し組みに',
-    de: 'PDF-Reflow: feste Layouts als fließender Text',
-    fr: 'Reflow PDF : les mises en page fixes deviennent du texte fluide',
-    es: 'Reflujo de PDF: los diseños fijos pasan a texto fluido',
-    pt: 'Reflow de PDF: layouts fixos viram texto fluido',
-  },
   /* ── 漫画（2026-11-22 独立成段，九行）──
    * 顺序就是对照表的阅读顺序：怎么打开 → 方向 → 单双页 → 翻法 → 逐格 →
    * 画面 → 缩略图。简中 / 繁中 / 英三种先写实；日德法西葡沿用英文占位，
@@ -708,16 +739,6 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     es: 'Miniaturas, retoma donde lo dejaste',
     pt: 'Miniaturas, retomar onde parou',
   },
-  transChapter: {
-    zh: '整章翻译：原文译文对照',
-    'zh-TW': '整章翻譯：原文譯文對照',
-    en: 'Chapter translation: source and translation side by side',
-    ja: '章まるごと翻訳：原文と訳文を並べて',
-    de: 'Kapitelübersetzung: Original und Übersetzung nebeneinander',
-    fr: 'Traduction de chapitre : original et traduction côte à côte',
-    es: 'Traducción de capítulo: original y traducción en paralelo',
-    pt: 'Tradução de capítulo: original e tradução lado a lado',
-  },
   review: {
     zh: '复习：全文回顾，AI 抽认卡与出题',
     'zh-TW': '複習：全文回顧，AI 抽認卡與出題',
@@ -737,16 +758,6 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     fr: 'E Ink : noir et blanc plus net, pas de clignotement en tournant',
     es: 'E Ink: blanco y negro más nítido, sin parpadeo al pasar página',
     pt: 'E Ink: preto e branco mais nítido, sem piscar ao virar',
-  },
-  motion: {
-    zh: '界面动效：翻页与切章过渡，可关',
-    'zh-TW': '介面動效：翻頁與切章過渡，可關',
-    en: 'Interface motion: page turns and chapter changes, can be off',
-    ja: 'UI アニメーション：ページ・章の切替演出、オフにもできる',
-    de: 'Oberflächen-Animation: Blättern und Kapitelwechsel, abschaltbar',
-    fr: 'Animations : changements de page et de chapitre, désactivables',
-    es: 'Animación: cambios de página y capítulo, se puede desactivar',
-    pt: 'Animação: trocas de página e capítulo, pode ser desligada',
   },
   /* ── 复习段新增四行（2026-11-21） ──
    * 原来「复习」只有路线图里一条总述。功能上线后拆成入口、两种挑法、
@@ -854,6 +865,18 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     fr: 'Mode immersif : masquer les barres haut et bas',
     es: 'Modo inmersivo: ocultar las barras superior e inferior',
     pt: 'Modo imersivo: ocultar as barras superior e inferior',
+  },
+  /* 页码与章节名（2026-12-10 补行）：右下页码可关 / 本章 / 全书，左上章节名
+     单独开关，桌面端窗口小也显示。 */
+  pageInfo: {
+    zh: '页码与章节名：位置随时看得见',
+    'zh-TW': '頁碼與章節名：位置隨時看得見',
+    en: 'Page number and chapter name, always on screen',
+    ja: 'ページ番号と章名：位置がいつも見える',
+    de: 'Seitenzahl und Kapitelname, immer sichtbar',
+    fr: 'Numéro de page et nom du chapitre, toujours visibles',
+    es: 'Número de página y capítulo, siempre visibles',
+    pt: 'Número da página e capítulo, sempre visíveis',
   },
   pdfRegion: {
     zh: '框选成图：框一块做成书摘卡',
@@ -1085,16 +1108,6 @@ const PLAN_GROUP_TEXT: Record<PlanGroupKey, Record<Locale, string>> = {
     es: 'Escucha',
     pt: 'Escuta',
   },
-  roadmap: {
-    zh: '路线图',
-    'zh-TW': '路線圖',
-    en: 'Roadmap',
-    ja: 'ロードマップ',
-    de: 'Roadmap',
-    fr: 'Feuille de route',
-    es: 'Hoja de ruta',
-    pt: 'Roteiro',
-  },
 };
 
 /** 分组标题 → 当前界面语言的说法 */
@@ -1112,3 +1125,4 @@ export const PLAN_GROUP_TEXT_PACK = PLAN_GROUP_TEXT;
 
 /** 测试与自检用：八种语言是否都填了 */
 export const PLAN_TEXT_PACK = PLAN_TEXT;
+

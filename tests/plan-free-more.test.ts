@@ -75,8 +75,8 @@ describe('对照表 · 追问单独成行', () => {
 });
 
 describe('对照表 · 合计与行数', () => {
-  it('基础版 34 项、高级版 70 项，全表 73 行', () => {
-    expect(planTotals()).toEqual({ free: 34, pro: 70 });
-    expect(PLAN_TABLE.length).toBe(73);
+  it('基础版 38 项、高级版 74 项，全表 73 行', () => {
+    expect(planTotals()).toEqual({ free: 38, pro: 74 });
+    expect(PLAN_TABLE.length).toBe(74);
   });
 });

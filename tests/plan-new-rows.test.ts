@@ -77,8 +77,7 @@ describe('对照表 · 新增 14 行的位置', () => {
       'stats',
       'data',
       'ai',
-      'voice',
-      'roadmap',
+      'voice'
     ]);
   });
 
@@ -98,10 +97,14 @@ describe('对照表 · 新增 14 行的位置', () => {
       'reading',
       'keepAwake',
       'marks',
+      /* 2026-12-10：划词工具条与选中自动划线紧跟标注，页码与章节名跟在沉浸后面 */
+      'selBar',
+      'autoMark',
       'card',
       'cardTemplates',
       'imageViewer',
       'immersive',
+      'pageInfo',
       'inbookSearch',
       'back',
       'footnote',
@@ -134,9 +137,12 @@ describe('对照表 · 新增 14 行的位置', () => {
 
   it('笔记段在导出之后补模板一行人', () => {
     const g = PLAN_GROUPS.find((x) => x.key === 'notes');
-    expect(g?.rows).toEqual(['bilink', 'cites', 'export', 'exportTemplates']);
+    /* 2026-12-10：阅读记录跟着导出（免费导出笔记末尾那一块） */
+    expect(g?.rows).toEqual(['bilink', 'cites', 'export', 'readLog', 'exportTemplates']);
     expect(row('exportTemplates')?.free).toBe('yes');
     expect(row('exportTemplates')?.pro).toBe('yes');
+    expect(row('readLog')?.free).toBe('yes');
+    expect(row('readLog')?.pro).toBe('yes');
   });
 
   it('统计独立成段：回顾、打卡、海报、周报', () => {
@@ -222,9 +228,10 @@ describe('对照表 · 新增行的八种语言', () => {
 });
 
 describe('对照表 · 合计', () => {
-  it('基础版 34 项、高级版 70 项，全表 73 行', () => {
-    expect(planTotals()).toEqual({ free: 34, pro: 70 });
-    expect(PLAN_TABLE).toHaveLength(73);
-    expect(PLAN_TABLE.length - planTotals().pro).toBe(3);
+  it('基础版 38 项、高级版 74 项，全表 74 行', () => {
+    expect(planTotals()).toEqual({ free: 38, pro: 74 });
+    expect(PLAN_TABLE).toHaveLength(74);
+    /* 2026-12-10 去掉路线图段后，不再有「两版都不打勾」的行 */
+    expect(PLAN_TABLE.length - planTotals().pro).toBe(0);
   });
 });

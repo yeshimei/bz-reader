@@ -1155,12 +1155,19 @@ export const PLAN_TABLE: PlanRow[] = [
   /* 2026-11-09 书摘图片下放基础版（1.0.0 定稿），紧跟划线：它属于「读的
      时候就想要」的东西，排在付费段里会让人以为要买。 */
   row('marks', 'yes', 'yes'),
+  /* 2026-12-10：划词工具条自定义与选中自动划线都已在 1.7.4 上线，功能表里
+     一直没这两行。两件都是「读的时候就想要」的动作，不产生成本，两版都打勾。 */
+  row('selBar', 'yes', 'yes'),
+  row('autoMark', 'yes', 'yes'),
   row('card', 'yes', 'yes'),
   /* 2026-11-26：书摘卡的四种版式、插图查看器、沉浸模式都已在真机上跑过，
      三件都是体验细节，不产生成本，两版都打勾。 */
   row('cardTemplates', 'yes', 'yes'),
   row('imageViewer', 'yes', 'yes'),
   row('immersive', 'yes', 'yes'),
+  /* 2026-12-10：页码（关 / 本章 / 全书）与左上章节名都能单独开关，属于
+     「读到哪儿看得见」，两版都打勾，紧跟着沉浸模式。 */
+  row('pageInfo', 'yes', 'yes'),
   row('inbookSearch', 'yes', 'yes'),
   /* 2026-11-10 新增：跳转历史。PDF 早就有这条栈，EPUB 这次补上同一条，
      所以它是两栏都打勾的免费项——两个引擎共用一颗按钮。 */
@@ -1231,6 +1238,9 @@ export const PLAN_TABLE: PlanRow[] = [
   /* 导出整本摘录 2026-11-22 下放基础版。但「从双链点回原书」仍由 bilink
      管着（openFromTarget 带定位参数时拦）：导出免费，跳回原文付费。 */
   row('export', 'yes', 'yes'),
+  /* 2026-12-10：导出的笔记里会多一块「阅读记录」——每章花了多久、重读几遍。
+     它走的是免费导出那条路，所以两版都打勾，紧跟在导出之后。 */
+  row('readLog', 'yes', 'yes'),
   /* 导出模板 2026-11-26：四档 + 自定义多行。导出本身免费，模板是
      「拿得漂亮」的那一面，不另收费；上表是为了让用户看见基础版也能改。 */
   row('exportTemplates', 'yes', 'yes'),
@@ -1301,25 +1311,20 @@ export const PLAN_TABLE: PlanRow[] = [
   /* 离线听书没有自己的按钮：它是整本预生成的产物，被拦时整本那一行已经亮着，
      再给它一个能力位只是摆样子。 */
   row('ttsOffline', 'no', 'yes'),
-  /* ── 路线图（2026-11-11 起叫「探索中」，2026-11-21 改叫「路线图」） ──
-   * 三项都还没实现：两版都不打勾、不挂能力位，状态由段名说。
-   * 它们不进合计——图上的基础版与高级版项数只数打勾的行。
-   * 「复习」2026-11-21 已上线、「漫画」2026-11-22 从路线图转正、
-   * 「墨水屏」2026-12-09 从路线图转正，三条都搬去上面的正式段。 */
-  row('pdfReflow', 'no', 'no'),
-  row('transChapter', 'no', 'no'),
-  row('motion', 'no', 'no'),
+  /* 2026-12-10 作者定：**去掉「路线图」整段**。三行（PDF 重排 / 整章翻译 /
+     界面动效）两版都不打勾，摆在表尾只会让人以为买了还在等；真做出来那天
+     以正式行加回对应段，与「复习 / 漫画 / 墨水屏」同一手法。 */
 ];
 
 /**
  * 对照表底部的合计：各档打勾的项数。
  *
- * 商品图上写的「34 项 / 70 项」不是手工维护的数字——它就是这张表里
+ * 商品图上写的「38 项 / 74 项」不是手工维护的数字——它就是这张表里
  * `free === 'yes'` 与 `pro === 'yes'` 的行数。写死的话，下次加一行忘了改，
  * 弹层就会对外少报一项；这张表是用户决定要不要付钱的地方，数字得跟着表走。
  *
- * 「路线图」那三行两版都不打勾，所以天然不计入：不是特例，是同一条规则。
- * 反过来说，哪天给路线图里的某项打了勾，它会自动进合计——这正是想要的。
+ * 2026-12-10 起表里每一行至少打一个勾（路线图段已去掉），所以合计与总行数
+ * 可以相等；哪天真加回「还没有的行」，`pro < 总行数` 会重新成立。
  */
 export function planTotals(): { free: number; pro: number } {
   return {
@@ -1385,10 +1390,13 @@ export const PLAN_GROUPS: PlanGroup[] = [
       'reading',
       'keepAwake',
       'marks',
+      'selBar',
+      'autoMark',
       'card',
       'cardTemplates',
       'imageViewer',
       'immersive',
+      'pageInfo',
       'inbookSearch',
       'back',
       'footnote',
@@ -1425,7 +1433,7 @@ export const PLAN_GROUPS: PlanGroup[] = [
   },
   {
     key: 'notes',
-    rows: ['bilink', 'cites', 'export', 'exportTemplates'],
+    rows: ['bilink', 'cites', 'export', 'readLog', 'exportTemplates'],
   },
   {
     key: 'review',
@@ -1462,10 +1470,5 @@ export const PLAN_GROUPS: PlanGroup[] = [
       'ttsOffline',
     ],
   },
-  /* 路线图放最后一段，只收还没实现的路线项，两版都不打勾，也不参与
-     「被拦时高亮」那一套。 */
-  {
-    key: 'roadmap',
-    rows: ['pdfReflow', 'transChapter', 'motion'],
-  },
+  /* 2026-12-10：路线图段整段去掉，表到听书段结束。 */
 ];
