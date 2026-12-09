@@ -40,7 +40,7 @@ function refOf(book: ReaderBook): BookNoteRef {
   return { id: book.id, title: book.meta.title, author: book.meta.author };
 }
 
-/** 只留正文，去掉导出头：断言内容时不用关心 frontmatter */
+/** 落盘文件列表（去掉原子写的 .tmp），排序后便于整体断言 */
 function paths(adapter: FakeAdapter): string[] {
   return [...adapter.files.keys()].filter((p) => !p.endsWith('.tmp')).sort();
 }
@@ -217,6 +217,63 @@ describe('认领已有笔记', () => {
 
     await exportBookNotes(appOf(adapter), book, cfg);
     expect(adapter.files.get('书摘/书.md')).toContain('「新存的一段」');
+  });
+
+  /* 升级前 AI 会话「导出」写的是裸对话块，连 `# 书名` 都没有；不认领的话
+     用户会看到「书名.md」（AI 对话）+「书名 (2).md」（导出的划线）两份。 */
+  it('旧版 AI 落盘文件（只有对话块）也被认领', async () => {
+    const book = bookWith('b1', '书');
+    const adapter = new FakeAdapter();
+    const cfg = settings();
+    adapter.files.set(
+      '书摘/书.md',
+      [
+        '## AI 对话 · 书 · 2025-01-01',
+        '',
+        '<!-- bz-reader:ai-log:c9 -->',
+        '',
+        '**你**：旧问',
+        '',
+        '<!-- bz-reader:ai-log -->',
+        '',
+      ].join('\n'),
+    );
+
+    await exportBookNotes(appOf(adapter), book, cfg);
+
+    expect(paths(adapter)).toEqual(['书摘/书.md']);
+    const md = adapter.files.get('书摘/书.md') ?? '';
+    expect(md).toContain('旧问');
+    expect(md).toContain('书的一条划线');
+  });
+
+  /* 空白文件没有归属证据：可能是用户自己建的空占位，不能占。 */
+  it('空白同名文件不认领，让位成 (2)', async () => {
+    const book = bookWith('b1', '书');
+    const adapter = new FakeAdapter();
+    const cfg = settings();
+    adapter.files.set('书摘/书.md', '');
+
+    await exportBookNotes(appOf(adapter), book, cfg);
+
+    expect(adapter.files.get('书摘/书.md')).toBe('');
+    expect(adapter.files.get('书摘/书 (2).md')).toContain(EXPORT_START);
+  });
+
+  /* AI 对话落在自己的子目录里，但认领规则与主目录一模一样。 */
+  it('子目录（AI 对话）里同名两本书也各一份', async () => {
+    const a = bookWith('b1', '活着');
+    const b = bookWith('b2', '活着');
+    const adapter = new FakeAdapter();
+    const cfg = settings();
+    const dir = '书摘/AI 对话';
+
+    const pa = await appendBookNote(appOf(adapter), refOf(a), cfg, '甲书的对话', { dir });
+    const pb = await appendBookNote(appOf(adapter), refOf(b), cfg, '乙书的对话', { dir });
+
+    expect(pa).not.toBe(pb);
+    expect(adapter.files.get(pa)).toContain('甲书的对话');
+    expect(adapter.files.get(pb)).toContain('乙书的对话');
   });
 
   it('新建的追加文件带书 ID 与结束标记', async () => {

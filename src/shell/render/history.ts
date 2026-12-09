@@ -16,7 +16,7 @@
 import type { AiSession, AiSessionKind } from '../../data/ai-session';
 import { aiKindLabel } from '../../data/ai-session';
 import { t, type MsgKey } from '../../i18n';
-import { safeName } from '../../data/export';
+import { normalizeExportDir, safeName } from '../../data/export';
 import { MAG, esc } from './html';
 import { AutoList } from '../../ui/autolist';
 import { HISTORY_BATCH } from '../../ui/list-window';
@@ -212,20 +212,18 @@ export function fmtAgo(when: number, now = Date.now()): string {
 
 /* ─────────── 导出 ─────────── */
 
-function cleanDir(dir: string): string {
-  return String(dir ?? '')
-    .trim()
-    .replace(/^\/+|\/+$/g, '');
-}
-
 /**
  * 导出目标：一本书一份笔记，按书首次出现的顺序（输入时间倒序）。
  *
  * 路径与笔记页的导出目录设置同源：默认 `bz-reader/notes/书名.md`。
  * 书名过 safeName 那一关（斜杠 / Windows 保留名），不能把一个书名写成一个目录。
+ *
+ * 这里算的是**确认层要显示的预估路径**：按当前书名拼，不读盘。真实落点
+ * 由 `resolveBookNote` 认领（书改过名会认回旧文件、同名书会按书 ID 分开），
+ * 写完的提示里给的是实际路径。
  */
 export function exportTargets(list: readonly AiSession[], dir = 'bz-reader/notes'): ExportTarget[] {
-  const base = cleanDir(dir);
+  const base = normalizeExportDir(dir);
   const order: string[] = [];
   const at = new Map<string, ExportTarget>();
   for (const s of sortByRecent(list)) {

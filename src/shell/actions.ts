@@ -114,7 +114,6 @@ import { isPdfLocator, pdfLocatorPage } from '../engine/pdf/locator';
 import {
   appendBookNote,
   buildNotesBody,
-  ensureDir,
   exportBookNotes,
   normalizeExportDir,
   safeName,
@@ -126,6 +125,7 @@ import {
   archiveAiSession,
   sessionsMarkdown,
 } from '../data/ai-session';
+import { exportTargets } from './render/history';
 import {
   archiveAiSessionAndSave,
   dropAiTurnByAskAndSave,
@@ -249,7 +249,7 @@ import {
   aiTranscript,
   clockOf,
 } from './ai-menu';
-import { aiConversationMarkdown, aiLogIdFor, upsertAiLogBlock } from '../data/ai-save';
+import { aiConversationMarkdown, aiLogIdFor } from '../data/ai-save';
 import { DEFAULT_SETTINGS, aiReady, aiReadyShared } from '../data/settings';
 import { openAiGuide, openReaderAiSettings } from './ai-guide';
 import { copyGroupId } from './group';
@@ -838,6 +838,10 @@ async function appendToExport(
  * 2026-11-17 起是**增量写**（`upsertAiLogBlock`）：同一场对话再点归档时
  * 原地换成最新那份，不再往文件末尾接一段一模一样的。老版本留下的重复段
  * 只要内容完全相同，也会在这一步合并掉。
+ *
+ * 2026-12-09：路径也不再自己拼，改走 `appendBookNote` 的 `dir` 覆盖——
+ * 这个子目录里的笔记同样按书 ID 认领，两本同名书不会串一份、书改名也不会
+ * 另起一份。旧文件（`# 书名` + ai-log 块）在第一次追加时自动换成新头部。
  */
 async function appendAiLog(
   app: App,
@@ -845,15 +849,18 @@ async function appendAiLog(
   block: string,
   chatId: string,
 ): Promise<void> {
-  const base = normalizeExportDir(shellSettings().exportDir);
+  /* 库根（'/'）时仍落在默认导出目录下：AI 对话是插件自己的子目录，
+     不该因为导出目录选了根目录就散到库根。 */
+  const base = normalizeExportDir(shellSettings().exportDir) || DEFAULT_SETTINGS.exportDir;
   const folder = safeName(t('ai.log.dir'), t('common.untitled'));
-  const dir = base ? `${base}/${folder}` : folder;
-  const name = safeName(book?.meta.title || t('export.loose'), t('common.untitled'));
-  const path = `${dir}/${name}.md`;
+  const dir = `${base}/${folder}`;
+  const ref: BookNoteRef = {
+    id: book?.id ?? '',
+    title: book?.meta.title || t('export.loose'),
+    author: book?.meta.author,
+  };
   try {
-    await ensureDir(app, dir);
-    const head = (await app.vault.adapter.exists(path)) ? await app.vault.adapter.read(path) : `# ${name}\n`;
-    await app.vault.adapter.write(path, upsertAiLogBlock(head, block, chatId));
+    const path = await appendBookNote(app, ref, shellSettings(), block, { chatId, dir });
     notify(t('notice.ai.logSaved', { path }));
   } catch (e) {
     notify(t('notice.note.saveFailed', { why: (e as Error).message }));
@@ -1501,21 +1508,17 @@ async function doAiExport(): Promise<void> {
   try {
     let wrote = 0;
     const paths: string[] = [];
-    /* 按书分组，顺序跟 picked（最近的在前面）；每本书只追加一次。 */
-    const groups = new Map<string, typeof picked>();
-    for (const s of picked) {
-      const list = groups.get(s.bookId);
-      if (list) list.push(s);
-      else groups.set(s.bookId, [s]);
-    }
-    for (const [bookId, group] of groups) {
+    /* 按书分组复用 `exportTargets`（与确认层同一份分组顺序，最近的在前面）；
+       路径不用它算——真实落点由 `appendBookNote` 认领决定。 */
+    for (const target of exportTargets(picked)) {
+      const group = picked.filter((s) => s.bookId === target.bookId);
       const body = sessionsMarkdown(group);
       if (!body) continue;
-      const known = liveBooks().find((b) => b.id === bookId);
+      const known = liveBooks().find((b) => b.id === target.bookId);
       const path = await appendBookNote(
         app,
         {
-          id: bookId,
+          id: target.bookId,
           title: known?.meta.title || group[0]?.bookTitle || t('export.loose'),
           author: known?.meta.author,
         },

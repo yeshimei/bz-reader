@@ -183,7 +183,9 @@ describe('标注导出成 Markdown', () => {
     expect(body.startsWith('# 测试书')).toBe(true);
     /* 落盘 = frontmatter + 开始标记 + 这份正文 + 结束标记；结束标记之后
        留给「存笔记 / AI 归档 / 用户批注」，导出重写时原样保留。 */
-    expect(md).toContain(body);
+    const bodyAt = md.indexOf(body.trimEnd());
+    expect(bodyAt).toBeGreaterThanOrEqual(0);
+    expect(bodyAt).toBeLessThan(md.indexOf(EXPORT_END_MARK));
     expect(md.trimEnd().endsWith(EXPORT_END_MARK)).toBe(true);
   });
 

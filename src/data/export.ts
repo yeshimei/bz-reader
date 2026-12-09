@@ -9,13 +9,17 @@
  *   · 想法斜体一段压在引用下面，不写「想法：」前缀（每行都重复，像表单）。
  *
  * 三段导出（落盘 / 复制 / 弹层预览）共用 buildNotesBody：以前各写各的，
- * 同一本书在三个入口是三种样子。落盘只比正文多一个 frontmatter。
+ * 同一本书在三个入口是三种样子。落盘比正文多了 frontmatter、一对插件标记
+ * 和标记之后的保留区（`appendBookNote` 往那里追加）。
  *
  * 四条不做的事：
- *   1. **不覆盖别人的笔记**。同名文件若不含本插件的标记，改名让开
- *      （`书名 (2).md`）。用户手写的读书笔记被一次导出冲掉是灾难。
- *   2. **不增量追加**。每次整份重写：增删改划线之后，追加会让同一段
- *      原文在文件里出现两遍，而用户没法判断哪条是删掉的。
+ *   1. **不覆盖别人的笔记**。同名文件若既没有本插件的标记、也不是旧版
+ *      「书名 + 引文」那种结构，改名让开（`书名 (2).md`）。用户手写的
+ *      读书笔记被一次导出冲掉是灾难。
+ *   2. **导出整份重写，追加只进保留区**。划线增删改之后，追加会让同一段
+ *      原文在文件里出现两遍，用户没法判断哪条是删掉的——所以导出永远重算
+ *      标记之间的生成区；「存笔记 / AI 归档」只写结束标记之后的保留区。
+ *      两条路互不覆盖，靠的就是这条界线。
  *   3. **不碰原文**。摘录里带 `>`、`#`、`*` 一律不转义（引用块里是安全的），
  *      但会把换行压平——多行摘录在 blockquote 里会断成两块，读起来像两条。
  *   4. **不在链接里塞全文**。别名是原文，`t=` 只带 20 字定位片段：
@@ -367,18 +371,23 @@ function noteFrontmatter(ref: BookNoteRef, now: number): string[] {
   return head;
 }
 
-/** 新建笔记文件的头：frontmatter + 开始标记 + 空生成区 + 结束标记 */
-function noteHeaderOf(ref: BookNoteRef, now = Date.now()): string {
-  return `${noteFrontmatter(ref, now).join('\n')}\n${MARK}\n${END_MARK}\n\n`;
+/**
+ * 一份笔记的「头 + 生成区 + 结束标记」。`body` 为空时就是新建文件用的空壳。
+ *
+ * 导出与「存笔记」新建文件共用这一份拼装：标记的位置、空行数量两边一致，
+ * 不会一边写三个换行、另一边写两个。
+ */
+function noteHeadOf(ref: BookNoteRef, body: string, now = Date.now()): string {
+  const head = noteFrontmatter(ref, now);
+  head.push(MARK);
+  return `${head.join('\n')}\n${body ? `\n${body}\n` : ''}${END_MARK}\n`;
 }
 
 export function buildNotesMarkdown(book: ReaderBook, settings: ReaderSettings, now = Date.now()): string {
-  const head = noteFrontmatter({ id: book.id, title: book.meta.title, author: book.meta.author }, now);
-  head.push(MARK);
-  head.push('');
+  const ref: BookNoteRef = { id: book.id, title: book.meta.title, author: book.meta.author };
   /* 结束标记收在正文末尾：之后的保留区（存笔记 / AI 归档 / 用户批注）
      下次导出原样保留。 */
-  return `${head.join('\n')}\n${buildNotesBody(book, settings)}\n${END_MARK}\n`;
+  return noteHeadOf(ref, buildNotesBody(book, settings), now);
 }
 
 /** 取 frontmatter 段；没有头部就是空串（正文里恰好以 bookId: 开头的行不算） */
@@ -423,31 +432,50 @@ export function normalizeExportDir(raw: string): string {
   return segs.join('/');
 }
 
-/** 结束标记之后的内容：正文里的第一个都不算，认最后一个 */
-function tailOf(text: string): string {
+/**
+ * 按结束标记切成「生成区 / 保留区」两段；行尾统一成 LF。
+ *
+ * 正文里恰好出现同样一行也不怕：认的是**最后一个**结束标记——生成区由
+ * 我们写，保留区在后面，只有用户把标记原样打进正文才会被误认，代价也只是
+ * 那一段被当成保留区留着。
+ */
+function splitManaged(text: string): { head: string; tail: string } {
   const doc = String(text ?? '').replace(/\r\n?/g, '\n');
   const at = doc.lastIndexOf(END_MARK);
-  if (at < 0) return '';
-  return doc
-    .slice(at + END_MARK.length)
-    .replace(/^\n+/, '')
-    .trimEnd();
+  if (at < 0) return { head: doc, tail: '' };
+  return {
+    head: doc.slice(0, at + END_MARK.length),
+    tail: doc
+      .slice(at + END_MARK.length)
+      .replace(/^\n+/, '')
+      .trimEnd(),
+  };
+}
+
+/** 保留区的内容（导出时原样搬回去） */
+function tailOf(text: string): string {
+  return splitManaged(text).tail;
 }
 
 /**
- * 旧版「存笔记」留下的文件（2026-12-09 迁移）。
+ * 旧版落盘文件（2026-12-09 迁移）。
  *
- * 那个版本新建文件时只写 `# 书名`，后面跟若干 `「引文」/— 出处` 块，没有
- * frontmatter、没有插件标记、没有 bookId——导出认不出，于是让位成
- * `书名 (2).md`，用户报的两份文件就是这么来的。
+ * 升级前有三条路写笔记，全都不带 bookId：
+ *   · 书摘「存笔记」：`# 书名` + 若干 `「引文」/— 出处` 块；
+ *   · AI 浮框「归档」：`# 书名` + AI 对话块（含 ai-log 标记）；
+ *   · AI 会话「导出」：只有 AI 对话块，连标题都没有。
+ * 导出认不出它们，于是让位成 `书名 (2).md`——用户报的两份文件就是这么来的。
  *
- * 认领条件写得很窄：第一行必须是 `# 标题`，且后面要么是空的，要么至少
- * 有一段引文块。自由格式的同名笔记不会命中，继续让位。
+ * 认领条件写得很窄：要么第一行是本书的 `# 标题`，要么内容带本插件的
+ * ai-log 标记。完全空白的文件**不让位也不要**：没有归属证据，可能是用户
+ * 自己建的空占位。
  */
-function isLegacyQuoteNote(text: string, title: string): boolean {
+function isLegacyNote(text: string, title: string): boolean {
   const doc = String(text ?? '').replace(/\r\n?/g, '\n');
-  if (!doc.trim()) return true;
+  if (!doc.trim()) return false;
   if (doc.trimStart().startsWith('---')) return false;
+  /* AI 落盘块自带插件标记，标题在不在都能认 */
+  if (doc.includes('<!-- bz-reader:ai-log')) return true;
   const lines = doc.split('\n');
   const head = (lines[0] ?? '').trim();
   if (!head.startsWith('# ') || !head.includes(title.trim())) return false;
@@ -474,7 +502,7 @@ function claimOf(text: string, ref: BookNoteRef): Claim {
        否则《活着》两本会互相覆盖对方的导出。 */
     return !id || id === ref.id ? 'own' : 'foreign';
   }
-  return isLegacyQuoteNote(text, ref.title) ? 'legacy' : 'foreign';
+  return isLegacyNote(text, ref.title) ? 'legacy' : 'foreign';
 }
 
 /** 进程内认领缓存：按 adapter 隔离（换库 / 换实例不会串），文件被动过再重找 */
@@ -492,11 +520,27 @@ function cacheFor(adapter: object): Map<string, string> {
 /**
  * 按书 ID 扫目录（改名 / 换目录之后按名字找不到时用一次）。
  *
- * 只在候选名全部落空时才走；文件太多（>400）就算了——那种库里逐个读
- * frontmatter 的代价比多出一份 `(2)` 更烦人。
+ * 只在候选名全部落空时才走。优先问 `metadataCache`（内存里的 frontmatter，
+ * 不读盘）；拿不到缓存（刚启动 / 测试桩）才逐个读文件，最多读 800 个——
+ * 再大的库宁可多出一份 `(2)`，也不让一次存笔记卡上几秒。
  */
 async function scanOwn(app: App, dir: string, bookId: string): Promise<string | null> {
   const adapter = app.vault.adapter;
+
+  /* 1) metadataCache：Obsidian 已经解析过的 frontmatter，零 IO */
+  try {
+    const inDir = (app.vault.getMarkdownFiles?.() ?? []).filter((f) =>
+      dir ? f.path.startsWith(`${dir}/`) : !f.path.includes('/'),
+    );
+    for (const file of inDir) {
+      const fm = app.metadataCache?.getFileCache?.(file)?.frontmatter;
+      if (fm && String(fm.bookId ?? '') === bookId) return file.path;
+    }
+  } catch {
+    /* 测试桩 / 刚启动：没有 vault 或 metadataCache，走下面读文件 */
+  }
+
+  /* 2) 读文件兜底 */
   let files: string[] = [];
   try {
     const listed = await adapter.list(dir);
@@ -504,7 +548,7 @@ async function scanOwn(app: App, dir: string, bookId: string): Promise<string | 
   } catch {
     return null;
   }
-  if (!files.length || files.length > 400) return null;
+  if (!files.length || files.length > 800) return null;
   for (const path of files) {
     let text = '';
     try {
@@ -528,13 +572,16 @@ async function scanOwn(app: App, dir: string, bookId: string): Promise<string | 
  *   2. 候选名全落空时扫目录，按 bookId 找回被改过名的旧文件；
  *   3. 都没有才给一个新路径。旧版存笔记那种「书名 + 引文」文件也认领，
  *      内容原样搬进保留区——用户报的升级后两份就是这么消掉的。
+ *
+ * `dirOverride` 给「AI 对话」子目录用：那边同样按书 ID 认领，同名书不会串。
  */
 export async function resolveBookNote(
   app: App,
   ref: BookNoteRef,
   settings: ReaderSettings,
+  dirOverride?: string,
 ): Promise<BookNoteTarget> {
-  const dir = normalizeExportDir(settings.exportDir);
+  const dir = normalizeExportDir(dirOverride ?? settings.exportDir);
   const adapter = app.vault.adapter;
   const base = safeName(ref.title, t('common.untitled'));
   const cache = cacheFor(adapter);
@@ -670,18 +717,21 @@ export async function exportBookNotes(
  *   3. 内容一律写进结束标记之后的保留区，导出整份重算时不会被冲掉。
  *
  * `chatId` 只管 AI 对话：同一场对话再归档时原地替换，不往后接第二份。
+ *
+ * `dir` 给「AI 对话」子目录用（默认就是设置里的导出目录）；换成别的目录
+ * 时认领规则一模一样——同名书照样按书 ID 分开。
  */
 export async function appendBookNote(
   app: App,
   ref: BookNoteRef,
   settings: ReaderSettings,
   block: string,
-  opts: { chatId?: string; now?: number } = {},
+  opts: { chatId?: string; dir?: string } = {},
 ): Promise<string> {
   const chunk = String(block ?? '').trim();
   if (!chunk) return '';
-  const dir = normalizeExportDir(settings.exportDir);
-  const target = await resolveBookNote(app, ref, settings);
+  const dir = normalizeExportDir(opts.dir ?? settings.exportDir);
+  const target = await resolveBookNote(app, ref, settings, dir);
   if (!insideDir(target.path, dir)) throw new Error(`bad export path: ${target.path}`);
   await ensureDir(app, dir);
 
@@ -697,11 +747,9 @@ export async function appendBookNote(
   let next: string;
   if (!current.trim()) {
     /* 新文件 / 空壳：写完整头部，内容直接落在保留区 */
-    next = `${noteHeaderOf(ref, opts.now)}${chunk}\n`;
+    next = `${noteHeadOf(ref, '')}\n${chunk}\n`;
   } else if (current.includes(END_MARK)) {
-    const at = current.lastIndexOf(END_MARK);
-    const head = current.slice(0, at + END_MARK.length);
-    const tail = current.slice(at + END_MARK.length).replace(/^\n+/, '').trimEnd();
+    const { head, tail } = splitManaged(current);
     const merged = opts.chatId
       ? upsertAiLogBlock(tail, chunk, opts.chatId)
       : tail
@@ -713,10 +761,14 @@ export async function appendBookNote(
        下次导出只重算标记之前的部分。 */
     next = `${current.trimEnd()}\n${END_MARK}\n\n${chunk}\n`;
   } else {
-    /* 旧版存笔记：换成带书 ID 的新头部，旧内容去掉标题后进保留区——
-       不丢内容，也从此能被导出认领。 */
+    /* 旧版落盘（存笔记 / AI 归档）：换成带书 ID 的新头部，旧内容去掉标题后
+       进保留区——不丢内容，也从此能被导出认领。同一场 AI 对话再归档时
+       仍然原地替换，不在旧内容后面再叠一份。 */
     const legacy = legacyTailOf(current);
-    next = `${noteHeaderOf(ref, opts.now)}${[legacy, chunk].filter(Boolean).join('\n\n')}\n`;
+    const merged = opts.chatId
+      ? upsertAiLogBlock(legacy, chunk, opts.chatId)
+      : [legacy, chunk].filter(Boolean).join('\n\n');
+    next = `${noteHeadOf(ref, '')}\n${merged}\n`;
   }
 
   await app.vault.adapter.write(target.path, next);
