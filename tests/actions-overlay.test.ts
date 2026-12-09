@@ -109,7 +109,11 @@ describe('书摘卡「存笔记」（A-10）', () => {
     expect(md).toContain('「当前引文」');
     expect(md).toContain('— 书 · 作者 · 第二章');
     expect(md).not.toContain('另一条划线');
-    expect(md).not.toContain('<!-- bz-reader:export -->');
+    /* 2026-12-09：新建文件也必须带工牌（书 ID + 插件标记）。以前只写一行
+       `# 书名`，导出认不出这份文件，就再生成 `书名 (2).md`——同一本书
+       两份笔记。这里锁的就是那条路不再出现。 */
+    expect(md).toContain('bookId: "b1"');
+    expect(md).toContain('<!-- bz-reader:export -->');
   });
 });
 

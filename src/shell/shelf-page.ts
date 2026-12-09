@@ -9,6 +9,7 @@
  * ============================================================ */
 import type { ReaderBook } from '../data/schema';
 import { t } from '../i18n';
+import { normalizeExportDir } from '../data/export';
 import { collectStats } from '../data/stats';
 import { can } from '../data/entitlement';
 import { filterRows, toRows } from './adapt';
@@ -243,7 +244,9 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
       /* 授权过期 / 旧库恢复时兜底：不渲染对话内容，退回书库页。
          页签与点击入口在 render / actions 里已各拦一次。 */
       if (!can('aiLog')) return buildShelfPage({ ...state, studyPage: 'library' }, books, compact);
-      const dir = String(shellSettings().exportDir ?? 'bz-reader/notes');
+      /* 与真正落盘同一条规范化：`/` 和空串都是库根，`..` / `.` 段丢干净。
+         确认层显示的路径要与实际写入的目录一致。 */
+      const dir = normalizeExportDir(shellSettings().exportDir);
       const historyView = {
         sessions,
         kind: state.aiKind as AiKindFilter,

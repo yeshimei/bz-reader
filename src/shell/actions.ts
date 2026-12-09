@@ -111,7 +111,15 @@ import {
   templateVarsOf,
 } from '../data/link-template';
 import { isPdfLocator, pdfLocatorPage } from '../engine/pdf/locator';
-import { buildNotesBody, ensureDir, exportBookNotes, safeName } from '../data/export';
+import {
+  appendBookNote,
+  buildNotesBody,
+  ensureDir,
+  exportBookNotes,
+  normalizeExportDir,
+  safeName,
+  type BookNoteRef,
+} from '../data/export';
 import {
   aiSessionById,
   aiSessions,
@@ -128,7 +136,6 @@ import {
   saveAiLog,
 } from '../data/ai-log';
 import { loadAiChat, newAiChat } from './ai-chat';
-import { exportTargets } from './render/history';
 import { FOLD_OPEN } from './render/settings';
 import { jumpTo, getToc } from '../view/toc-state';
 import { LIB_FILTERS, LIB_SORTS } from './render/study';
@@ -793,67 +800,12 @@ function currentStatsView(): StatsView {
 }
 
 /**
- * 导出文件名清洗（C1）。
- *
- * 规则全部来自 `data/export.ts` 的 `safeName`（A4 导出的共享函数）：书名是
- * 用户可改的自由文本——`CON` 在 Windows 上根本打不开，`../../x` 会把笔记
- * 写到导出目录外面去。两处必须同一套规则，否则同一本书从「导出」和
- * 「存笔记」两个入口会落成两个文件名，用户看到两份笔记。
- * 唯一的差别是兜底名走界面语言（那份函数默认写死中文）。
- */
-function safeExportName(raw: string): string {
-  return safeName(raw, t('common.untitled'));
-}
-
-/** 导出目录同样收一遍：设置里可能是 `a/../b`，也可能整条是 `..` */
-function safeExportDir(raw: string, fallback: string): string {
-  const parts = (raw || '')
-    .replace(/\\/g, '/')
-    .split('/')
-    /* `..` / `.` 直接丢掉，其余段按文件名同一套规则洗（目录也可能叫 CON） */
-    .map((seg) => (seg === '.' || seg === '..' ? '' : safeName(seg, '')))
-    .filter((seg) => !!seg);
-  return parts.join('/') || fallback;
-}
-
-/** 最终路径是否老老实实落在导出目录里 */
-function insideExportDir(path: string, dir: string): boolean {
-  return path.startsWith(`${dir}/`) && !path.split('/').includes('..');
-}
-
-/**
- * 追加一段进某个目录里这本书的笔记。
- *
- * 不覆盖已有内容：同一本书可以连着存好几段。抽出来是因为「书摘/存为笔记」
- * 与「AI 对话存档」只有目录不同，其余规则（清洗、防越界、原子性靠追加）
- * 一字不差——两处各写一份迟早会有一边忘了防越界。
- */
-async function appendBlock(app: App, dir: string, name: string, block: string, done: string, chatId = ''): Promise<string> {
-  const path = `${dir}/${name}.md`;
-  try {
-    /* 清洗之后理论上不会越界；这条是给以后改清洗规则的人留的门闩——
-       写错一个文件比报一句错糟得多。 */
-    if (!insideExportDir(path, dir)) throw new Error(`bad export path: ${path}`);
-    if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
-    const head = (await app.vault.adapter.exists(path)) ? await app.vault.adapter.read(path) : `# ${name}\n`;
-    /* 带会话编号的走增量写：同一场对话再归档时原地替换，不往后接第二份
-       （2026-12-07，浮框归档的重复累积就是缺了这一条）。 */
-    const next = chatId ? upsertAiLogBlock(head, block, chatId) : `${head.trimEnd()}\n\n${block}\n`;
-    await app.vault.adapter.write(path, next);
-    notify(done);
-    return path;
-  } catch (e) {
-    notify(t('notice.note.saveFailed', { why: (e as Error).message }));
-    return '';
-  }
-}
-
-/**
  * 追加一段进导出目录里这本书的笔记（书摘「存笔记」与 AI「归档」共用）。
  *
- * 路径与导出功能一致（设置里的导出目录 + 书名），用户之后手动整理也在同一处。
- * 返回写入的路径；失败已经在 appendBlock 里报过，这里返回空串让调用方
- * 不要翻成「已归档」。
+ * 2026-12-09：路径与认领规则统一收进 `data/export.ts` 的 `appendBookNote`。
+ * 以前这里自己拼「目录 + 书名」，既不带书 ID、也不认已有文件：同一本书从
+ * 「存笔记」先落一份裸标题文件，导出认不出它，就再生成 `书名 (2).md`；
+ * 反过来先导出，之后每次导出又会把追加的内容整份冲掉。
  *
  * `doneKey` 只换成功那一句 toast：书摘是「已保存到…」，AI 归档要说
  * 「已归档到…」——同一件事在两条入口上该有各自的说法。
@@ -865,11 +817,19 @@ async function appendToExport(
   doneKey: MsgKey = 'notice.note.saved',
   chatId = '',
 ): Promise<string> {
-  const fallback = DEFAULT_SETTINGS.exportDir;
-  const dir = safeExportDir(shellSettings().exportDir || fallback, fallback);
-  const name = safeExportName(book?.meta.title || t('export.loose'));
-  const path = `${dir}/${name}.md`;
-  return appendBlock(app, dir, name, block, t(doneKey, { path }), chatId);
+  const ref: BookNoteRef = {
+    id: book?.id ?? '',
+    title: book?.meta.title || t('export.loose'),
+    author: book?.meta.author,
+  };
+  try {
+    const path = await appendBookNote(app, ref, shellSettings(), block, { chatId });
+    notify(t(doneKey, { path }));
+    return path;
+  } catch (e) {
+    notify(t('notice.note.saveFailed', { why: (e as Error).message }));
+    return '';
+  }
 }
 
 /**
@@ -885,14 +845,13 @@ async function appendAiLog(
   block: string,
   chatId: string,
 ): Promise<void> {
-  const fallback = DEFAULT_SETTINGS.exportDir;
-  const base = safeExportDir(shellSettings().exportDir || fallback, fallback);
-  const dir = `${base}/${safeExportName(t('ai.log.dir'))}`;
-  const name = safeExportName(book?.meta.title || t('export.loose'));
+  const base = normalizeExportDir(shellSettings().exportDir);
+  const folder = safeName(t('ai.log.dir'), t('common.untitled'));
+  const dir = base ? `${base}/${folder}` : folder;
+  const name = safeName(book?.meta.title || t('export.loose'), t('common.untitled'));
   const path = `${dir}/${name}.md`;
   try {
-    if (!insideExportDir(path, dir)) throw new Error(`bad export path: ${path}`);
-    if (!(await app.vault.adapter.exists(dir))) await app.vault.adapter.mkdir(dir);
+    await ensureDir(app, dir);
     const head = (await app.vault.adapter.exists(path)) ? await app.vault.adapter.read(path) : `# ${name}\n`;
     await app.vault.adapter.write(path, upsertAiLogBlock(head, block, chatId));
     notify(t('notice.ai.logSaved', { path }));
@@ -1520,15 +1479,19 @@ function exportBookFile(bookId: string): void {
  * 对话导出：确认之后追加进阅读笔记。
  *
  * 与「导出这本书」不同，这里**追加**而不是整份重写（确认层上写明了
- * 「已有的内容不动」）：对话是随时间长出来的，重写会把用户手动整理过的
- * 那一篇冲掉。导出完顺手标归档——原型的「导出即归档」就是这条。
+ * 「已有的内容不动」）：对话是随时间长出来的。2026-12-09 起改走
+ * `appendBookNote`：先按书 ID 认领这本书的笔记，再写进保留区——
+ * 以前这里直接拼「导出目录 + 书名」裸写，文件不带书 ID，导出认不出，
+ * 同一本书照样会多出一份。
+ *
+ * 导出完顺手标归档——原型的「导出即归档」就是这条。
  */
 async function doAiExport(): Promise<void> {
   const pending = getState().aiExport;
   if (!pending) return;
   const app = getShellSource()?.app;
   if (!app) return;
-  const dir = String(shellSettings().exportDir ?? 'bz-reader/notes');
+  const settings = shellSettings();
   const picked = aiSessions().filter((s) => pending.ids.includes(s.id));
   if (!picked.length) {
     setState({ aiExport: null });
@@ -1536,17 +1499,30 @@ async function doAiExport(): Promise<void> {
     return;
   }
   try {
-    await ensureDir(app, dir);
     let wrote = 0;
-    for (const target of exportTargets(picked, dir)) {
-      const group = picked.filter((s) => s.bookId === target.bookId);
+    const paths: string[] = [];
+    /* 按书分组，顺序跟 picked（最近的在前面）；每本书只追加一次。 */
+    const groups = new Map<string, typeof picked>();
+    for (const s of picked) {
+      const list = groups.get(s.bookId);
+      if (list) list.push(s);
+      else groups.set(s.bookId, [s]);
+    }
+    for (const [bookId, group] of groups) {
       const body = sessionsMarkdown(group);
       if (!body) continue;
-      if (await app.vault.adapter.exists(target.path)) {
-        await app.vault.adapter.append(target.path, `\n\n${body}\n`);
-      } else {
-        await app.vault.adapter.write(target.path, `${body}\n`);
-      }
+      const known = liveBooks().find((b) => b.id === bookId);
+      const path = await appendBookNote(
+        app,
+        {
+          id: bookId,
+          title: known?.meta.title || group[0]?.bookTitle || t('export.loose'),
+          author: known?.meta.author,
+        },
+        settings,
+        body,
+      );
+      if (path) paths.push(path);
       wrote += group.length;
     }
     if (!wrote) {
@@ -1561,9 +1537,7 @@ async function doAiExport(): Promise<void> {
     notify(
       t('shelf.ai.notice.exported', {
         n: wrote,
-        path: exportTargets(picked, dir)
-          .map((x) => x.path)
-          .join('、'),
+        path: paths.join('、'),
       }),
     );
   } catch (e) {

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { App } from 'obsidian';
 import { makeBook } from '../src/data/book-repo';
 import { addBookmark, addHighlight, DEFAULT_HIGHLIGHT_COLOR } from '../src/data/notes';
-import { buildNotesBody, buildNotesMarkdown, EXPORT_MARK, exportBookNotes, exportStampOf, safeName } from '../src/data/export';
+import {
+  buildNotesBody,
+  buildNotesMarkdown,
+  EXPORT_END_MARK,
+  EXPORT_MARK,
+  exportBookNotes,
+  exportStampOf,
+  safeName,
+} from '../src/data/export';
 import { parseWikilinkHref } from '../src/data/wikilink';
 import { DEFAULT_SETTINGS } from '../src/data/settings';
 import { FakeAdapter } from './helpers/fake-adapter';
@@ -173,7 +181,10 @@ describe('标注导出成 Markdown', () => {
     const body = buildNotesBody(book, DEFAULT_SETTINGS);
     expect(body.startsWith('---')).toBe(false);
     expect(body.startsWith('# 测试书')).toBe(true);
-    expect(md.endsWith(body)).toBe(true);
+    /* 落盘 = frontmatter + 开始标记 + 这份正文 + 结束标记；结束标记之后
+       留给「存笔记 / AI 归档 / 用户批注」，导出重写时原样保留。 */
+    expect(md).toContain(body);
+    expect(md.trimEnd().endsWith(EXPORT_END_MARK)).toBe(true);
   });
 
   it('正文版也带双链：复制到剪贴板粘回 Obsidian 仍然能跳', () => {
@@ -303,7 +314,10 @@ describe('导出目标路径（A-16）', () => {
     expect(adapter.files.get('bz-reader/notes/同名书.md')).toBe('我自己的读书笔记，不能被插件冲掉');
   });
 
-  it('旧版导出（有插件标记但没有 bookId）也不能被当作同一本覆盖（A-16 的取舍）', async () => {
+  /* 2026-12-09 改：旧版导出没有 bookId，以前一律让位成 `(2)`——用户升级
+     之后那两份永远合不回来。现在认领：宁可让两本同名书的旧版导出互相
+     覆盖一次（内容都能从数据重算），也不让同一本书永远分成两本笔记。 */
+  it('旧版导出（有插件标记但没有 bookId）被认领重写，不再多出一份', async () => {
     const adapter = new FakeAdapter();
     const app = appWith(adapter);
     const mine = bookNamed('同名书', '书/a.epub');
@@ -314,7 +328,7 @@ describe('导出目标路径（A-16）', () => {
 
     const r = await exportBookNotes(app, mine, DEFAULT_SETTINGS);
 
-    expect(r?.path).toBe('bz-reader/notes/同名书 (2).md');
+    expect(r?.path).toBe('bz-reader/notes/同名书.md');
   });
 });
 

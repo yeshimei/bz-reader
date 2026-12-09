@@ -231,7 +231,9 @@ export function exportTargets(list: readonly AiSession[], dir = 'bz-reader/notes
   for (const s of sortByRecent(list)) {
     let x = at.get(s.bookId);
     if (!x) {
-      const name = safeName(s.bookTitle);
+      /* 兜底名与导出 / 存笔记同一套（`t('common.untitled')`）：书名全是
+         非法字符时，确认层写的路径要和真正落盘的一致。 */
+      const name = safeName(s.bookTitle, t('common.untitled'));
       x = {
         bookId: s.bookId,
         bookTitle: s.bookTitle,
