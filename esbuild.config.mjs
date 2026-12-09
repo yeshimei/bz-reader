@@ -184,6 +184,7 @@ function buildStyles() {
   const sources = [
     path.join(ROOT, "src/core/ui/tokens.css"),
     path.join(ROOT, "src/styles.css"),
+    path.join(ROOT, "src/core/ui/confirm.css"),
     ...SHELL_STYLES.map((f) => path.join(ROOT, "src/shell/styles", f)),
   ].filter((p) => fs.existsSync(p));
 
@@ -201,6 +202,7 @@ function buildStyles() {
   const legacy = [
     path.join(ROOT, "src/core/ui/tokens.css"),
     path.join(ROOT, "src/styles.css"),
+    path.join(ROOT, "src/core/ui/confirm.css"),
   ]
     .filter((p) => textOf.has(p))
     .map((p) => markFile(p, textOf.get(p)));

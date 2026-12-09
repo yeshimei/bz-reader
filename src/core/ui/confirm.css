@@ -1,0 +1,548 @@
+/* ============================================================
+ * bz-reader · 确认弹窗版式（src/core/ui/confirm.css）
+ *
+ * 与 core/ui/confirm.ts 配套：壳层（.bzs-modal）与阅读视图（.bzr-overlay-popup）
+ * 共用同一套结构，所以这里只认 .bzr-cf-* 与两个宿主类，不碰任何域样式。
+ *
+ * 版式口径（2026-12-09 定稿）：
+ *   · 标题说会发生什么，说明只说影响；眉题给归属；
+ *   · 事实两栏，不画分隔线，靠留白与悬停区分；
+ *   · 数字成块，不再埋在长句里；
+ *   · 不可撤销只标一次，实心红只给真正的破坏性按钮；
+ *   · 控制区固定，正文区自己滚（长名单、长说明都不把按钮挤走）。
+ * ============================================================ */
+
+/* ── 宿主卡：壳层与 uiModal 两条通道长成同一张 ── */
+.bzs-modal.bzr-cf-host,
+.bzr-overlay-popup.bzr-cf-host {
+  padding: 0;
+  background: var(--bzr-surface-2);
+  border: 1px solid var(--bzr-border-strong);
+  border-radius: var(--bzr-radius-md);
+  box-shadow: var(--bzr-shadow-dialog);
+  color: var(--bzr-text-1);
+  font-family: var(--bzr-font-ui);
+  overflow: hidden;
+}
+
+.bzs-modal.bzr-cf-host {
+  width: min(520px, 100%);
+}
+
+.bzs-modal.bzr-cf-host.is-w480 {
+  width: min(480px, 100%);
+}
+
+.bzs-modal.bzr-cf-host.is-w560 {
+  width: min(560px, 100%);
+}
+
+/* uiModal 的正文层默认 hidden：确认卡要自己滚，别让长说明被裁掉 */
+.bzr-overlay-popup.bzr-cf-host .bzr-dialog-body {
+  overflow: hidden;
+  padding: 0;
+}
+
+.bzr-overlay-popup.bzr-cf-host {
+  width: 100%;
+}
+
+/* ── 卡身 ── */
+.bzr-cf {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  --bzr-cf-warn-bg: rgba(217, 161, 60, 0.13);
+  --bzr-cf-warn-fg: #8a6413;
+  --bzr-cf-danger-bg: rgba(229, 83, 75, 0.10);
+  --bzr-cf-danger-fg: #b3392f;
+}
+
+body.theme-dark .bzr-cf {
+  --bzr-cf-warn-bg: rgba(217, 161, 60, 0.14);
+  --bzr-cf-warn-fg: #dfb45c;
+  --bzr-cf-danger-bg: rgba(229, 83, 75, 0.14);
+  --bzr-cf-danger-fg: #ec6f67;
+}
+
+.bzr-cf-hd {
+  flex: none;
+  padding: 22px 24px 0;
+}
+
+.bzr-cf-kicker {
+  font-size: var(--bzr-font-caption, 11px);
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--bzr-text-3);
+}
+
+.bzr-cf-kicker.is-danger {
+  color: var(--bzr-cf-danger-fg);
+}
+
+.bzr-cf-title {
+  margin: 7px 0 0;
+  font-size: var(--bzr-font-title, 17px);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--bzr-text-1);
+}
+
+.bzr-cf-lead {
+  margin: 8px 0 0;
+  font-size: var(--bzr-font-label, 13px);
+  line-height: 1.68;
+  color: var(--bzr-text-2);
+}
+
+.bzr-cf-bd {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 24px 0;
+}
+
+/* ── 事实两栏：无全宽分隔线，靠留白与悬停 ── */
+.bzr-cf-facts {
+  display: grid;
+  gap: 1px;
+  margin: 2px -8px 0;
+}
+
+.bzr-cf-fact {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 12px;
+  padding: 7px 8px;
+  border-radius: var(--bzr-radius-xs, 4px);
+}
+
+.bzr-cf-fact:hover {
+  background: var(--bzr-surface-hover);
+}
+
+.bzr-cf-fact .k {
+  font-size: var(--bzr-font-caption, 11px);
+  line-height: 1.75;
+  color: var(--bzr-text-3);
+}
+
+.bzr-cf-fact .v {
+  font-size: var(--bzr-font-label, 13px);
+  line-height: 1.7;
+  color: var(--bzr-text-1);
+}
+
+.bzr-cf-mono {
+  font-family: var(--bzr-font-mono, monospace);
+  font-size: 11.5px;
+  color: var(--bzr-text-2);
+  word-break: break-all;
+}
+
+.bzr-cf-mono.is-block {
+  display: block;
+  margin-top: 3px;
+}
+
+/* ── 批量对象的书名：先让人确认「删的是哪批」 ── */
+.bzr-cf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.bzr-cf-chip {
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--bzr-surface-hover);
+  font-size: var(--bzr-font-meta, 12px);
+  color: var(--bzr-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bzr-cf-chip.is-more {
+  background: none;
+  border: 1px dashed var(--bzr-border-strong);
+  color: var(--bzr-text-3);
+}
+
+/* ── 进度（续跑整章） ── */
+.bzr-cf-prog {
+  margin-top: 4px;
+}
+
+.bzr-cf-prog .bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bzr-border);
+  overflow: hidden;
+}
+
+.bzr-cf-prog .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--bzr-brand);
+}
+
+.bzr-cf-prog .cap {
+  margin-top: 8px;
+  font-size: var(--bzr-font-meta, 12px);
+  line-height: 1.6;
+  color: var(--bzr-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 二选一（继续 / 全部重做） ── */
+.bzr-cf-opts {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.bzr-cf-opt {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--bzr-border);
+  border-radius: var(--bzr-radius-sm, 8px);
+}
+
+.bzr-cf-opt .dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bzr-border-strong);
+}
+
+.bzr-cf-opt.is-on {
+  border-color: var(--bzr-brand);
+  background: var(--bzr-brand-soft);
+}
+
+.bzr-cf-opt.is-on .dot {
+  border-color: var(--bzr-brand);
+  border-width: 4px;
+}
+
+.bzr-cf-opt b {
+  display: block;
+  font-size: var(--bzr-font-label, 13px);
+  font-weight: 600;
+}
+
+.bzr-cf-opt span {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--bzr-font-meta, 12px);
+  line-height: 1.6;
+  color: var(--bzr-text-2);
+}
+
+.bzr-cf-opt em {
+  font-style: normal;
+  font-size: var(--bzr-font-caption, 11px);
+  color: var(--bzr-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 数字块 ── */
+.bzr-cf-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.bzr-cf-stat {
+  background: var(--bzr-surface-sunken);
+  border-radius: var(--bzr-radius-sm, 8px);
+  padding: 10px 12px 9px;
+  min-width: 0;
+}
+
+.bzr-cf-stat b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.2;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bzr-cf-stat span {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--bzr-font-caption, 11px);
+  line-height: 1.4;
+  color: var(--bzr-text-3);
+}
+
+/* ── 说明与提示 ── */
+.bzr-cf-note {
+  margin: 12px 0 0;
+  font-size: var(--bzr-font-meta, 12px);
+  line-height: 1.7;
+  color: var(--bzr-text-3);
+}
+
+.bzr-cf-note.is-body {
+  color: var(--bzr-text-2);
+}
+
+.bzr-cf-callout {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: var(--bzr-font-meta, 12px);
+  line-height: 1.7;
+}
+
+.bzr-cf-callout.is-warn {
+  background: var(--bzr-cf-warn-bg);
+  color: var(--bzr-cf-warn-fg);
+}
+
+.bzr-cf-callout.is-danger {
+  background: var(--bzr-cf-danger-bg);
+  color: var(--bzr-cf-danger-fg);
+}
+
+.bzr-cf-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+
+/* ── 引文 ── */
+.bzr-cf-quote {
+  margin: 2px 0 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--bzr-border-strong);
+  font-family: var(--bzr-font-serif, serif);
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--bzr-text-1);
+}
+
+.bzr-cf-loc {
+  margin: 8px 0 0 16px;
+  font-size: 11.5px;
+  color: var(--bzr-text-3);
+}
+
+/* ── 步骤 ── */
+.bzr-cf-steps {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.bzr-cf-step {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+}
+
+.bzr-cf-step .n {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--bzr-surface-hover);
+  color: var(--bzr-text-2);
+  font-size: 11px;
+  font-family: var(--bzr-font-mono, monospace);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bzr-cf-step b {
+  display: block;
+  font-size: var(--bzr-font-label, 13px);
+  font-weight: 600;
+}
+
+.bzr-cf-step span {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--bzr-font-meta, 12px);
+  line-height: 1.65;
+  color: var(--bzr-text-2);
+}
+
+/* ── 输入确认 ── */
+.bzr-cf-field {
+  margin-top: 14px;
+}
+
+.bzr-cf-field label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: var(--bzr-font-meta, 12px);
+  color: var(--bzr-text-2);
+}
+
+.bzr-cf-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--bzr-radius-sm, 8px);
+  border: 1px solid var(--bzr-border-strong);
+  background: var(--bzr-surface-sunken);
+  color: var(--bzr-text-1);
+  font-family: inherit;
+  font-size: var(--bzr-font-label, 13px);
+  outline: none;
+}
+
+.bzr-cf-field input:focus {
+  border-color: var(--bzr-brand);
+  box-shadow: 0 0 0 3px var(--bzr-brand-soft);
+}
+
+/* ── 按钮区（固定，不随正文滚走） ── */
+.bzr-cf-ft {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 18px 24px 20px;
+}
+
+.bzr-cf-btn {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--bzr-radius-sm, 8px);
+  background: transparent;
+  color: var(--bzr-text-2);
+  font-family: inherit;
+  font-size: var(--bzr-font-label, 13px);
+  line-height: 30px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bzr-cf-btn:hover {
+  background: var(--bzr-surface-hover);
+  color: var(--bzr-text-1);
+}
+
+.bzr-cf-btn.is-ghost {
+  border-color: var(--bzr-border-strong);
+  color: var(--bzr-text-1);
+}
+
+.bzr-cf-btn.is-ghost:hover {
+  background: var(--bzr-surface-hover);
+}
+
+.bzr-cf-btn.is-primary {
+  background: var(--bzs-accent, var(--bzr-brand));
+  border-color: transparent;
+  color: var(--bzr-on-brand);
+  font-weight: 600;
+}
+
+.bzr-cf-btn.is-primary:hover {
+  background: var(--bzr-brand-hover);
+}
+
+.bzr-cf-btn.is-danger {
+  color: var(--bzr-cf-danger-fg);
+}
+
+.bzr-cf-btn.is-danger:hover {
+  background: var(--bzr-cf-danger-bg);
+}
+
+.bzr-cf-btn.is-danger.is-solid {
+  background: var(--bzr-danger);
+  border-color: var(--bzr-danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+.bzr-cf-btn.is-danger.is-solid:hover {
+  filter: brightness(0.94);
+}
+
+.bzr-cf-btn[disabled],
+.bzr-cf-btn.is-primary[disabled],
+.bzr-cf-btn.is-danger.is-solid[disabled] {
+  background: var(--bzr-surface-sunken);
+  border-color: transparent;
+  color: var(--bzr-text-3);
+  cursor: default;
+  font-weight: 400;
+}
+
+.bzr-cf-btn[disabled]:hover {
+  background: var(--bzr-surface-sunken);
+  color: var(--bzr-text-3);
+}
+
+/* ── 手机：边距收一档，按钮允许换行 ── */
+@media (max-width: 640px) {
+  .bzr-cf-hd {
+    padding: 18px 18px 0;
+  }
+
+  .bzr-cf-bd {
+    padding: 12px 18px 0;
+  }
+
+  .bzr-cf-ft {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 16px 18px 18px;
+  }
+
+  .bzr-cf-btn {
+    width: 100%;
+    height: 36px;
+    line-height: 34px;
+  }
+
+  .bzr-cf-btn:not(.is-primary) {
+    border-color: var(--bzr-border);
+  }
+
+  /* 贴底抽屉：按钮不能压进 iPhone 的 Home 指示条 */
+  .bzs-scrim.is-drawer .bzr-cf-ft {
+    padding-bottom: calc(
+      18px + max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px))
+    );
+  }
+
+  .bzr-cf-stat {
+    padding: 9px 10px 8px;
+  }
+
+  .bzr-cf-stat b {
+    font-size: 17px;
+  }
+}

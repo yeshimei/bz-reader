@@ -9,6 +9,7 @@
  * 只写一份，改口径时不用满仓库找。
  * ============================================================ */
 import { uiModal } from '../core/ui/modal';
+import { confirmHtml } from '../core/ui/confirm';
 import { notify } from '../core/notice';
 import { t } from '../i18n';
 import { FOLD_OPEN } from './render/settings';
@@ -24,15 +25,21 @@ let current: (() => void) | null = null;
  * 借用对方」。共享开关那一句必须写出来——不然用户会以为两个插件要各填一遍。
  */
 export function aiGuideHtml(): string {
-  return (
-    '<div class="bzs-aiguide">' +
-    `<p class="bzs-aiguide-lead">${t('review.aiGuide.body')}</p>` +
-    `<p class="bzs-aiguide-hint">${t('review.aiGuide.hint')}</p>` +
-    '<div class="bzs-aiguide-acts">' +
-    `<button class="bzr-btn is-primary" type="button" data-role="aiguide-settings">${t('review.aiGuide.go')}</button>` +
-    `<button class="bzr-btn" type="button" data-role="aiguide-later">${t('review.aiGuide.later')}</button>` +
-    '</div></div>'
-  );
+  return confirmHtml({
+    kicker: t('review.aiGuide.kicker'),
+    title: t('review.aiGuide.title'),
+    lead: t('review.aiGuide.body'),
+    steps: [
+      { title: t('review.aiGuide.step1'), desc: t('review.aiGuide.step1Desc') },
+      { title: t('review.aiGuide.step2'), desc: t('review.aiGuide.step2Desc') },
+      { title: t('review.aiGuide.step3'), desc: t('review.aiGuide.step3Desc') },
+    ],
+    notes: [t('review.aiGuide.hint')],
+    actions: [
+      { role: 'aiguide-later', label: t('review.aiGuide.later') },
+      { role: 'aiguide-settings', label: t('review.aiGuide.go'), kind: 'primary' },
+    ],
+  });
 }
 
 /**
@@ -113,9 +120,8 @@ export function openAiGuide(): () => void {
   const modal = uiModal({
     content: aiGuideHtml(),
     className: 'bzs-aiguide-dialog',
-    head: true,
-    title: t('review.aiGuide.title'),
-    maxWidth: 400,
+    head: false,
+    maxWidth: 520,
   });
 
   const close = (): void => {

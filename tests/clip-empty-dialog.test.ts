@@ -41,8 +41,8 @@ describe('正文', () => {
 
   it('主操作是实心钮，次操作是描边钮', () => {
     const html = clipEmptyHtml();
-    expect(html).toMatch(/class="bzr-btn is-primary" type="button" data-role="clipempty-settings"/);
-    expect(html).toMatch(/class="bzr-btn" type="button" data-role="clipempty-tutorial"/);
+    expect(html).toMatch(/class="bzr-cf-btn is-primary" data-role="clipempty-settings"/);
+    expect(html).toMatch(/class="bzr-cf-btn" data-role="clipempty-tutorial"/);
   });
 
   it('文案跟语言包走，不写死中文；教程入口在非简中隐藏', () => {

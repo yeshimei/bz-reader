@@ -15,6 +15,7 @@
  * 版式跟支持作者 / 更新日志同一族（uiModal + .bzr-btn），不另造一套皮。
  * ============================================================ */
 import { uiModal } from '../core/ui/modal';
+import { confirmHtml } from '../core/ui/confirm';
 import { t, isChineseUI } from '../i18n';
 
 export interface ClipEmptyActions {
@@ -35,17 +36,19 @@ let current: (() => void) | null = null;
  * 点了会发生什么。
  */
 export function clipEmptyHtml(): string {
-  return (
-    '<div class="bzs-clipempty">' +
-    `<p class="bzs-clipempty-lead">${t('clip.empty.body')}</p>` +
-    `<p class="bzs-clipempty-hint">${t('clip.empty.hint')}</p>` +
-    '<div class="bzs-clipempty-acts">' +
-    `<button class="bzr-btn is-primary" type="button" data-role="clipempty-settings">${t('clip.empty.settings')}</button>` +
-    (isChineseUI()
-      ? `<button class="bzr-btn" type="button" data-role="clipempty-tutorial">${t('clip.empty.tutorial')}</button>`
-      : '') +
-    '</div></div>'
-  );
+  const actions = [
+    ...(isChineseUI()
+      ? [{ role: 'clipempty-tutorial', label: t('clip.empty.tutorial') }]
+      : []),
+    { role: 'clipempty-settings', label: t('clip.empty.settings'), kind: 'primary' as const },
+  ];
+  return confirmHtml({
+    kicker: t('clip.empty.kicker'),
+    title: t('clip.empty.title'),
+    lead: t('clip.empty.body'),
+    notes: [t('clip.empty.hint')],
+    actions,
+  });
 }
 
 /**
@@ -62,9 +65,8 @@ export function openClipEmptyDialog(actions: ClipEmptyActions): () => void {
   const modal = uiModal({
     content: clipEmptyHtml(),
     className: 'bzs-clipempty-dialog',
-    head: true,
-    title: t('clip.empty.title'),
-    maxWidth: 380,
+    head: false,
+    maxWidth: 520,
   });
 
   const close = (): void => {

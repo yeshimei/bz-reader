@@ -50,6 +50,8 @@ import { ALL_SHELF, NO_SHELF, orderShelves } from '../data/shelves';
 import { noteCardHtml } from './render/notes';
 import { shelfActionsHtml, shelfFocusRole } from './render/shelf-row';
 import { centeredModal, isCenterClass, isDrawerClass, scrimClasses } from './render/modal-shell';
+import { confirmCardHtml } from './render/confirm-card';
+import { bindConfirmGate } from '../core/ui/confirm';
 import { cardTemplateChipsHtml, quoteCardHtml, quoteRefMarkdown } from './render/quote-card';
 import { searchDeskHtml, searchResultsHtml } from './render/search';
 import { kickBodySearch, searchQueryKey, stopBodySearch } from './search-run';
@@ -400,20 +402,20 @@ function overlayTtsVoices(): string {
 
 function overlayTtsClear(info: string): string {
   const [count, mb, free] = info.split('|');
-  return modal(
-    t('tts.cacheClear.title'),
-    '',
-    `<div style="font-size:13px;line-height:2;color:var(--t2)">
-      ${esc(
-        t(free === '1' ? 'tts.cacheClear.bodyFree' : 'tts.cacheClear.body', {
-          count: count ?? '0',
-          mb: mb ?? '0',
-        }),
-      )}
-    </div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${t('common.cancel')}</button>
-     <button class="bzs-btn pri" data-act="ttscachecleardo">${t('tts.cacheClear.ok')}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('tts.cacheClear.kicker'),
+    title: t('tts.cacheClear.title'),
+    stats: [
+      { value: count || '0', label: t('tts.cacheClear.statSegs') },
+      { value: mb || '0', label: t('tts.cacheClear.statMb') },
+    ],
+    notes: [t(free === '1' ? 'tts.cacheClear.noteFree' : 'tts.cacheClear.note')],
+    callouts: [{ kind: 'danger', text: t('cf.undoNever') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'ttscachecleardo', label: t('tts.cacheClear.ok'), kind: 'danger' },
+    ],
+  });
 }
 
 /**
@@ -424,15 +426,20 @@ function overlayTtsClear(info: string): string {
  */
 function overlayOfflineClear(info: string): string {
   const [books, mb] = info.split('|');
-  return modal(
-    t('tts.offlineClear.title'),
-    '',
-    `<div style="font-size:13px;line-height:2;color:var(--t2)">
-      ${esc(t('tts.offlineClear.body', { books: books ?? '0', mb: mb ?? '0' }))}
-    </div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${t('common.cancel')}</button>
-     <button class="bzs-btn pri" data-act="ttsofflinecleardo">${t('tts.offlineClear.ok')}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('tts.offlineClear.kicker'),
+    title: t('tts.offlineClear.title'),
+    stats: [
+      { value: books || '0', label: t('tts.offlineClear.statBooks') },
+      { value: mb || '0', label: t('tts.offlineClear.statMb') },
+    ],
+    notes: [t('tts.offlineClear.note')],
+    callouts: [{ kind: 'danger', text: t('cf.undoNever') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'ttsofflinecleardo', label: t('tts.offlineClear.ok'), kind: 'danger' },
+    ],
+  });
 }
 
 /**
@@ -443,15 +450,21 @@ function overlayOfflineClear(info: string): string {
  */
 function overlayOfflineDel(info: string): string {
   const [title, chapters, mb] = info.split('|');
-  return modal(
-    t('tts.offlineDel.title'),
-    esc(title || ''),
-    `<div style="font-size:13px;line-height:2;color:var(--t2)">
-      ${esc(t('tts.offlineDel.body', { chapters: chapters || '0', mb: mb || '0' }))}
-    </div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${t('common.cancel')}</button>
-     <button class="bzs-btn pri" data-act="ttsofflinedeldo">${t('tts.offlineDel.ok')}</button>`,
-  );
+  const name = title || t('common.untitled');
+  return confirmCardHtml({
+    kicker: t('tts.offlineDel.kicker'),
+    title: `${t('tts.offlineDel.title')} · ${name}`,
+    stats: [
+      { value: chapters || '0', label: t('tts.offlineDel.statChapters') },
+      { value: mb || '0', label: t('tts.offlineDel.statMb') },
+    ],
+    notes: [t('tts.offlineDel.note')],
+    callouts: [{ kind: 'danger', text: t('cf.undoNever') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'ttsofflinedeldo', label: t('tts.offlineDel.ok'), kind: 'danger' },
+    ],
+  });
 }
 
 function overlayExport(bookId?: string): string {
@@ -781,17 +794,27 @@ function overlayConfirmDel(
       { active: 'del', markId: mark.id, bookId: book.id, color: mark.color },
     );
   }
-  const body = `<div class="bzs-qcard"><div class="q">${esc(mark.text)}</div>
-      <div class="loc">${esc(book.meta.title || '')} · ${esc(mark.chapterTitle ?? '')}</div></div>
-    <div class="bzs-mini" style="margin-top:12px;line-height:1.9">这条划线与它的想法会一起删掉，不能撤销。</div>`;
-  return modal(
-    '删除这条划线？',
-    esc(mark.chapterTitle ?? ''),
-    body,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">取消</button>
-     <button class="bzs-btn danger" data-act="delmarkdo" data-id="${mark.id}" data-book="${book.id}">删除</button>`,
-    '',
-    mask,
+  return confirmCardHtml(
+    {
+      kicker: t('mark.del.kicker'),
+      title: t('mark.del.title'),
+      quote: { text: mark.text, loc: `${book.meta.title || ''} · ${mark.chapterTitle ?? ''}` },
+      facts: [
+        { k: t('cf.withRemoved'), v: t('mark.del.with') },
+        { k: t('cf.notAffected'), v: t('mark.del.other') },
+      ],
+      callouts: [{ kind: 'danger', text: t('cf.undoNo') }],
+      actions: [
+        { act: 'close', label: t('common.cancel') },
+        {
+          act: 'delmarkdo',
+          label: t('common.delete'),
+          kind: 'danger-solid',
+          data: { id: mark.id, book: book.id },
+        },
+      ],
+    },
+    { mask },
   );
 }
 
@@ -805,21 +828,17 @@ function overlayConfirmDrop(): string {
   const ids = new Set(getState().noteSel);
   const rows = allMarks(liveBooks()).filter((m) => ids.has(m.id));
   if (!rows.length) return modal('删除标注', '', '<div class="bzs-empty">没有选中任何标注。</div>', closeBtn());
-  const preview = rows
-    .slice(0, 3)
-    .map(
-      (m) => `<div class="bzs-qcard"><div class="q">${esc(m.text)}</div>
-      <div class="loc">${esc(m.bookTitle)} · ${esc(m.chapterTitle)}</div></div>`,
-    )
-    .join('');
-  const more = rows.length > 3 ? `<div class="bzs-mini">还有 ${rows.length - 3} 条…</div>` : '';
-  return modal(
-    `删除选中的 ${rows.length} 条划线？`,
-    '不能撤销',
-    `${preview}${more}<div class="bzs-mini" style="margin-top:12px;line-height:1.9">这些划线下的想法会一起删掉。</div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">取消</button>
-     <button class="bzs-btn danger" data-act="notedropdo">删除 ${rows.length} 条</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('mark.drop.kicker'),
+    title: t('mark.drop.title', { n: rows.length }),
+    quotes: rows.slice(0, 3).map((m) => ({ text: m.text, loc: `${m.bookTitle} · ${m.chapterTitle ?? ''}` })),
+    notes: [...(rows.length > 3 ? [t('mark.drop.more', { n: rows.length - 3 })] : []), t('mark.drop.lead')],
+    callouts: [{ kind: 'danger', text: t('cf.undoNo') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'notedropdo', label: t('mark.drop.do', { n: rows.length }), kind: 'danger-solid' },
+    ],
+  });
 }
 
 /**
@@ -1096,17 +1115,20 @@ function overlayGoal(): string {
  */
 function overlayReset(): string {
   const dir = dataDirOf();
-  return modal(
-    '重置界面状态',
-    '只清书架的界面设置，不动你的书与笔记',
-    `<div class="bzs-reset">
-      <div><b class="k">会重置</b>：书库视图与筛选、年度目标、默认笔色。</div>
-      <div><b class="k2">不会动</b>：书、阅读进度、划线、书签、AI 配置。</div>
-      <div class="bzs-mini">阅读数据在 ${esc(dir)}/bz-reader.json 里，要清它请直接删那个文件。</div>
-    </div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">取消</button>
-     <button class="bzs-btn danger" data-act="resetui">确认重置</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('reset.kicker'),
+    title: t('reset.title'),
+    lead: t('reset.lead'),
+    facts: [
+      { k: t('cf.removed'), v: t('reset.resetValue') },
+      { k: t('cf.untouched'), v: t('reset.keepValue') },
+    ],
+    notes: [t('reset.note', { path: `${dir}/bz-reader.json` })],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'resetui', label: t('reset.do'), kind: 'danger' },
+    ],
+  });
 }
 
 /**
@@ -1408,14 +1430,17 @@ export function overlayUnlock(mode?: string): string {  const v = entitlement();
  * 删掉的东西找不回来，所以走二次确认，和「重建索引」同一套。
  */
 function overlayAiDelete(): string {
-  const body = `<div class="bzs-ack"><p>${esc(t('ai.del.body'))}</p></div>`;
-  return modal(
-    t('ai.del.title'),
-    '',
-    body,
-    `<button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn pri danger" data-act="aidelyes">${esc(t('ai.del.ok'))}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('ai.del.kicker'),
+    title: t('ai.del.title'),
+    lead: t('ai.del.lead'),
+    facts: [{ k: t('cf.notAffected'), v: t('ai.del.keepValue') }],
+    callouts: [{ kind: 'danger', text: t('cf.undoNo') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'aidelyes', label: t('ai.del.ok'), kind: 'danger-solid' },
+    ],
+  });
 }
 
 /**
@@ -1426,16 +1451,17 @@ function overlayAiDelete(): string {
  * 于是宁可留着满屏旧问答也不点。
  */
 function overlayAiClear(): string {
-  const body = `<div class="bzs-ack"><p>${esc(t('ai.float.clear.body'))}</p></div>`;
-  return modal(
-    t('ai.float.clear.title'),
-    '',
-    body,
-    `<button class="bzs-btn" data-act="aifloatclearcancel">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn pri danger" data-act="aifloatclearyes">${esc(
-       t('ai.float.clear.ok'),
-     )}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('ai.float.clear.kicker'),
+    title: t('ai.float.clear.title'),
+    lead: t('ai.float.clear.lead'),
+    facts: [{ k: t('cf.notAffected'), v: t('ai.float.clear.keepValue') }],
+    callouts: [{ kind: 'danger', text: t('cf.undoNo') }],
+    actions: [
+      { act: 'aifloatclearcancel', label: t('common.cancel') },
+      { act: 'aifloatclearyes', label: t('ai.float.clear.ok'), kind: 'danger-solid' },
+    ],
+  });
 }
 
 /**
@@ -1445,27 +1471,30 @@ function overlayAiClear(): string {
  * 把这句话摊开写，用户才敢点——否则「注销」听着像要把账号销掉。
  */
 function overlayClearLicense(): string {
-  const body = `<div class="bzs-ack"><p>${esc(t('settings.lic.clearBody'))}</p></div>`;
-  return modal(
-    t('settings.lic.clearTitle'),
-    '',
-    body,
-    `<button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn pri danger" data-act="clearlicensedo">${esc(t('settings.lic.clear'))}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('lic.clear.kicker'),
+    title: t('settings.lic.clearTitle'),
+    lead: t('lic.clear.lead'),
+    facts: [{ k: t('cf.notAffected'), v: t('lic.clear.keepValue') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'clearlicensedo', label: t('settings.lic.clear'), kind: 'danger' },
+    ],
+  });
 }
 
 function overlayPtClean(): string {
   const list = RT.ptOrphans;
-  const body = `<div class="bzs-ack"><p>${esc(t('pt.clean.confirm'))}</p>
-      <ul class="bzs-pt-orphans">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
-  return modal(
-    t('pt.clean'),
-    '',
-    body,
-    `<button class="bzs-btn" data-act="close">${esc(t('pt.close'))}</button>
-     <button class="bzs-btn pri danger" data-act="ptcleanyes">${esc(t('pt.clean'))}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('pt.clean.kicker'),
+    title: t('pt.clean'),
+    lead: t('pt.clean.listTitle'),
+    extra: `<ul class="bzs-pt-orphans">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`,
+    actions: [
+      { act: 'close', label: t('pt.close') },
+      { act: 'ptcleanyes', label: t('pt.clean'), kind: 'danger-solid' },
+    ],
+  });
 }
 
 /**
@@ -1476,14 +1505,20 @@ function overlayPtClean(): string {
  * 确认之后不自动开跑——回到「还没建索引」的空态重新选建法（2026-11-07 定稿）。
  */
 function overlayRebuildIndex(): string {
-  const body = `<div class="bzs-ack"><p>${esc(t('side.ai.rebuild.confirm'))}</p></div>`;
-  return modal(
-    t('side.ai.index.rebuild'),
-    '',
-    body,
-    `<button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn pri danger" data-act="aiidxrebuildyes">${esc(t('side.ai.index.rebuild'))}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('ai.rebuild.kicker'),
+    title: t('side.ai.index.rebuild'),
+    lead: t('ai.rebuild.lead'),
+    facts: [
+      { k: t('cf.removed'), v: t('ai.rebuild.lostValue') },
+      { k: t('cf.untouched'), v: t('ai.rebuild.keepValue') },
+    ],
+    callouts: [{ kind: 'danger', text: t('cf.undoNever') }],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'aiidxrebuildyes', label: t('side.ai.index.rebuild'), kind: 'danger' },
+    ],
+  });
 }
 
 /**
@@ -1493,8 +1528,18 @@ function overlayRebuildIndex(): string {
  * 依据已经不是档位了（每次都是全书 + 共享打开时的笔记），所以这里只剩一种口径。
  */
 function overlayAck(): string {
-  const body = `<div class="bzs-ack"><p>${esc(t('ack.body.book'))}</p></div>`;
-  return modal(t('ack.title'), '', body, `<button class="bzs-btn pri" data-act="ackok">${esc(t('ack.ok'))}</button>`);
+  return confirmCardHtml({
+    kicker: t('ack.kicker'),
+    title: t('ack.title'),
+    lead: t('ack.lead'),
+    facts: [
+      { k: t('ack.factIndex'), v: t('ack.factIndexValue') },
+      { k: t('ack.factAsk'), v: t('ack.factAskValue') },
+      { k: t('ack.factShare'), v: t('ack.factShareValue') },
+    ],
+    notes: [t('ack.note')],
+    actions: [{ act: 'ackok', label: t('ack.ok'), kind: 'primary' }],
+  });
 }
 
 /**
@@ -1693,17 +1738,33 @@ function overlayRemoveBook(bookId?: string): string {
   const gone = `<div class="bzs-empty">${esc(t('book.gone'))}</div>`;
   if (!b) return modal(t('shelf.remove.title'), '', gone, closeBtn());
   const title = b.meta.title || t('common.untitled');
-  const body = `<div style="font-size:13px;line-height:2;color:var(--t2)">${esc(
-    t('shelf.remove.body', { title, marks: String(marksOf(b).length), path: b.fileRef.vaultPath }),
-  )}</div>`;
-  return modal(
-    t('shelf.remove.title'),
-    esc(title),
-    body,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn" data-act="purgebook" data-id="${b.id}">${esc(t('shelf.remove.purge'))}</button>
-     <button class="bzs-btn pri" data-act="removebookdo" data-id="${b.id}">${esc(t('shelf.remove.do'))}</button>`,
-  );
+  const marks = marksOf(b);
+  const ideas = marks.filter((m) => (m.comment ?? '').trim()).length;
+  const percent = Math.round((b.reading.position.percent || 0) * 100);
+  return confirmCardHtml({
+    kicker: t('shelf.remove.kicker'),
+    title: `${t('shelf.remove.title')} · ${title}`,
+    lead: t('shelf.remove.lead'),
+    width: 480,
+    facts: [
+      {
+        k: t('cf.keep'),
+        v: t('shelf.remove.keepValue', {
+          percent: String(percent),
+          marks: String(marks.length),
+          bookmarks: String(bmksOf(b).length),
+          ideas: String(ideas),
+        }),
+      },
+      { k: t('shelf.remove.filesLabel'), v: t('shelf.remove.filesValue'), path: b.fileRef.vaultPath },
+    ],
+    notes: [t('shelf.remove.note')],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'purgebook', label: t('shelf.remove.purge'), kind: 'danger', data: { id: b.id } },
+      { act: 'removebookdo', label: t('shelf.remove.do'), kind: 'primary', data: { id: b.id } },
+    ],
+  });
 }
 
 /**
@@ -1718,20 +1779,28 @@ function overlayPurgeBook(bookId?: string): string {
   const gone = `<div class="bzs-empty">${esc(t('book.gone'))}</div>`;
   if (!b) return modal(t('purge.title'), '', gone, closeBtn());
   const title = b.meta.title || t('common.untitled');
-  const body = `<div style="font-size:13px;line-height:2;color:var(--t2)">
-      <b style="color:var(--err)">${esc(t('purge.warn'))}</b>${esc(
-    t('purge.body', { title, path: b.fileRef.vaultPath }),
-  )}
-    </div>
-    <div class="bzs-setgrp flat"><div class="bzs-setrow">
-      <input data-role="purge" placeholder="${esc(t('purge.placeholder'))}" spellcheck="false" style="flex:1"></div></div>`;
-  return modal(
-    t('purge.title'),
-    esc(title),
-    body,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn" style="color:var(--err)" data-act="purgedel" data-id="${b.id}">${esc(t('purge.do'))}</button>`,
-  );
+  const marks = marksOf(b);
+  const ideas = marks.filter((m) => (m.comment ?? '').trim()).length;
+  const seconds = b.reading.stats.totalReadTime;
+  const time = seconds >= 60 ? t('purge.delTime', { time: fmtMinutes(seconds) }) : t('purge.delProgress');
+  return confirmCardHtml({
+    kicker: t('purge.kicker'),
+    kickerTone: 'danger',
+    title: `${t('purge.title')} · ${title}`,
+    lead: t('purge.lead'),
+    facts: [
+      { k: t('cf.removed'), v: time },
+      { k: '', v: t('purge.delMarks', { marks: String(marks.length), bookmarks: String(bmksOf(b).length), ideas: String(ideas) }) },
+      { k: '', v: t('purge.delTrace') },
+      { k: t('cf.untouched'), v: t('purge.delFiles'), path: b.fileRef.vaultPath },
+    ],
+    callouts: [{ text: t('purge.linkWarn') }],
+    field: { label: t('purge.field', { title }), placeholder: t('purge.placeholder'), role: 'purge' },
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'purgedel', label: t('purge.do'), kind: 'danger-solid', gate: title, data: { id: b.id } },
+    ],
+  });
 }
 
 /**
@@ -1752,16 +1821,24 @@ function overlayRemoveBooks(ids: string[] = []): string {
       closeBtn(),
     );
   }
-  const body = `<div style="font-size:13px;line-height:2;color:var(--t2)">${esc(
-    t('shelf.batch.remove.body', { n }),
-  )}</div>`;
-  return modal(
-    t('shelf.batch.remove.title', { n }),
-    t('shelf.selected', { n }),
-    body,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${t('common.cancel')}</button>
-     <button class="bzs-btn pri" data-act="removebooksdo">${t('shelf.batch.remove.do', { n })}</button>`,
-  );
+  const names = books.slice(0, 4).map((b) => b.meta.title || t('common.untitled'));
+  const rest = books.length - names.length;
+  return confirmCardHtml({
+    kicker: t('shelf.batch.kicker'),
+    title: t('shelf.batch.remove.title', { n }),
+    lead: t('shelf.batch.lead'),
+    width: 480,
+    chips: { names, moreLabel: rest > 0 ? t('shelf.batch.more', { n: rest }) : undefined },
+    facts: [
+      { k: t('cf.keep'), v: t('shelf.batch.keepValue') },
+      { k: t('cf.untouched'), v: t('shelf.batch.filesValue') },
+    ],
+    notes: [t('shelf.remove.note')],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'removebooksdo', label: t('shelf.batch.remove.do', { n }), kind: 'primary' },
+    ],
+  });
 }
 
 /**
@@ -1772,24 +1849,24 @@ function overlayRemoveBooks(ids: string[] = []): string {
  */
 function overlayMissing(bookId?: string): string {
   const b = bookById(bookId);
-  if (!b) return modal('文件失联', '', '<div class="bzs-empty">这本书已不在书库。</div>', closeBtn());
-  const name = b.meta.title || '未命名';
+  if (!b) return modal(t('missing.title'), '', `<div class="bzs-empty">${esc(t('book.gone'))}</div>`, closeBtn());
+  const name = b.meta.title || t('common.untitled');
   const marks = marksOf(b).length;
-  const body = `<div style="font-size:13px;line-height:2;color:var(--t2)">
-      《${esc(name)}》的文件不在原来的位置了：<br>
-      <code>${esc(b.fileRef.vaultPath)}</code><br>
-      阅读进度、${marks} 条划线、书签与想法都还在，找到文件就能接上。<br>
-      <span style="color:var(--t3);font-size:12px">如果只是改过名，点「在库里找一找」多半能自动认出来。</span>
-    </div>`;
-  return modal(
-    '文件失联',
-    esc(name),
-    body,
-    `<button class="bzs-btn pri" data-act="relocateauto" data-id="${b.id}">在库里找一找</button>
-     <button class="bzs-btn" data-act="relocatepick" data-id="${b.id}">选择文件…</button>
-     <span class="sp"></span>
-     <button class="bzs-btn" data-act="archivebook" data-id="${b.id}">移出书架</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('missing.kicker'),
+    title: t('missing.title'),
+    lead: t('missing.lead', { title: name }),
+    facts: [
+      { k: t('missing.pathLabel'), v: '', path: b.fileRef.vaultPath },
+      { k: t('cf.keep'), v: t('missing.keepValue', { marks: String(marks) }) },
+    ],
+    notes: [t('missing.note')],
+    actions: [
+      { act: 'archivebook', label: t('missing.archive'), data: { id: b.id } },
+      { act: 'relocatepick', label: t('missing.pick'), kind: 'ghost', data: { id: b.id } },
+      { act: 'relocateauto', label: t('missing.auto'), kind: 'primary', data: { id: b.id } },
+    ],
+  });
 }
 
 /**
@@ -1800,16 +1877,20 @@ function overlayMissing(bookId?: string): string {
  * 「合并恢复」不是一回事，所以文案必须自己说出这一点，不能靠用户猜。
  */
 function overlayRestore(): string {
-  return modal(
-    t('restore.title'),
-    t('restore.sub'),
-    `<div class="bzs-ack">
-      <p>${esc(t('restore.body'))}</p>
-      <p class="bzs-mini">${esc(t('restore.hint'))}</p>
-    </div>`,
-    `<span class="sp"></span><button class="bzs-btn" data-act="close">${esc(t('common.cancel'))}</button>
-     <button class="bzs-btn danger" data-act="restoredo">${esc(t('restore.do'))}</button>`,
-  );
+  return confirmCardHtml({
+    kicker: t('restore.kicker'),
+    title: t('restore.title'),
+    lead: t('restore.sub'),
+    facts: [
+      { k: t('restore.replaceLabel'), v: t('restore.replaceValue') },
+      { k: t('restore.lostLabel'), v: t('restore.lostValue') },
+    ],
+    notes: [t('restore.note')],
+    actions: [
+      { act: 'close', label: t('common.cancel') },
+      { act: 'restoredo', label: t('restore.do'), kind: 'danger-solid' },
+    ],
+  });
 }
 
 const MOVE_COPY: Record<'export' | 'import' | 'data', { title: string; bullets: string[] }> = {
@@ -2989,6 +3070,10 @@ export class OverlayLayer {
     this.untrap = null;
     this.setAccent(shellPrefs().accent);
     setHtml(this.root, overlayHtml());
+    /* 彻底删除的输入门闩：输对书名之前，主按钮保持灰的。
+       挂在面板重绘之后——重绘会把 DOM 换掉，监听器得跟着重建。 */
+    const cfCard = this.root.querySelector<HTMLElement>('.bzr-cf-host');
+    if (cfCard) bindConfirmGate(cfCard);
     /* AI 正文按 Markdown 渲染（2026-11-11）：模板里只打 data-ai-md 标记，
        注入完在这里统一换成渲染结果。渲染是异步的，不阻塞这一帧。 */
     renderAiMarkdown(this.root);

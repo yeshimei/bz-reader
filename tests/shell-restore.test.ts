@@ -56,9 +56,10 @@ describe('恢复备份：先确认，再整份替换', () => {
 
     const html = overlayHtml();
 
-    expect(html).toContain('当前数据');
-    expect(html).toContain('不保留');
+    expect(html).toContain('会丢掉');
+    expect(html).toContain('当前这台机器');
     expect(html).toContain('data-act="restoredo"');
+    expect(html).toContain('is-danger is-solid');
     expect(html).toContain('data-act="close"');
   });
 

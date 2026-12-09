@@ -11,7 +11,7 @@
  * 目录/书签/划线在左侧栏，搜索/排版/书摘/AI 在全局弹层层，划词条用壳层样式。
  * 这一版只有一条界面语言，不再有第二套。
  * ============================================================ */
-import { ItemView, Menu, Modal, normalizePath, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Menu, normalizePath, setIcon, type WorkspaceLeaf } from 'obsidian';
 import { EngineHost, OpenCancelledError, type FootnoteInfo, type Rect, type RelocateInfo, type SelectionInfo } from '../engine/host';
 import { createEngine, type ReaderEngine } from '../engine/reader-engine';
 import { FONT_FAMILIES, normalizePrefs, pickPrefs, type ReaderPrefs } from '../data/prefs';
@@ -33,6 +33,7 @@ import { ActivityTracker, attachChapter } from '../engine/activity';
 import { createWakeLock, type WakeLockController } from '../core/wake-lock';
 import { shouldPromptFinish } from '../engine/progress-fraction';
 import { ClipOwnerRegistry } from './clip-owner';
+import { askConfirm, type ConfirmAction, type ConfirmStat } from '../core/ui/confirm';
 import { applyEngineMeta } from '../data/book-meta';
 import { coverPathOf, ensureCoverFromFoliate } from '../data/cover';
 import { speak, speakLang, type SpeakHandle } from '../core/speak';
@@ -962,43 +963,41 @@ export class ReaderView extends ItemView {
     });
   }
 
-  /** 三颗按钮的确认卡：取消 / 继续生成 / 重新生成（后两颗按实际有没有意义显隐） */
-  private askOcrScope(stats: OcrScopeStats): Promise<'continue' | 'redo' | 'cancel'> {
-    return new Promise((resolve) => {
-      let choice: 'continue' | 'redo' | 'cancel' = 'cancel';
-      const modal = new Modal(this.app);
-      modal.titleEl.setText(t('pdf.ocrScope.scopeTitle'));
-      modal.contentEl.createEl('p', {
-        text: t('pdf.ocrScope.scopeBody', {
-          first: String(stats.first),
-          last: String(stats.last),
-          total: String(stats.total),
-          existing: String(stats.existing),
-          fresh: String(stats.fresh),
-        }),
+  /** 识别这批文字：范围 / 已有 / 新页，两颗动作按钮按实际有没有意义显隐 */
+  private async askOcrScope(stats: OcrScopeStats): Promise<'continue' | 'redo' | 'cancel'> {
+    /* 有得补就把「继续生成」当主按钮：不覆盖、少花钱，误点的代价最小 */
+    const primary: 'continue' | 'redo' = stats.canContinue ? 'continue' : 'redo';
+    const actions: ConfirmAction[] = [{ role: 'cancel', label: t('notice.tts.confirmCancel') }];
+    if (stats.canContinue) {
+      actions.push({
+        role: 'continue',
+        label: t('pdf.ocrScope.scopeContinue'),
+        kind: primary === 'continue' ? 'primary' : 'ghost',
       });
-      if (stats.canRedo) {
-        modal.contentEl.createEl('p', {
-          text: t('pdf.ocrScope.scopeRedoNote', { n: String(stats.existing) }),
-        });
-      }
-      const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      row.createEl('button', { text: t('notice.tts.confirmCancel') }).addEventListener('click', () => modal.close());
-      /* 有得补就把「继续生成」当主按钮：不覆盖、少花钱，误点的代价最小 */
-      const primary: 'continue' | 'redo' = stats.canContinue ? 'continue' : 'redo';
-      const addChoice = (value: 'continue' | 'redo', label: string): void => {
-        const opts: { text: string; cls?: string } = { text: label };
-        if (value === primary) opts.cls = 'mod-cta';
-        row.createEl('button', opts).addEventListener('click', () => {
-          choice = value;
-          modal.close();
-        });
-      };
-      if (stats.canContinue) addChoice('continue', t('pdf.ocrScope.scopeContinue'));
-      if (stats.canRedo) addChoice('redo', t('pdf.ocrScope.scopeRedo'));
-      modal.onClose = () => resolve(choice);
-      modal.open();
+    }
+    if (stats.canRedo) {
+      actions.push({
+        role: 'redo',
+        label: t('pdf.ocrScope.scopeRedo'),
+        kind: primary === 'redo' ? 'primary' : 'ghost',
+      });
+    }
+    const pick = await askConfirm({
+      kicker: t('pdf.ocrScope.kicker'),
+      title: t('pdf.ocrScope.titlePages', { first: String(stats.first), last: String(stats.last) }),
+      width: 520,
+      stats: [
+        { value: String(stats.total), label: t('pdf.ocrScope.statRange') },
+        { value: String(stats.fresh), label: t('pdf.ocrScope.statFresh') },
+        { value: String(stats.existing), label: t('pdf.ocrScope.statExisting') },
+      ],
+      notes: [t('pdf.ocrScope.fee')],
+      callouts: stats.canRedo
+        ? [{ text: t('pdf.ocrScope.redoWarn', { n: String(stats.existing) }) }]
+        : [],
+      actions,
     });
+    return pick === 'continue' || pick === 'redo' ? pick : 'cancel';
   }
 
   /**
@@ -3118,33 +3117,30 @@ export class ReaderView extends ItemView {
   }
 
   /** 「本地要先备好」的确认窗：整章 / 整本 / 取消 */
-  private askPackFirst(): Promise<'chapter' | 'book' | null> {
+  private async askPackFirst(): Promise<'chapter' | 'book' | null> {
     const n = buildScript(this.host.currentChapterBlocks?.() ?? []).length;
     /* 本地 mp3 大约 64 kbps ≈ 8 KB/s，一句 5 秒上下：粗估个量级就够，
        目的是让用户知道这不是「几秒钟」的事 */
     const mb = Math.max(1, Math.round(n * 0.04));
-    return new Promise((resolve) => {
-      let pick: 'chapter' | 'book' | null = null;
-      const modal = new Modal(this.app);
-      modal.titleEl.setText(t('tts.pack.title'));
-      modal.contentEl.createEl('p', { text: t('tts.pack.body', { n: String(n), mb: String(mb) }) });
-      const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      row.createEl('button', { text: t('notice.tts.confirmCancel') }).addEventListener('click', () => modal.close());
-      row
-        .createEl('button', { text: t('tts.pack.book') })
-        .addEventListener('click', () => {
-          pick = 'book';
-          modal.close();
-        });
-      row
-        .createEl('button', { text: t('tts.pack.chapter'), cls: 'mod-cta' })
-        .addEventListener('click', () => {
-          pick = 'chapter';
-          modal.close();
-        });
-      modal.onClose = () => resolve(pick);
-      modal.open();
+    const minutes = Math.max(1, Math.round((n * 5) / 60));
+    const pick = await askConfirm({
+      kicker: t('tts.pack.kicker'),
+      title: t('tts.pack.title'),
+      lead: t('tts.pack.lead'),
+      width: 520,
+      stats: [
+        { value: String(n), label: t('tts.pack.statSegments') },
+        { value: String(mb), label: t('tts.pack.statSize') },
+        { value: String(minutes), label: t('tts.pack.statMinutes') },
+      ],
+      notes: [t('tts.pack.note')],
+      actions: [
+        { role: 'cancel', label: t('notice.tts.confirmCancel') },
+        { role: 'book', label: t('tts.pack.book') },
+        { role: 'chapter', label: t('tts.pack.chapter'), kind: 'primary' },
+      ],
     });
+    return pick === 'chapter' || pick === 'book' ? pick : null;
   }
 
   /**
@@ -3902,32 +3898,33 @@ export class ReaderView extends ItemView {
     return mime === 'audio/wav' ? 'wav' : mime === 'audio/ogg' ? 'ogg' : 'mp3';
   }
 
-  /** 预生成前的确认：走 Obsidian 自己的弹窗，不用原生 confirm */
-  private askPrefetch(chars: number, someChars: number, free = false): Promise<'all' | 'some' | null> {
-    return new Promise((resolve) => {
-      let picked: 'all' | 'some' | null = null;
-      const modal = new Modal(this.app);
-      modal.titleEl.setText(t('notice.tts.confirmTitle'));
-      modal.contentEl.createEl('p', {
-        text: t(free ? 'notice.tts.confirmPrefetchFree' : 'notice.tts.confirmPrefetch', {
-          chars: String(chars),
-        }),
-      });
-      const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      const close = (v: 'all' | 'some' | null): void => {
-        picked = v;
-        modal.close();
-      };
-      row.createEl('button', { text: t('notice.tts.confirmCancel') }).addEventListener('click', () => close(null));
-      row
-        .createEl('button', { text: t('notice.tts.confirmSome', { some: String(someChars) }) })
-        .addEventListener('click', () => close('some'));
-      row
-        .createEl('button', { text: t('notice.tts.confirmAll'), cls: 'mod-cta' })
-        .addEventListener('click', () => close('all'));
-      modal.onClose = () => resolve(picked);
-      modal.open();
+  /** 预生成前的确认：字数是估的，读出来多久也一并算给人看 */
+  private async askPrefetch(
+    chars: number,
+    someChars: number,
+    free = false,
+    segments = 0,
+  ): Promise<'all' | 'some' | null> {
+    const minutes = segments > 0 ? Math.max(1, Math.round((segments * 5) / 60)) : 0;
+    const stats: ConfirmStat[] = [{ value: String(chars), label: t('notice.tts.statChars') }];
+    if (segments > 0) stats.push({ value: String(segments), label: t('notice.tts.statSegments') });
+    if (minutes > 0) stats.push({ value: String(minutes), label: t('notice.tts.statMinutes') });
+    const pick = await askConfirm({
+      kicker: t('notice.tts.kicker'),
+      title: t('notice.tts.confirmTitle'),
+      lead: t(free ? 'notice.tts.confirmPrefetchFree' : 'notice.tts.confirmPrefetch', {
+        chars: String(chars),
+      }),
+      width: 520,
+      stats,
+      notes: [t(free ? 'notice.tts.confirmFeeFree' : 'notice.tts.confirmFee'), t('notice.tts.confirmNote')],
+      actions: [
+        { role: 'cancel', label: t('notice.tts.confirmCancel') },
+        { role: 'some', label: t('notice.tts.confirmSome', { some: String(someChars) }), kind: 'ghost' },
+        { role: 'all', label: t('notice.tts.confirmAll'), kind: 'primary' },
+      ],
     });
+    return pick === 'all' || pick === 'some' ? pick : null;
   }
 
   /**
@@ -3965,32 +3962,53 @@ export class ReaderView extends ItemView {
   }
 
   /** 「已备好一部分」的窗：继续 / 全部重做 / 取消 */
-  private askResume(cached: number, left: number, free: boolean): Promise<'continue' | 'rebuild' | null> {
-    return new Promise((resolve) => {
-      let pick: 'continue' | 'rebuild' | null = null;
-      const modal = new Modal(this.app);
-      modal.titleEl.setText(t('tts.prefetch.resumeTitle'));
-      modal.contentEl.createEl('p', {
-        text: t(free ? 'tts.prefetch.resumeBodyFree' : 'tts.prefetch.resumeBody', {
+  private async askResume(
+    cached: number,
+    left: number,
+    free: boolean,
+    chars = 0,
+  ): Promise<'continue' | 'rebuild' | null> {
+    const total = cached + left;
+    const restChars = total > 0 ? Math.round((chars * left) / total) : 0;
+    const pick = await askConfirm({
+      kicker: t('tts.prefetch.kicker'),
+      title: t('tts.prefetch.resumeTitle'),
+      lead: t(free ? 'tts.prefetch.resumeBodyFree' : 'tts.prefetch.resumeBody', {
+        cached: String(cached),
+        left: String(left),
+      }),
+      width: 520,
+      progress: {
+        ratio: total > 0 ? cached / total : 0,
+        label: t('tts.prefetch.progress', {
           cached: String(cached),
+          total: String(total),
           left: String(left),
         }),
-      });
-      const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      const close = (v: 'continue' | 'rebuild' | null): void => {
-        pick = v;
-        modal.close();
-      };
-      row.createEl('button', { text: t('notice.tts.confirmCancel') }).addEventListener('click', () => close(null));
-      row
-        .createEl('button', { text: t('tts.prefetch.rebuild') })
-        .addEventListener('click', () => close('rebuild'));
-      row
-        .createEl('button', { text: t('tts.prefetch.resumeGo', { left: String(left) }), cls: 'mod-cta' })
-        .addEventListener('click', () => close('continue'));
-      modal.onClose = () => resolve(pick);
-      modal.open();
+      },
+      options: [
+        {
+          title: t('tts.prefetch.optionContinue'),
+          desc: t(free ? 'tts.prefetch.continueDescFree' : 'tts.prefetch.continueDesc', {
+            left: String(left),
+            chars: String(restChars),
+          }),
+          mark: restChars > 0 ? t('tts.prefetch.optionNoFee', { chars: String(restChars) }) : '',
+          active: true,
+        },
+        {
+          title: t('tts.prefetch.optionRebuild'),
+          desc: t('tts.prefetch.rebuildDesc', { chars: String(chars) }),
+          mark: chars > 0 ? t('tts.prefetch.optionFee', { chars: String(chars) }) : '',
+        },
+      ],
+      actions: [
+        { role: 'cancel', label: t('notice.tts.confirmCancel') },
+        { role: 'rebuild', label: t('tts.prefetch.rebuild'), kind: 'ghost' },
+        { role: 'continue', label: t('tts.prefetch.resumeGo', { left: String(left) }), kind: 'primary' },
+      ],
     });
+    return pick === 'continue' || pick === 'rebuild' ? pick : null;
   }
 
   private async prefetchChapter(confirmRebuild = true): Promise<void> {
@@ -4031,6 +4049,7 @@ export class ReaderView extends ItemView {
     let regen = false;
     /** 续跑窗已经把「继续 / 重做」和费用差异讲过，不要再叠第二个收费确认 */
     let costTold = false;
+    const chars = segments.reduce((n, s) => n + billedChars(s.text), 0);
     if (confirmRebuild) {
       const cached = await this.countCachedSegments(route, voice, segments);
       if (this.closed) return;
@@ -4047,20 +4066,19 @@ export class ReaderView extends ItemView {
         if (!again || this.closed) return;
         regen = true;
       } else if (plan.mode === 'resume') {
-        const picked = await this.askResume(plan.cached, plan.left, free);
+        const picked = await this.askResume(plan.cached, plan.left, free, chars);
         if (!picked || this.closed) return;
         regen = picked === 'rebuild';
         costTold = true;
       }
     }
-    const chars = segments.reduce((n, s) => n + billedChars(s.text), 0);
     /* 收费引擎**一律先问**（2026-11-14 用户要求）：在线按字计费，点一下
        可能就是几十块，别让人点完才发现。文案不写死金额——官方价格会变。
        本地免费，但整章要跑几分钟，超过 2 万字也值得先问一句。
        已经有进度的那种问过「继续 / 重做」了，不再叠第二个窗。 */
     if (!costTold && (!free || chars >= 20000)) {
       const someChars = segments.slice(0, 20).reduce((n, s) => n + s.text.length, 0);
-      const picked = await this.askPrefetch(chars, someChars, free);
+      const picked = await this.askPrefetch(chars, someChars, free, segments.length);
       if (!picked) return;
       if (picked === 'some') segments = segments.slice(0, 20);
     }
@@ -4388,23 +4406,17 @@ export class ReaderView extends ItemView {
 
 
   /** 通用确认弹窗（Obsidian 原生样式，和书库一致） */
-  private askModalText(title: string, body: string, okText: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      let ok = false;
-      const modal = new Modal(this.app);
-      modal.titleEl.setText(title);
-      modal.contentEl.createEl('p', { text: body });
-      const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
-      row.createEl('button', { text: t('notice.tts.confirmCancel') }).addEventListener('click', () => modal.close());
-      row
-        .createEl('button', { text: okText, cls: 'mod-cta' })
-        .addEventListener('click', () => {
-          ok = true;
-          modal.close();
-        });
-      modal.onClose = () => resolve(ok);
-      modal.open();
+  private async askModalText(title: string, body: string, okText: string): Promise<boolean> {
+    const pick = await askConfirm({
+      title,
+      lead: body,
+      width: 480,
+      actions: [
+        { role: 'cancel', label: t('notice.tts.confirmCancel') },
+        { role: 'ok', label: okText, kind: 'primary' },
+      ],
     });
+    return pick === 'ok';
   }
 
   /** 整本预生成是否在跑（浮层按钮据此换成「停止」） */
