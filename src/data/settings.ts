@@ -250,6 +250,14 @@ export interface ReaderSettings {
    * 今天要读的那几篇。口径见 data/clip-epub/scope.ts（saved 算没读过）。
    */
   clipScope: ClipScope;
+  /**
+   * 灵动岛（BSP 状态卡）的上岛偏好。
+   *
+   * 这一组**只属于 reader 自己**：bz home 只按 hello 里声明的 schema 渲染设置页，
+   * 值回调回来由这里的 store 落盘。以前这些开关存在 bz home 的 data.json 里，
+   * 宿主靠中文正则裁卡；现在谁的业务谁负责，宿主不认识「今日」「连续」这些字。
+   */
+  island: IslandPrefs;
   /*
    * 这里**故意没有** license。
    *
@@ -258,6 +266,62 @@ export interface ReaderSettings {
    * 还写着「已激活」，can() 却是 false。授权只有一个真相：
    * data/entitlement.ts 的 Ent.license（存 data.json）。
    */
+}
+
+/**
+ * 灵动岛偏好：字段名就是 BSP schema 里 `group.item` 的 item id。
+ * 只提供**真的会生效**的项——关掉后卡上确实少东西，不开空头支票。
+ */
+export interface IslandPrefs {
+  /** 出现时机 */
+  open: boolean;
+  resume: boolean;
+  /** 卡片内容 */
+  title: boolean;
+  progress: boolean;
+  today: boolean;
+  chapterName: boolean;
+  stats: boolean;
+  /** 岛内动作 */
+  pause: boolean;
+  bookmark: boolean;
+  focus: boolean;
+  /** 隐私：失焦打码 */
+  privacy: boolean;
+}
+
+export const DEFAULT_ISLAND_PREFS: IslandPrefs = {
+  open: true,
+  resume: true,
+  title: true,
+  progress: true,
+  today: true,
+  chapterName: true,
+  /* 连续天数属于长期数据，默认不上岛，和原型第一版一致 */
+  stats: false,
+  pause: true,
+  bookmark: true,
+  focus: false,
+  privacy: true,
+};
+
+export function normalizeIslandPrefs(raw: unknown): IslandPrefs {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const on = (key: keyof IslandPrefs): boolean =>
+    typeof s[key] === 'boolean' ? (s[key] as boolean) : DEFAULT_ISLAND_PREFS[key];
+  return {
+    open: on('open'),
+    resume: on('resume'),
+    title: on('title'),
+    progress: on('progress'),
+    today: on('today'),
+    chapterName: on('chapterName'),
+    stats: on('stats'),
+    pause: on('pause'),
+    bookmark: on('bookmark'),
+    focus: on('focus'),
+    privacy: on('privacy'),
+  };
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -321,6 +385,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   clipBook: false,
   embedReview: false,
   clipScope: DEFAULT_CLIP_SCOPE,
+  island: { ...DEFAULT_ISLAND_PREFS },
 };
 
 function str(v: unknown, fallback = ''): string {
@@ -570,6 +635,7 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
     embedReview: s.embedReview === true,
     /* 缺字段（1.3.1 之前没有）= 未读：这是用户定的默认值，不是「没选」 */
     clipScope: normalizeClipScope(s.clipScope),
+    island: normalizeIslandPrefs(s.island),
     /* 两颗知识库开关缺字段（老版本没有）= 开：升级后行为与之前一致 */
     aiKbShare: s.aiKbShare !== false,
     kbSync: s.kbSync !== false,

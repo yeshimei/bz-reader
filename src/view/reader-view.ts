@@ -146,7 +146,7 @@ import { chromeBottomOverlap } from './bottom-gap';
 import { destroyQuietly } from '../core/safe-destroy';
 import { anchoredPlacement } from '../shell/anchored-style';
 import { RT, onNotesChanged } from '../shell/runtime';
-import { addCheckin } from '../shell/checkin';
+import { addCheckin, checkinStats } from '../shell/checkin';
 import { toTextHits, type TextHit } from '../shell/text-search';
 import { shouldNotifyRelocate } from './relocate-notify';
 import { isClipBookRecord } from '../data/clip-book-entry';
@@ -338,6 +338,8 @@ export interface ReaderHostApi {
   repo: import('../data/book-repo').BookRepo;
   openShelf: () => void;
   openTocSidebar: (tab?: 'toc' | 'bookmarks' | 'highlights' | 'ai') => void;
+  /** BSP v1：把读书状态推到 bz home 的灵动岛；没装 bz home 时为 null */
+  surface?: import('../integration/surface').ReaderSurface | null;
 }
 
 /**
@@ -405,6 +407,8 @@ export class ReaderView extends ItemView {
 
   private host: ReaderEngine;
   private tracker = new ActivityTracker();
+  /** BSP：暂停后本次已读秒数（tracker 停表后 elapsedSeconds 还是最后值） */
+  private surfacePausedSeconds = 0;
   private prefs: ReaderPrefs;
   /** 这本书最近一次算出的反链：切走页签再切回来要在侧栏里重放 */
   private cites: CiteRow[] = [];
@@ -1904,15 +1908,16 @@ export class ReaderView extends ItemView {
   }
 
   /** 沉浸：藏掉宿主的上头栏与下导航条，再按一次还原 */
-  private toggleImmersive(force?: boolean): void {
+  private toggleImmersive(force?: boolean, quiet = false): void {
     const wasImmersive = this.immersive;
     this.immersive = force ?? !this.immersive;
     /* 头栏一藏，退出方式就没人提示了，所以进入时说一句：桌面 ESC、手机
        两指轻按正文。所有入口（右上角图标 / ⋮ / 命令 / 快捷键 / 双指）都走
        这里，行为一致；退出与关书不弹，判据在沉浸式模块里。
-       5 秒够读完一句话；notify 自带 800ms 同文案去重，连按不会糊屏。 */
+       5 秒够读完一句话；notify 自带 800ms 同文案去重，连按不会糊屏。
+       岛内动作 quiet=true：只回岛内联提示，不弹 Obsidian 通知。 */
     const hint = immersiveExitHint(isMobileEnv(), wasImmersive, this.immersive);
-    if (hint) {
+    if (hint && !quiet) {
       notify(
         t(hint === 'desktop' ? 'notice.immersive.exitDesktop' : 'notice.immersive.exitMobile'),
         'info',
@@ -2760,6 +2765,7 @@ export class ReaderView extends ItemView {
     if (!this.ttsOpening) return;
     this.ttsOpening = false;
     this.syncToolState();
+    this.publishSurface();
   }
 
   /**
@@ -4867,6 +4873,8 @@ export class ReaderView extends ItemView {
     this.ttsIndex = 0;
     this.hideTtsBar();
     this.syncToolState();
+    /* 岛上的「正在朗读」要立刻灭：haltTts 是所有停止路径的汇合点 */
+    this.publishSurface();
   }
 
   /**
@@ -5773,6 +5781,7 @@ export class ReaderView extends ItemView {
         if (changed && !this.closed) this.syncToolState();
       });
       this.mounted = true;
+      this.publishSurface();
     } catch (e) {
       this.mounting = false;
       /* 关掉 tab 时才失败（大书解包要几秒）是正常操作，不该弹一条 6 秒红色
@@ -6227,6 +6236,7 @@ export class ReaderView extends ItemView {
       /* 翻页时顺手结算打卡：不靠 60 秒定时器等，翻得快也能实时涨 */
       this.flushCheckin();
       this.api.store.touch();
+      this.publishSurface();
     }
     /* 每翻一页都广播会让侧栏与书架全量重建（书架是整面封面墙），手机上掉帧。
        换章/百分比变化且过节流窗口才通知；落盘仍然每次都做。 */
@@ -6280,7 +6290,7 @@ export class ReaderView extends ItemView {
     openOverlay({ kind: 'footnote', text: info.text, href: info.href, anchor: info.anchor });
   }
 
-  private toggleBookmark(): void {
+  private toggleBookmark(quiet = false): void {
     const book = this.book;
     if (!book) return;
     if (!this.lastCfi) {
@@ -6295,8 +6305,10 @@ export class ReaderView extends ItemView {
     this.api.store.touch();
     /* 图标立刻跟着亮 / 灭：不能等下一次 relocate，那一页可能翻很久 */
     this.syncToolState();
-    notify(added ? t('notice.bookmark.toggledOn') : t('notice.bookmark.toggledOff'), 'info', 1600);
+    /* 岛上的动作走内联回执，不再弹 Obsidian 通知（用户明确要求） */
+    if (!quiet) notify(added ? t('notice.bookmark.toggledOn') : t('notice.bookmark.toggledOff'), 'info', 1600);
     notifyShell();
+    this.publishSurface();
   }
 
   /** 书页上的划线全部交给引擎重画（引擎只重画当前章节） */
@@ -6901,6 +6913,8 @@ export class ReaderView extends ItemView {
       /* 正式会话已经进 sessions，草稿必须清掉：留着它下次启动会再收一遍，
          统计里就会多算一份。 */
       delete book.reading.live;
+      /* BSP：这本书的卡先撤掉；别的 tab 还开着别的书时，它会继续上岛 */
+      this.api.surface?.clear(this.bookId || book.id);
       /* 打卡收尾：把本次会话里还没记进当天的那一段补上。
          口径是 tracker 的「活跃已读秒数」，与 sessions 统计同源——
          以前在这里按 session.durationSeconds 记一次，但 session 只在关 tab 时
@@ -6949,7 +6963,10 @@ export class ReaderView extends ItemView {
        下次启动靠 data/live-session.ts 把这一段补回来。
        只在心跳这一拍写：翻页也会调到这里，每翻一页落一次盘会变成
        移动端每页一次 IO。 */
-    if (heartbeat) this.persistLive();
+    if (heartbeat) {
+      this.persistLive();
+      this.publishSurface();
+    }
     const elapsed = this.tracker.elapsedSeconds;
     const delta = elapsed - this.lastCheckinElapsed;
     if (delta < 30) return;
@@ -6978,9 +6995,111 @@ export class ReaderView extends ItemView {
     this.api.store.touch();
   }
 
-  /** 每 60 秒记一次：停在同一页读很久时，只靠翻页触发会漏记 */
-  private startCheckinTimer(): void {
+  /* ─────────────────── BSP v1：灵动岛状态卡 ─────────────────── */
+
+  /**
+   * 把「现在读到哪」收成一份快照。岛只展示，不改数据。
+   * `startedAt` 给岛自己走秒用——不必每秒发一条消息。
+   */
+  surfaceState(): import('../integration/surface').ReaderSurfaceState | null {
+    const book = this.book;
+    if (!book || !this.mounted || this.closed) return null;
+    const data = this.api.store.get() as {
+      checkins?: Record<string, number>;
+      goal?: number;
+    };
+    const stats = checkinStats(data.checkins, data.goal || 18);
+    const pos = book.reading.position;
+    const running = this.tracker.isRunning;
+    return {
+      bookId: book.id,
+      title: book.meta.title || t('common.untitled'),
+      author: book.meta.author || '',
+      chapterTitle: pos.chapterTitle || '',
+      percent: typeof pos.percent === 'number' ? pos.percent : 0,
+      seconds: running ? this.tracker.elapsedSeconds : this.surfacePausedSeconds,
+      startedAt: running ? this.tracker.startedAt : 0,
+      running,
+      speaking: this.speaking || this.ttsOpening,
+      todayMinutes: stats.todayMinutes,
+      goalMinutes: Number(data.goal) || 18,
+      streak: stats.streak,
+    };
+  }
+
+  private publishSurface(): void {
+    const surface = this.api.surface;
+    if (!surface) return;
+    const state = this.surfaceState();
+    if (state) surface.publish(state);
+  }
+
+  /**
+   * 岛上的动作落回阅读视图。返回 false = 这一步在当前状态不成立，
+   * 岛会在卡里显示一句内联提示，不弹 Obsidian 通知。
+   */
+  surfaceAct(action: string): boolean {
+    if (this.closed) return false;
+    switch (action) {
+      case 'pause':
+        if (this.speaking || this.ttsOpening || this.ttsPlayer || this.offlinePlayer) {
+          this.stopTts();
+          window.setTimeout(() => this.publishSurface(), 300);
+        } else {
+          this.pauseReading();
+        }
+        return true;
+      case 'resume':
+        this.resumeReading();
+        return true;
+      case 'bookmark':
+        this.toggleBookmark(true);
+        this.publishSurface();
+        return true;
+      case 'focus':
+        this.toggleImmersive(undefined, true);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** 暂停计时：把这一段结算成正式会话，关掉心跳；书还开着，随时能续 */
+  private pauseReading(): void {
+    const book = this.book;
+    if (!book || !this.tracker.isRunning) return;
+    this.flushCheckin(true);
+    const session = this.tracker.end();
+    if (session) {
+      book.reading.sessions.push({
+        ...attachChapter(session, book.reading.position),
+        percent: book.reading.position.percent,
+        ...this.sessionTag(),
+      });
+      book.reading.stats.totalReadTime += session.durationSeconds;
+      book.reading.stats.lastReadTime = Date.now();
+      this.surfacePausedSeconds = this.tracker.elapsedSeconds;
+    }
+    delete book.reading.live;
     this.stopCheckinTimer();
+    this.api.store.touch();
+    this.publishSurface();
+  }
+
+  /** 继续：新开一段会话，打卡从 0 起算（已记过的不会重算） */
+  private resumeReading(): void {
+    const book = this.book;
+    if (!book || this.tracker.isRunning) return;
+    this.tracker.begin(book.reading.position.percent);
+    this.lastCheckinElapsed = 0;
+    this.surfacePausedSeconds = 0;
+    this.startCheckinTimer();
+    this.api.store.touch();
+    this.publishSurface();
+  }
+
+  /** 每 60 秒记一次：停在同一页读很久时，只靠翻页触发会漏记 */
+  private startCheckinTimer(): void {    this.stopCheckinTimer();
     this.checkinTimer = window.setInterval(() => this.flushCheckin(true), 60_000);
   }
 

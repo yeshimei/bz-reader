@@ -303,6 +303,11 @@ export class ActivityTracker {
     return this.running;
   }
 
+  /** 本次会话起点（毫秒戳）。BSP 的岛拿它自己走秒，不用每秒推一条消息 */
+  get startedAt(): number {
+    return this.running ? this.sessionStart : 0;
+  }
+
   get currentPercent(): number {
     return this.lastPercent;
   }

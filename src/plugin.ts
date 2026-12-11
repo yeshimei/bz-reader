@@ -46,6 +46,7 @@ import type { BookFormat, ReaderBook } from './data/schema';
 import { makeBook } from './engine/foliate';
 import type { FoliateBook } from './types/foliate';
 import { ReaderView, VIEW_TYPE_READER, type ReaderHostApi } from './view/reader-view';
+import { ReaderSurface } from './integration/surface';
 import { SideView, VIEW_TYPE_TOC, type SideTab } from './view/side-view';
 import { pickActiveReader } from './view/active-reader';
 import { isDeferredViewOf } from './view/leaf-reuse';
@@ -137,6 +138,8 @@ export function createPlugin(cfg: PluginConfig) {
   return class BzReaderPlugin extends Plugin implements ReaderHostApi {
     store!: ReaderStore;
     repo!: BookRepo;
+    /** BSP v1：把读书状态推给 bz home 的灵动岛；没装 bz home 时也能构造，只是连不上 */
+    surface: ReaderSurface | null = null;
     /**
      * 给 bz 的书籍出口（ADR 对侧：data/bz-bridge.ts 是 bz 借给我们）。
      *
@@ -512,6 +515,16 @@ export function createPlugin(cfg: PluginConfig) {
         if (recovered.restored > 0 || recovered.cleaned > 0) this.store.touch();
       }
       this.repo = new BookRepo(this.store.get().books);
+      /* BSP v1：先连上 bz home（如果它在），再开视图；连不上就安静等着。
+         上岛偏好存在 reader 自己的 settings.island，宿主只渲染不落盘。 */
+      this.surface = new ReaderSurface(this.app, this.store, this.manifest.version, {
+        read: () => this.cfg.settings.island,
+        write: (patch) => {
+          this.cfg.settings.island = { ...this.cfg.settings.island, ...patch };
+          this.persistCfg();
+        },
+      });
+      this.surface.start();
       /* 书架「对话」页的真实记录（2026-11-16）：读 <数据目录>/ai-sessions.json，
          灌进 data/ai-session 的内存列表。文件不存在 / 读坏都降级成空列表，
          不能让一份聊天记录把书架带崩——它只是回看用的附加数据。 */
@@ -811,6 +824,9 @@ export function createPlugin(cfg: PluginConfig) {
         /* store.destroy() 里是一次 flush：不 await 的话，宿主紧接着就可能把插件
            目录卸掉，最后一段进度白写。Obsidian 不 await onunload，但同步地等到
            IO 排进队列总比丢一个 promise 强。 */
+        /* BSP：先把岛上的书卡撤掉，再断 store——卡里的动作回调握着视图 */
+        this.surface?.stop();
+        this.surface = null;
         await this.store?.destroy();
         /* 调试日志：最后落一次盘再关，别把最后几百毫秒的事件丢掉 */
         flushDebugLog();
