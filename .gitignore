@@ -26,10 +26,9 @@ social-config-*.json
 # 发行私钥：泄露 = 任何人能签激活码，永远不进 git
 /scripts/keys/
 
-# 对照长图的中间产物（assets/plan-compare/draw.py 生成）
-assets/plan-compare/data.cjs
-assets/plan-compare/plan.json
-assets/plan-compare/readme-table.cjs
+# 定价对比图生成脚本与内部功能说明页（保密协议：不进公开仓；磁盘保留）
+assets/plan-compare/
+docs/manga-features.html
 
 # 授权服务不进公开仓：app.py/admin.html 与测试库、日志、截图一律走私有仓
 /server/
