@@ -13,8 +13,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E8%A6%8B%E3%81%9F%E7%9B%AE%20%2B%20%E3%82%AA%E3%83%BC%E3%83%AB%E3%82%A4%E3%83%B3%E3%83%AF%E3%83%B3-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：見た目 + オールインワン"></a>
-    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-%E5%BE%A9%E7%BF%92-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：復習"></a>
+    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E3%82%AA%E3%83%BC%E3%83%AB%E3%82%A4%E3%83%B3%E3%83%AF%E3%83%B3-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：オールインワン"></a>
+    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-AI%20%E3%82%AB%E3%83%BC%E3%83%89%E5%BE%A9%E7%BF%92-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：AI カード復習"></a>
+    <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%20%E5%AE%B6%E8%A8%88%E7%B0%BF-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill：AI 家計簿"></a>
+    <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E3%83%9B%E3%83%BC%E3%83%A0-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home：スーパーホーム"></a>
   </p>
 
   <p><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">動画チュートリアル</a> · QQ グループ 1130883117 · <a href="README.md#support">作者を支援</a></sub></p>

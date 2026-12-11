@@ -13,8 +13,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E9%A2%9C%E5%80%BC%20%2B%20%E9%9B%86%E5%A4%A7%E6%88%90-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：颜值 + 集大成"></a>
-    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-%E5%A4%8D%E4%B9%A0-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：复习"></a>
+    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E5%85%A8%E8%83%BD%E5%B0%8F%E7%AB%99-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：全能小站"></a>
+    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-AI%20%E5%88%B6%E5%8D%A1%E5%A4%8D%E4%B9%A0-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：AI 制卡复习"></a>
+    <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%E8%AE%B0%E8%B4%A6-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill：AI记账"></a>
+    <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-%E8%B6%85%E7%BA%A7%E9%A6%96%E9%A1%B5-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home：超级首页"></a>
   </p>
 
   <p><sub><a href="https://www.bilibili.com/video/BV1tK4E6KE1B">视频教程</a> · QQ 群 1130883117 · <a href="#support">支持作者</a></sub></p>
@@ -509,7 +511,7 @@ No account is needed. Your notes, settings and data stay in your own vault. A fe
 ### Recommended plugins
 
 - [bz](https://github.com/yeshimei/bz) — Diary, memos, collections, belongings, books and films, games, web clippings, pomodoro, review, secure encryption (password book + vault), AI knowledge base (knowledge boxes + second brain), tool dock, and a desktop pet cat.
-- [bz Review](https://github.com/yeshimei/bz-review) — Turns notes and highlights into review cards with AI, then schedules them with FSRS-7 spaced repetition. Focus on reading and reviewing; memory stability drives the schedule, and the parameters fit your own history.
+- [bz Review](https://github.com/yeshimei/bz-review) — bz review hands card-making and card tidying to AI so you can focus on reading and reviewing. Built-in FSRS spaced repetition schedules by memory stability and fits its parameters to your own review history. Remember better with fewer reviews.
 
 ### License
 
@@ -646,7 +648,7 @@ Released under the [MIT](LICENSE) license. The rendering engine is [foliate-js](
 
 ### 外掛推薦
 
-- [bz](https://github.com/yeshimei/bz) —— 日記、備忘、讀書觀影、遊戲、剪藏、番茄鐘，複習、安全加密，AI 知識庫，工具塢，還有一隻桌寵貓
+- [bz](https://github.com/yeshimei/bz) —— 日記、備忘，收藏，歸物、讀書觀影、遊戲、剪藏、番茄鐘，複習、安全加密（密碼本+保險庫），ai知識庫（知識盒+第二大腦），工具塢，還有一隻桌寵貓
 
 ### 授權
 
@@ -784,7 +786,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 
 ### おすすめプラグイン
 
-- [bz](https://github.com/yeshimei/bz) — 日記、メモ、読書や映画の記録、ゲーム、クリップ、ポモドーロ、復習、安全な暗号化、AI ナレッジベース、ツールドック、デスクトップペットの猫。
+- [bz](https://github.com/yeshimei/bz) — 日記、メモ、コレクション、持ち物、読書と映画、ゲーム、ウェブクリップ、ポモドーロ、復習、安全な暗号化（パスワード帳＋金庫）、AI ナレッジベース（ナレッジボックス＋セカンドブレイン）、ツールドック、それにデスクトップペットの猫。
 
 ### ライセンス
 
@@ -921,7 +923,7 @@ Nur die KI-Funktionen und die Unterstützerliste in „Den Autor unterstützen�
 
 ### Empfohlene Plugins
 
-- [bz](https://github.com/yeshimei/bz) — Tagebuch, Notizen, Bücher und Filme, Spiele, Web-Clips, Pomodoro, Wiederholung, sichere Verschlüsselung, KI-Wissensbasis, Tool-Dock und eine Desktop-Katze.
+- [bz](https://github.com/yeshimei/bz) — Tagebuch, Notizen, Sammlungen, Besitztümer, Bücher und Filme, Spiele, Web-Clips, Pomodoro, Wiederholung, sichere Verschlüsselung (Passwortbuch + Tresor), KI-Wissensbasis (Wissensboxen + zweites Gehirn), Tool-Dock und eine Desktop-Katze.
 
 ### Lizenz
 
@@ -1058,7 +1060,7 @@ Seules les fonctions d'IA et la liste des soutiens dans « Soutenir l'auteur » 
 
 ### Extensions recommandées
 
-- [bz](https://github.com/yeshimei/bz) — Journal, mémos, livres et films, jeux, clips web, pomodoro, révisions, chiffrement sécurisé, base de connaissances IA, dock d'outils et un chat de bureau.
+- [bz](https://github.com/yeshimei/bz) — Journal, mémos, collections, affaires, livres et films, jeux, clips web, pomodoro, révisions, chiffrement sécurisé (carnet de mots de passe + coffre), base de connaissances IA (boîtes de connaissances + second cerveau), dock d'outils et un chat de bureau.
 
 ### Licence
 
@@ -1195,7 +1197,7 @@ Solo las funciones de IA y la lista de mecenas de «Apoyar al autor» se conecta
 
 ### Plugins recomendados
 
-- [bz](https://github.com/yeshimei/bz) — Diario, notas, libros y películas, juegos, recortes web, pomodoro, repaso, cifrado seguro, base de conocimiento con IA, dock de herramientas y un gato de escritorio.
+- [bz](https://github.com/yeshimei/bz) — Diario, notas, colecciones, pertenencias, libros y películas, juegos, recortes web, pomodoro, repaso, cifrado seguro (libro de contraseñas + caja fuerte), base de conocimiento con IA (cajas de conocimiento + segundo cerebro), dock de herramientas y un gato de escritorio.
 
 ### Licencia
 
@@ -1332,7 +1334,7 @@ Só os recursos de IA e a lista de apoiadores em «Apoiar o autor» acessam a re
 
 ### Plugins recomendados
 
-- [bz](https://github.com/yeshimei/bz) — Diário, notas, livros e filmes, jogos, recortes da web, pomodoro, revisão, criptografia segura, base de conhecimento com IA, dock de ferramentas e um gato de estimação na área de trabalho.
+- [bz](https://github.com/yeshimei/bz) — Diário, notas, coleções, pertences, livros e filmes, jogos, recortes da web, pomodoro, revisão, criptografia segura (livro de senhas + cofre), base de conhecimento com IA (caixas de conhecimento + segundo cérebro), dock de ferramentas e um gato de estimação na área de trabalho.
 
 ### Licença
 

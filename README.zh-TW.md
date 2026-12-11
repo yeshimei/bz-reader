@@ -13,8 +13,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E9%A1%8F%E5%80%BC%20%2B%20%E9%9B%86%E5%A4%A7%E6%88%90-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：顏值 + 集大成"></a>
-    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-%E8%A4%87%E7%BF%92-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：複習"></a>
+    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%E5%85%A8%E8%83%BD%E5%B0%8F%E7%AB%99-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ：全能小站"></a>
+    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-AI%20%E8%A3%BD%E5%8D%A1%E8%A4%87%E7%BF%92-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：AI 製卡複習"></a>
+    <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%20%E8%A8%98%E5%B8%B3-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill：AI 記帳"></a>
+    <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-%E8%B6%85%E7%B4%9A%E9%A6%96%E9%A0%81-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home：超級首頁"></a>
   </p>
 
   <p><sub><a href="https://www.youtube.com/playlist?list=PLFpTGWaivSN4">影片教學</a> · QQ 群 1130883117 · <a href="README.md#support">支持作者</a></sub></p>

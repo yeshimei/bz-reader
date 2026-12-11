@@ -13,8 +13,10 @@
   </p>
 
   <p>
-    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-%C3%89L%C3%89GANCE%20%2B%20TOUT-EN-UN-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ : élégance + tout-en-un"></a>
-    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-R%C3%89VISION-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review : révision"></a>
+    <a href="https://github.com/yeshimei/bz"><img src="https://img.shields.io/badge/BZ-TOUT-EN-UN-7c3aed?style=flat-square&labelColor=1f1f1e" alt="BZ : tout-en-un"></a>
+    <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-CARTES%20IA%20%2B%20R%C3%89VISION-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review : cartes IA + révision"></a>
+    <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-COMPTABILIT%C3%89%20IA-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill : comptabilité IA"></a>
+    <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-SUPER%20ACCUEIL-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home : super accueil"></a>
   </p>
 
   <p><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">Tutoriel vidéo</a> · Groupe QQ 1130883117 · <a href="README.md#support">Soutenir l’auteur</a></sub></p>
