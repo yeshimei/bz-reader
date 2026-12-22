@@ -75,6 +75,7 @@ function makeDoc(over: Record<string, unknown> = {}) {
     renderImage: vi.fn(async () => ({ blob: blob(), width: 100, height: 200 })),
     renderThumb: vi.fn(async () => blob()),
     cleanupPages: vi.fn(),
+    cleanupPage: vi.fn(),
     ...over,
   } as never;
 }
@@ -562,5 +563,70 @@ describe('PDF 画框模式（手机，2026-12-21）', () => {
     expect(view.toggleFrameSelect()).toBe(false);
     expect(scroller.classList.contains('is-frame-mode')).toBe(false);
     view.cancelFrameSelect();
+  });
+});
+
+describe('PDF 渲染优先级：当前页单独先画完（2026-12-22 大扫描件缩放）', () => {
+  it('开书 / 缩放时先只画当前页，邻居等它结束再开工', async () => {
+    const pending: Array<{ page: number; resolve: () => void }> = [];
+    const renderPage = vi.fn((page: number) => {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => { resolve = r; });
+      pending.push({ page, resolve });
+      return { promise, cancel: vi.fn() };
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const { view } = await mounted({ renderPage });
+
+    /* 开书：第 1 页（优先页）在画，邻居 2 先不入场——两页同时解 130 MB
+       的扫描图会把主线程占住 1 秒多，当前页也被拖慢 */
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1]);
+    pending.shift()!.resolve();
+    await tick();
+    await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 2]);
+    for (const item of pending.splice(0)) item.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+
+    /* 缩放同样：当前页（第 1 页）单独先画，邻居 2 排在后面 */
+    renderPage.mockClear();
+    view.zoomIn();
+    await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1]);
+    pending.shift()!.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 2]);
+    for (const item of pending.splice(0)) item.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+
+    /* 队列里还排着邻居时来了新的优先页（跳页）：它要被提到队首先画，不能被卡死 */
+    renderPage.mockClear();
+    (view as unknown as { ensureAround(page: number, immediate: boolean): void }).ensureAround(3, true);
+    await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([3]);
+    pending.shift()!.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+    for (const item of pending.splice(0)) item.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+  });
+
+  it('队里已经排着邻居时来了新的优先页：提到队首先开工，不会被卡在队尾', async () => {
+    const pending: Array<{ page: number; resolve: () => void }> = [];
+    const renderPage = vi.fn((page: number) => {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => { resolve = r; });
+      pending.push({ page, resolve });
+      return { promise, cancel: vi.fn() };
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const { view } = await mounted({ renderPage });
+    /* 开书：第 1 页在画，邻居 2 已经在队里排着 */
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1]);
+    (view as unknown as { ensureAround(page: number, immediate: boolean): void }).ensureAround(3, true);
+    await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 3]);
+    for (const item of pending.splice(0)) item.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toContain(2);
   });
 });

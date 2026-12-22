@@ -68,8 +68,10 @@ function textOf(value: unknown): string {
   return cleanPdfMeta(value);
 }
 
-/** 同时保留的 PDFPageProxy 上限。扫描书一页几十 MB，不设上限内存会单调涨 */
-const MAX_PAGE_PROXIES = 12;
+/** 同时保留的 PDFPageProxy 上限。扫描书一页解码后几十 MB，不设上限内存会单调涨。
+ *  一页画完就会立刻 cleanup（见 view 的 paintPage），这里只兜住「还没画完、
+ *  正在排队」的页，留 3 页够当前屏 + 预加载用。 */
+const MAX_PAGE_PROXIES = 3;
 
 export class PdfDocument {
   readonly numPages: number;
@@ -150,13 +152,7 @@ export class PdfDocument {
     for (const n of evict) {
       const hit = this.pages.get(n);
       this.pages.delete(n);
-      if (hit) {
-        void hit
-          .then((p) => (p as { cleanup?: () => Promise<unknown> }).cleanup?.())
-          .catch(() => {
-            /* 已经销毁 / 正在渲染：cleanup 失败不影响看图 */
-          });
-      }
+      if (hit) this.releaseProxy(hit);
       for (const key of [...this.links.keys()]) {
         if (key.startsWith(`${n}@`)) this.links.delete(key);
       }
@@ -165,6 +161,30 @@ export class PdfDocument {
       }
     }
     this.pageOrder = this.pageOrder.filter((n) => this.pages.has(n));
+  }
+
+  /**
+   * 一页画完（或一次性渲染用完）立刻把它解码出来的大对象还回去。
+   *
+   * pdf.js 会把整页解码图缓存在页面代理的 `objs` 里：这本 5000×6800 的扫描
+   * 书一页约 55 MB，留 12 页就是 660 MB。画布上已经有像素了，这些对象留着
+   * 只是占内存；缩放 / 回翻要重画时 pdf.js 会按需重新解析，不影响已画好的页。
+   * 正在渲染时 pdf.js 的 cleanup 会自己放弃（返回 false），不会打断渲染。
+   */
+  cleanupPage(page: number): void {
+    if (this.destroyed) return;
+    const n = Math.min(Math.max(1, Math.floor(page)), this.numPages);
+    const hit = this.pages.get(n);
+    if (!hit) return;
+    this.releaseProxy(hit);
+  }
+
+  private releaseProxy(hit: Promise<unknown>): void {
+    void hit
+      .then((p) => (p as { cleanup?: () => unknown }).cleanup?.())
+      .catch(() => {
+        /* 已经销毁 / 正在渲染：cleanup 失败不影响看图 */
+      });
   }
 
   async getPageSize(page: number): Promise<PdfPageSize> {
@@ -551,8 +571,8 @@ export class PdfDocument {
    * 和 renderThumb 分开：那个是 JPEG 0.82 的小图，导出的图要存进库里给人看。
    */
   async renderPng(page: number, scale = 2): Promise<Blob | null> {
+    const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
     try {
-      const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
       const canvas = createEl('canvas');
       const task = await this.renderPage(target, canvas, Math.max(0.5, Math.min(4, scale)), 1);
       await task.promise;
@@ -565,6 +585,9 @@ export class PdfDocument {
       });
     } catch {
       return null;
+    } finally {
+      /* 导出用的画布用完就扔，别让这一页的解码图留在页面代理里 */
+      this.cleanupPage(target);
     }
   }
 
@@ -581,8 +604,8 @@ export class PdfDocument {
     maxWidth = 1600,
     rotation = 0,
   ): Promise<{ blob: Blob; width: number; height: number } | null> {
+    const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
     try {
-      const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
       const size = await this.getPageSize(target);
       const scale = Math.min(3, Math.max(0.5, (Number(maxWidth) || 1600) / Math.max(1, size.width)));
       const canvas = createEl('canvas');
@@ -600,13 +623,16 @@ export class PdfDocument {
       return { blob, width: canvas.width, height: canvas.height };
     } catch {
       return null;
+    } finally {
+      /* OCR 出图是一次性的：用完把这一页的解码图还掉 */
+      this.cleanupPage(target);
     }
   }
 
   /** 任意一页的缩略图（悬浮预览用）；取不到返回 null，别把整条链路拖挂 */
   async renderThumb(page: number, maxWidth = 600): Promise<Blob | null> {
+    const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
     try {
-      const target = Math.max(1, Math.min(this.numPages, Math.floor(page)));
       const size = await this.getPageSize(target);
       const scale = Math.min(2, Math.max(0.05, maxWidth / Math.max(1, size.width)));
       const canvas = createEl('canvas');
@@ -621,6 +647,10 @@ export class PdfDocument {
       });
     } catch {
       return null;
+    } finally {
+      /* 缩略图面板一开就成排出图：每张画完都把页面的解码图还掉，面板翻过去
+         几十页也不会攒出几百 MB */
+      this.cleanupPage(target);
     }
   }
 

@@ -119,3 +119,38 @@ describe('PdfDocument 缓存与元数据', () => {
     expect(doc.numPages).toBeGreaterThan(0);
   });
 });
+
+describe('PdfDocument 页面数据即时释放', () => {
+  it('cleanupPage 调 pdf.js 的 page.cleanup 把整页解码图还掉', async () => {
+    const page = pageStub();
+    const pdf = docStub() as unknown as Record<string, unknown>;
+    pdf.getPage = vi.fn(async () => page);
+    const doc = new (PdfDocument as unknown as new (p: unknown) => PdfDocument)(pdf);
+    await doc.getPageSize(1);
+    doc.cleanupPage(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(page.cleanup).toHaveBeenCalledTimes(1);
+    await doc.destroy();
+    doc.cleanupPage(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(page.cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleanupPages 保留上限收到 3 页，其余立即 cleanup', async () => {
+    const made = new Map<number, ReturnType<typeof pageStub>>();
+    const pdf = docStub(10) as unknown as Record<string, unknown>;
+    pdf.getPage = vi.fn(async (n: number) => {
+      const p = pageStub();
+      made.set(n, p);
+      return p;
+    });
+    const doc = new (PdfDocument as unknown as new (p: unknown) => PdfDocument)(pdf);
+    for (let i = 1; i <= 6; i += 1) await doc.getPageSize(i);
+    doc.cleanupPages(new Set([6]));
+    await new Promise((r) => setTimeout(r, 10));
+    const cleaned = [...made.entries()].filter(([, p]) => (p.cleanup as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0).map(([n]) => n);
+    expect(cleaned).toEqual([1, 2, 3]);
+  });
+});

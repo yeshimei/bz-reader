@@ -231,6 +231,11 @@ export class PdfView {
   private readonly reducedDpr = new Set<number>();
   private readonly queue: number[] = [];
   private active = 0;
+  /** 开书 / 跳页 / 缩放时要先单独画完的那一页（画完即放行邻居） */
+  private priorityPage: number | null = null;
+  /** 画布还挂着（rendered 里）但解码图已经还掉的页：回到这页时要重新热一遍缓存 */
+  private readonly proxyCleaned = new Set<number>();
+  private readonly warming = new Set<number>();
   private readonly tasks = new Map<number, PdfRenderTask>();
   private readonly recency = new Map<number, number>();
   private recencySeq = 0;
@@ -581,6 +586,7 @@ export class PdfView {
       behavior: smooth ? 'smooth' : 'auto',
     });
     this.ensureAround(this.current, true);
+    this.warmCurrent(this.current);
     this.scheduleRelocate();
   }
 
@@ -690,6 +696,7 @@ export class PdfView {
     for (const page of [...this.rendered]) this.release(page);
     this.rendering.clear();
     this.queue.length = 0;
+    this.priorityPage = null;
     this.selectionRects.clear();
     /* 自己画的那层选区是按旧角度量的，页元素一换就跟着作废 */
     this.clearLiveSelection();
@@ -1637,6 +1644,7 @@ export class PdfView {
     }
     this.tasks.clear();
     this.queue.length = 0;
+    this.priorityPage = null;
     this.root.remove();
     this.pageEls = [];
   }
@@ -1719,6 +1727,7 @@ export class PdfView {
     for (const page of [...this.rendered]) this.release(page);
     this.rendering.clear();
     this.queue.length = 0;
+    this.priorityPage = null;
     for (let page = 1; page <= this.numPages; page += 1) {
       const el = this.pageEls[page - 1];
       const size = this.pageSize(page);
@@ -1825,15 +1834,43 @@ export class PdfView {
     if (page === this.current) {
       /* 页号没变，但屏上的页可能已经换了一批（比如停在两行之间），
          淘汰照旧要按最新可见范围算——不然屏上那页会被当成远端页清掉 */
+      this.warmCurrent(page);
       this.trim();
       this.updatePageLabel();
       return;
     }
     this.current = page;
     this.ensureAround(page, false);
+    this.warmCurrent(page);
     this.scheduleRelocate();
     this.trim();
     this.updatePageLabel();
+  }
+
+  /**
+   * 屏上这页是「早就画好、缓存已经被还掉」的那种（滑回来的、从别的页
+   * 滚回来的）：画布还在，看图没问题，但它的解码图已经不在页面代理里，
+   * 这时候一缩放就得现解 1.6 秒。回到这页时在后台用极小的画布重新过
+   * 一遍，把解码图热回来；缩放 / 回翻就不用再等。
+   */
+  private warmCurrent(page: number): void {
+    if (!this.rendered.has(page) || !this.proxyCleaned.has(page) || this.warming.has(page)) return;
+    this.warming.add(page);
+    void (async () => {
+      try {
+        const canvas = createEl('canvas');
+        const task = await this.doc.renderPage(page, canvas, 0.25, 1, this.rotation);
+        await task.promise;
+        /* 预热期间人已经滚走了：这页又成了屏外页，别把刚解出来的留着 */
+        if (this.destroyed) return;
+        if (this.isOnScreen(page)) this.proxyCleaned.delete(page);
+        else this.doc.cleanupPage(page);
+      } catch {
+        /* 预热失败不影响看图：真正要画的时候还会再解一次 */
+      } finally {
+        this.warming.delete(page);
+      }
+    })();
   }
 
   /**
@@ -2579,7 +2616,18 @@ export class PdfView {
 
   private ensureAround(page: number, immediate: boolean): void {
     const span = this.preloadSpan();
-    for (let i = page - span; i <= page + span; i += 1) this.enqueue(i);
+    /* 当前页最先入队，邻居按距离由近到远：滑出屏幕的页解码图已经放掉，
+       假 worker 又是串行的——先排邻居的话，它 1 秒多的重新解码会把用户
+       正看的这页堵在后面，缩放要等好几秒才变。
+       immediate（开书 / 跳页 / 缩放）时再进一步：当前页单独先画完，
+       邻居等它结束再开工——两页同时画时（MAX_PARALLEL=2），邻居那页
+       130 MB 的解码会把主线程占住 1 秒多，当前页也被拖成 2 秒才出来。 */
+    if (immediate) this.priorityPage = page;
+    this.enqueue(page);
+    for (let d = 1; d <= span; d += 1) {
+      this.enqueue(page - d);
+      this.enqueue(page + d);
+    }
     if (immediate) this.pump();
   }
 
@@ -2594,6 +2642,21 @@ export class PdfView {
   private pump(): void {
     if (this.destroyed || this.active >= MAX_PARALLEL) return;
     while (this.active < MAX_PARALLEL && this.queue.length) {
+      const prio = this.priorityPage;
+      if (prio !== null && this.queue[0] !== prio) {
+        /* 优先页正在画：只让它一个跑，别让邻居的重新解码来抢主线程 */
+        if (this.rendering.has(prio)) break;
+        const at = this.queue.indexOf(prio);
+        if (at > 0) {
+          /* 优先页被队里已经排着的邻居挡住：提到队首先开工，不能死等 */
+          this.queue.splice(at, 1);
+          this.queue.unshift(prio);
+        } else {
+          /* 优先页不在队里（已经画过 / 失败）：放行，恢复正常并发 */
+          this.priorityPage = null;
+          continue;
+        }
+      }
       const page = this.queue.shift();
       if (page === undefined) break;
       if (this.rendered.has(page)) continue;
@@ -2602,6 +2665,7 @@ export class PdfView {
       void this.renderPage(page).finally(() => {
         this.active -= 1;
         this.rendering.delete(page);
+        if (this.priorityPage === page) this.priorityPage = null;
         this.pump();
       });
     }
@@ -2684,6 +2748,7 @@ export class PdfView {
     if (gen !== this.scaleGen) return;
     this.rendered.add(page);
     this.recency.set(page, ++this.recencySeq);
+    this.proxyCleaned.delete(page);
     this.paintAnnotations(page);
     this.paintBacklinks(page);
     this.paintSearch(page);
@@ -2746,6 +2811,15 @@ export class PdfView {
     /* 还没清的页也要保住页面对象：下一帧就要重画，别让文档层先把它 cleanup 了 */
     for (const page of this.rendered) keep.add(page);
     this.doc.cleanupPages(keep);
+    /* 只有屏幕上看得到的页留着解码图（扫描书一页解出来约 130 MB）：缩放 /
+       重绘屏上这页直接复用。滑出屏幕的页（包括预加载的邻居）立刻把整页大对象
+       还掉——内存只跟当前屏上的页数有关，翻多少页都不会攒；需要时再按需解析。 */
+    for (const page of this.rendered) {
+      if (!this.isOnScreen(page)) {
+        this.doc.cleanupPage(page);
+        this.proxyCleaned.add(page);
+      }
+    }
   }
 
   /** 这一页是否还在滚动视口里（留 4px 余量，边框取整不算出界） */
