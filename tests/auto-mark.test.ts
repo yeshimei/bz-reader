@@ -9,16 +9,11 @@ import { addHighlight } from '../src/data/notes';
 import { makeApp, makeStore, testBook } from './helpers/plugin-harness';
 
 /* ============================================================
- * 点一下就落线（2026-11-10）
+ * 点一下就落线 / 保存后才落线
  *
- * 划词条上「双链 / 存为名词 / 存为段落」要和「想法」一样：点下去的瞬间，
- * 这段文字就在书里多一条划线。用户要的是「回原文能找到它」——双链只进
- * 剪贴板、知识盒要等 bz 保存成功才划线，都做不到这一点。
- *
- * 三条边界一起钉住：
- *   1. 同位置已有线就复用，不叠第二条；
- *   2. 复用不改色（那条线可能是用户自己划的）；
- *   3. 颜色跟当前笔色，而且点一次色点就记住，下次还是它。
+ * 2026-11-10：划词条上「双链 / 存为名词 / 存为段落」点下去就落线。
+ * 2026-12-23 清单：存为名词 / 存为段落改为只在 bz 里点了保存、写入成功
+ * 才落线并挂知识盒链接；取消录入不在书里留划线。双链仍是点下去就落。
  * ============================================================ */
 
 /* 授权门都放行：这里测的是「点了以后写什么」，不是卖什么 */
@@ -80,9 +75,13 @@ function highlights(book: unknown): Array<Record<string, unknown>> {
 }
 
 describe('autoMarks：哪些动作点完要顺手落线', () => {
-  it('双链 / 存为名词 / 存为段落：要', () => {
-    for (const act of ['selbilink', 'selterm', 'selpassage']) {
-      expect(autoMarks(act), act).toBe(true);
+  it('双链：点下去就落线', () => {
+    expect(autoMarks('selbilink')).toBe(true);
+  });
+
+  it('存为名词 / 存为段落：要等 bz 保存成功才落线，不在这里提前落', () => {
+    for (const act of ['selterm', 'selpassage']) {
+      expect(autoMarks(act), act).toBe(false);
     }
   });
 
@@ -147,8 +146,8 @@ describe('双链：点下去就落一条线', () => {
   });
 });
 
-describe('存为名词 / 存为段落：先落线，再进 bz', () => {
-  it('点「存为名词」：不等保存，书里先有线', () => {
+describe('存为名词 / 存为段落：bz 点了保存才落线', () => {
+  it('点「存为名词」后在 bz 里取消：保存前不落线，取消后也不留线', () => {
     const book = testBook('b1');
     installSource([book]);
     setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1', pen: 'green' });
@@ -157,13 +156,78 @@ describe('存为名词 / 存为段落：先落线，再进 bz', () => {
 
     dispatchAction('selterm', el());
 
+    expect(highlights(book)).toHaveLength(0);
+  });
+
+  it('点「存为段落」：打开录入框时书里还没有线，保存成功才落线并挂段落链接', () => {
+    const book = testBook('b1');
+    installSource([book]);
+    setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1', pen: 'green' });
+    select();
+    let seenWhileOpen = -1;
+    bz.entry = (...args: unknown[]) => {
+      seenWhileOpen = highlights(book).length;
+      const onCreated = args.find((a) => typeof a === 'function') as ((p: string) => void) | undefined;
+      onCreated?.('文献/注意力.md');
+      return { ok: true };
+    };
+
+    dispatchAction('selpassage', el());
+
+    expect(seenWhileOpen).toBe(0);
     const hs = highlights(book);
     expect(hs).toHaveLength(1);
     expect(hs[0].color).toBe('green');
-    expect(hs[0].kb).toBeUndefined();
+    const kb = hs[0].kb as Array<{ kind: string; path: string }>;
+    expect(kb).toHaveLength(1);
+    expect(kb[0].kind).toBe('passage');
+    expect(kb[0].path).toBe('文献/注意力.md');
   });
 
-  it('bz 保存成功：链接挂到刚落的线上，不再多画一条', () => {
+  it('bz 保存成功：这一刻才落线，颜色跟当前笔色，链接挂在同一条线上', () => {
+    const book = testBook('b1');
+    installSource([book]);
+    setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1', pen: 'blue' });
+    select();
+    bz.entry = (...args: unknown[]) => {
+      const onCreated = args.find((a) => typeof a === 'function') as ((p: string) => void) | undefined;
+      onCreated?.('文献/注意力.md');
+      return { ok: true };
+    };
+
+    dispatchAction('selterm', el());
+
+    const hs = highlights(book);
+    expect(hs).toHaveLength(1);
+    expect(hs[0].color).toBe('blue');
+    expect(hs[0].cfiRange).toBe(CFI);
+    const kb = hs[0].kb as Array<{ kind: string; path: string }>;
+    expect(kb).toHaveLength(1);
+    expect(kb[0].kind).toBe('term');
+    expect(kb[0].path).toBe('文献/注意力.md');
+  });
+
+  it('这段原本已有线：保存成功后复用那条线，不叠第二条、不改原来的颜色', () => {
+    const book = testBook('b1');
+    addHighlight(book as never, { text: '注意力是一种有限的资源', cfiRange: CFI, color: 'amber' });
+    installSource([book]);
+    setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1', pen: 'blue' });
+    select();
+    bz.entry = (...args: unknown[]) => {
+      const onCreated = args.find((a) => typeof a === 'function') as ((p: string) => void) | undefined;
+      onCreated?.('文献/注意力.md');
+      return { ok: true };
+    };
+
+    dispatchAction('selterm', el());
+
+    const hs = highlights(book);
+    expect(hs).toHaveLength(1);
+    expect(hs[0].color).toBe('amber');
+    expect((hs[0].kb as Array<{ kind: string }>)[0].kind).toBe('term');
+  });
+
+  it('连点两次并都保存成功：第二次仍在同一条线上，不会长成两条', () => {
     const book = testBook('b1');
     installSource([book]);
     setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1' });
@@ -173,23 +237,6 @@ describe('存为名词 / 存为段落：先落线，再进 bz', () => {
       onCreated?.('文献/注意力.md');
       return { ok: true };
     };
-
-    dispatchAction('selpassage', el());
-
-    const hs = highlights(book);
-    expect(hs).toHaveLength(1);
-    const kb = hs[0].kb as Array<{ kind: string; path: string }>;
-    expect(kb).toHaveLength(1);
-    expect(kb[0].kind).toBe('passage');
-    expect(kb[0].path).toBe('文献/注意力.md');
-  });
-
-  it('连点两次：第二次仍在同一条线上，不会长成两条', () => {
-    const book = testBook('b1');
-    installSource([book]);
-    setState({ ...DEFAULT_SHELL_STATE, bookId: 'b1' });
-    select();
-    bz.entry = () => ({ ok: true });
 
     dispatchAction('selterm', el());
     select();

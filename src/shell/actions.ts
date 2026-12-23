@@ -981,16 +981,14 @@ export function autoMarkCurrentSelection(): string | null {
 }
 
 /**
- * 点完先给这段文字落一条线（双链 / 存为名词 / 存为段落共用）。
+ * 点完先给这段文字落一条线（目前只有「双链」共用）。
  *
- * 2026-11-10 起与「想法」同款：点下去就留痕，用户回原文找得到。这三颗以前
- * 都把结果放在别处——双链进剪贴板、知识盒等 bz 保存成功才补一条线——关上
- * 弹窗就什么也看不见。
+ * 同位置已有线就复用（见 data/notes.ts 的 ensureHighlight），不叠第二条；
+ * 复用不改色，也不重复播「已划线」。
  *
- * 三条边界：
- *   · 同位置已有线就复用（见 data/notes.ts 的 ensureHighlight），不叠第二条；
- *   · 复用不改色，也不重复播「已划线」——用户点的是双链 / 存名词；
- *   · 只认这三颗动作：复制不该留痕。
+ * 2026-12-23：「存为名词 / 存为段落」不再走这里——点了只是打开 bz 录入框，
+ * 用户点保存、写入成功后才在 knowledgeEntry 的保存回调里落线；取消录入
+ * 不在书里留划线。
  */
 function autoMarkSelection(act: string): string | null {
   return autoMarks(act) ? markSelection() : null;
@@ -1020,10 +1018,12 @@ function colorLabel(v: string): string {
  *
  * 三条界线：
  *   · **先问 bz 在不在**（probeBz + openBzEntry），缺哪一半都只说一句人话；
- *   · **划线由动作层先落**（2026-11-10 反转）：划词条点「存为名词 / 段落」时
- *     actions 先调 autoMarkSelection 把线落下、把 markId 递进来，这里只负责
- *     把回写的链接挂到那条线上。bz 里取消也不撤线——用户点它就是要留着这段。
- *     不带 markId 的老路径仍按「写入成功再落线」兜底；
+ *   · **保存成功才落线**（2026-12-23 作者清单反转了 2026-11-10 的先落线）：
+ *     划词条点「存为名词 / 段落」只打开 bz 录入框，不在书里划线；用户在
+ *     bz 里点保存、写入成功回调到这里，此刻才把这段文字划上线并挂链接。
+ *     取消 / 关闭录入框不留划线。已有线就复用（ensureHighlight），不叠
+ *     第二条、不改原色；颜色跟当前笔色。
+ *     点已有划线上的「存为名词 / 段落」仍把 markId 递进来，链接挂到那条线。
  *   · **输入框里那一段原文归 bz 管**，我们不复制一份到自己的数据里，
  *     只有回写的链接是这本书的。
  *
@@ -1080,16 +1080,18 @@ function knowledgeEntry(kind: BzEntryKind, markId?: string, bookId?: string): vo
   const shell = src;
   /* 第六个参数是 app：老版本 bz 的门面首参要 app，新门面用不上（见 bz-bridge 的 wantsApp） */
   const res = openBzEntry(probeBz(app), kind, text, kbSource(target.id, target.meta.title, { text, cfiRange: cfi, chapterTitle: chapter }), (notePath) => {
-    /* bz 的写入成功回调：此刻笔记已经落盘，才轮到书里多一条划线 + 一格链接 */
+    /* bz 的写入成功回调：此刻笔记已经落盘，才轮到书里多一条划线 + 一格链接。
+       用户取消录入不会走到这里，书里也就不会留下划线（2026-12-23）。 */
     let id = markId ?? '';
     if (!id) {
-      const h = addHighlight(target, {
+      const pen = getState().pen;
+      const { highlight } = ensureHighlight(target, {
         text,
         cfiRange: cfi,
         chapterTitle: chapter,
-        color: DEFAULT_HIGHLIGHT_COLOR,
+        color: isHighlightColor(pen) ? pen : DEFAULT_HIGHLIGHT_COLOR,
       });
-      id = h.id;
+      id = highlight.id;
     }
     if (setHighlightKb(target, id, { kind, path: notePath, at: Date.now() })) {
       shell.store.touch();
@@ -3812,17 +3814,15 @@ export function dispatchAction(
        行名按 bz 的文案统一，能力位不变）。 */
     case 'selterm': {
       if (!requireCap('kb')) break;
-      /* 先落线：用户点它 = 这段我要留着。bz 里取消也不撤，回原文找得到。 */
-      const id = autoMarkSelection('selterm');
-      knowledgeEntry('term', id ?? undefined);
+      /* 只开录入框；划线等 bz 里点保存、写入成功后在保存回调里落（2026-12-23）。 */
+      knowledgeEntry('term');
       /* 录入界面已经打开 / 已有链接已转交出去：这段字用完了，收选区 */
       finishSelection('selterm');
       break;
     }
     case 'selpassage': {
       if (!requireCap('kb')) break;
-      const id = autoMarkSelection('selpassage');
-      knowledgeEntry('passage', id ?? undefined);
+      knowledgeEntry('passage');
       finishSelection('selpassage');
       break;
     }
