@@ -1,14 +1,15 @@
 {
   "v": 1,
-  "updatedAt": 1797596301884,
+  "updatedAt": 1798113514079,
   "ids": [
     "BZR-AF-2026-0056",
     "BZR-AF-2026-0183",
     "BZR-AF-2026-0383",
+    "BZR-AF-2026-0405",
     "BZR-TR-20261125-LCOT",
     "BZR-TR-20261201-C8Y6",
     "BZR-TR-20261202-4RMI"
   ],
   "hashes": [],
-  "sig": "yv5OXk7GObsZq1yaH6lMhdwELKThVmWJ3cbTzHhC9DL8MBAzeyOwO1LzACVw4UNNPE4-49Ocjq2yWs2eauG_dA"
+  "sig": "eRG4erRK__helDwcZxWDq5wVFycJx5em3IDT2nF_aRz-CUXzxEMDzwLWC-z1s7D-usaictmHsPOBM_a7ZIjtUg"
 }
