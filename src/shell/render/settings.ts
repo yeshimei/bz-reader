@@ -36,7 +36,7 @@
  * ============================================================ */
 import { t, isChineseUI, LOCALES, LOCALE_NAMES, type MsgKey } from '../../i18n';
 import { Platform } from 'obsidian';
-import { ACCENT_OPTIONS, accentLabel, FONT_FAMILIES, fontLabel, FONT_SIZE_RANGE, LINE_HEIGHT_RANGE, MARGIN_RANGE, TTS_CACHE_RANGE, TTS_RATE_RANGE, type ReaderPrefs } from '../../data/prefs';
+import { ACCENT_OPTIONS, accentLabel, FONT_FAMILIES, fontLabel, FONT_SIZE_RANGE, LINE_HEIGHT_RANGE, PARAGRAPH_SPACING_RANGE, MARGIN_RANGE, TTS_CACHE_RANGE, TTS_RATE_RANGE, type ReaderPrefs } from '../../data/prefs';
 import { PDF_DARK_DIM_RANGE } from '../../data/pdf-dark';
 import { ttsEngineReady, type TtsEngine } from '../../core/tts-engine';
 import { HIGHLIGHT_COLORS, colorLabel } from '../../data/notes';
@@ -430,6 +430,7 @@ export function viewSettings(v: SettingsView): string {
       )}</div>
       ${range('fontSize', t('settings.fontSize'), p.fontSize, FONT_SIZE_RANGE.min, FONT_SIZE_RANGE.max, FONT_SIZE_RANGE.step, (x) => `${x}px`)}
       ${range('lineHeight', t('settings.lineHeight'), p.lineHeight, LINE_HEIGHT_RANGE.min, LINE_HEIGHT_RANGE.max, LINE_HEIGHT_RANGE.step, (x) => x.toFixed(1))}
+      ${range('paragraphSpacing', t('settings.paragraphSpacing'), p.paragraphSpacing, PARAGRAPH_SPACING_RANGE.min, PARAGRAPH_SPACING_RANGE.max, PARAGRAPH_SPACING_RANGE.step, (x) => (x > 0 ? `${x.toFixed(1)}em` : t('settings.paragraphSpacing.follow')))}
       ${range('margin', t('settings.margin'), p.margin, MARGIN_RANGE.min, MARGIN_RANGE.max, MARGIN_RANGE.step, (x) => `${x}px`)}
       <div class="bzs-setrow"><label>${t('settings.align')}</label>${seg(
         'align',
