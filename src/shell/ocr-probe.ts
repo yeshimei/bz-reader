@@ -13,15 +13,18 @@
  * 那就是「测试通过、真用失败」，比不测更误导。
  * ============================================================ */
 
+import type { App } from 'obsidian';
 import {
   bytesToBase64,
   dataUrlOf,
   recognizeViaHttp,
   recognizeViaVision,
 } from '../data/ai-vision';
+import { localOcrDir, refreshLocalOcrStatus } from '../data/local-ocr';
 import { pdfOcrEngineOf, pdfOcrReady, type ReaderSettings } from '../data/settings';
 import type { ParsedOcr } from '../engine/pdf/ocr';
 import { t } from '../i18n';
+import { recognizeLocalBase64 } from './local-ocr';
 
 export interface OcrProbeOutcome {
   level: 'ok' | 'text' | 'fail';
@@ -92,11 +95,21 @@ export function describeOcrProbe(parsed: Pick<ParsedOcr, 'lines' | 'layout' | 't
 export async function ocrProbe(
   settings: ReaderSettings,
   shot: () => Promise<OcrProbeShot | null>,
+  app?: App | null,
 ): Promise<OcrProbeOutcome> {
   const chosen = settings.pdfOcr.engine;
   const url = String(settings.pdfOcr.url ?? '').trim();
   if (chosen === 'http' && !url) return { level: 'fail', message: t('notice.pdf.ocrNoUrl') };
-  if (!pdfOcrReady(settings)) return { level: 'fail', message: t('notice.pdf.ocrNoKey') };
+  if (chosen === 'local') await refreshLocalOcrStatus(app);
+  if (!pdfOcrReady(settings)) {
+    return {
+      level: 'fail',
+      message:
+        chosen === 'local'
+          ? t('notice.pdf.ocrLocalMissing', { dir: localOcrDir() })
+          : t('notice.pdf.ocrNoKey'),
+    };
+  }
 
   let image: OcrProbeShot | null = null;
   try {
@@ -109,23 +122,25 @@ export async function ocrProbe(
   const engine = pdfOcrEngineOf(settings);
   try {
     const parsed =
-      engine === 'http'
-        ? await recognizeViaHttp({
-            url,
-            image: image.base64,
-            mime: image.mime,
-            width: image.width,
-            height: image.height,
-          })
-        : await recognizeViaVision(
-            {
-              baseUrl: settings.pdfOcr.baseUrl,
-              apiKey: settings.pdfOcr.apiKey,
-              model: settings.pdfOcr.model,
-            },
-            dataUrlOf(image.base64, image.mime),
-            { timeoutMs: 60_000 },
-          );
+      engine === 'local'
+        ? await recognizeLocalBase64(app, image.base64, image.mime)
+        : engine === 'http'
+          ? await recognizeViaHttp({
+              url,
+              image: image.base64,
+              mime: image.mime,
+              width: image.width,
+              height: image.height,
+            })
+          : await recognizeViaVision(
+              {
+                baseUrl: settings.pdfOcr.baseUrl,
+                apiKey: settings.pdfOcr.apiKey,
+                model: settings.pdfOcr.model,
+              },
+              dataUrlOf(image.base64, image.mime),
+              { timeoutMs: 60_000 },
+            );
     return describeOcrProbe(parsed);
   } catch (e) {
     const message = (e as Error)?.message || t('settings.pdfOcrProbe.failed');

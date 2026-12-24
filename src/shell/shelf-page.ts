@@ -11,6 +11,7 @@ import type { ReaderBook } from '../data/schema';
 import { t } from '../i18n';
 import { normalizeExportDir } from '../data/export';
 import { exportDirOf } from '../data/settings';
+import { refreshLocalOcrStatus, refreshUmiOcrStatus } from '../data/local-ocr';
 import { collectStats } from '../data/stats';
 import { can } from '../data/entitlement';
 import { filterRows, toRows } from './adapt';
@@ -289,6 +290,12 @@ export function buildShelfPage(state: ShellState, books: ReaderBook[], compact: 
       };
     }
     case 'settings':
+      /* 本地 OCR 文件状态按目录现查：用户手动把文件拷进去后重进设置页就显示已就绪 */
+      if (app) {
+        void Promise.all([refreshLocalOcrStatus(app), refreshUmiOcrStatus(app)]).then(([a, b]) => {
+          if (a || b) getShellSource()?.store.touch();
+        });
+      }
       return {
         body: viewSettings({
           prefs: shellPrefs(),

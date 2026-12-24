@@ -22,6 +22,7 @@
  * ============================================================ */
 
 import { isLocale, type LanguagePref } from '../i18n';
+import { localOcrReady } from './local-ocr';
 import { isBuiltinTemplate, isCopyTemplate, type CopyTemplateId, type ExportTemplateId } from './link-template';
 import { normalizeFormat } from '../core/tts-local';
 import type { LocalTtsSettings, OnlineTtsSettings } from '../core/tts-engine';
@@ -69,7 +70,7 @@ export interface AiSettings {
 }
 
 /** 扫描页识别的通道（见 ReaderSettings.pdfOcr） */
-export type PdfOcrEngine = 'deepseek' | 'http';
+export type PdfOcrEngine = 'deepseek' | 'http' | 'local';
 
 /**
  * 扫描页识别的独立配置（2026-11-15）。
@@ -608,7 +609,7 @@ function normalizePdfOcr(raw: unknown, ai: AiSettings, legacy: Record<string, un
   }
   const o = raw as Record<string, unknown>;
   return {
-    engine: o.engine === 'http' ? 'http' : 'deepseek',
+    engine: o.engine === 'http' ? 'http' : o.engine === 'local' ? 'local' : 'deepseek',
     /* 清空等于「用默认官方地址」：留空串会让接口拼出一个没有主机的地址 */
     baseUrl: cleanUrl(str(o.baseUrl)) || DEFAULT_SETTINGS.pdfOcr.baseUrl,
     apiKey: str(o.apiKey).trim(),
@@ -685,6 +686,7 @@ export function normalizeSettings(raw: unknown): ReaderSettings {
  * 选它」的判断，真正的错误留给识别那一步说。
  */
 export function pdfOcrEngineOf(s: ReaderSettings): PdfOcrEngine {
+  if (s.pdfOcr.engine === 'local') return 'local';
   if (s.pdfOcr.engine === 'http' && s.pdfOcr.url) return 'http';
   return 'deepseek';
 }
@@ -697,12 +699,14 @@ export function pdfOcrEngineOf(s: ReaderSettings): PdfOcrEngine {
  * 只管「列不列」，运行期仍由 pdfOcrEngineOf 决定实际用哪一档。
  */
 export function ocrEngineChoices(mobile: boolean): PdfOcrEngine[] {
-  return mobile ? ['deepseek'] : ['deepseek', 'http'];
+  return mobile ? ['local', 'deepseek'] : ['local', 'http', 'deepseek'];
 }
 
-/** 识别通道配好了没有：DeepSeek 要地址 + 密钥 + 模型，自建服务要地址 */
+/** 识别通道配好了没有：DeepSeek 要地址 + 密钥 + 模型，自建服务要地址，内置要文件就绪 */
 export function pdfOcrReady(s: ReaderSettings): boolean {
-  if (pdfOcrEngineOf(s) === 'http') return true;
+  const engine = pdfOcrEngineOf(s);
+  if (engine === 'local') return localOcrReady();
+  if (engine === 'http') return true;
   return !!s.pdfOcr.baseUrl && !!s.pdfOcr.apiKey && !!s.pdfOcr.model;
 }
 

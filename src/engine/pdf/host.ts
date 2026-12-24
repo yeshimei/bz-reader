@@ -56,6 +56,8 @@ export class PdfEngineHost implements ReaderEngine {
   /** 链接索引事件：书关掉必须摘掉，否则刷到已经销毁的视图上 */
   private resolvedRef: EventRef | null = null;
   private backlinkTimer: number | null = null;
+  /** OCR 分屏对照：左侧视口滚动订阅者 */
+  private scrollListeners = new Set<() => void>();
 
   constructor(app: App) {
     this.app = app;
@@ -117,6 +119,15 @@ export class PdfEngineHost implements ReaderEngine {
       onResetBookLayout: () => opts.onResetBookLayout?.(),
       onOcr: (page) => opts.onPdfOcr?.(page),
       onHistoryChange: (count) => opts.onHistoryChange?.(count),
+      onViewportScroll: () => {
+        for (const cb of [...this.scrollListeners]) {
+          try {
+            cb();
+          } catch {
+            /* 单个订阅者出错不影响其它 */
+          }
+        }
+      },
       /* PDF 组的偏好：缩放档只在开书时读，两个开关随时读 */
       pdfPrefs: () => ({
         zoom: this.prefs?.pdfZoom ?? 'auto',
@@ -372,6 +383,14 @@ export class PdfEngineHost implements ReaderEngine {
       applyPage: (page, ocr) => this.applyOcrPage(page, ocr),
       pageText: (page) => this.textOfPage(page),
       image: (page, maxWidth) => this.view?.ocrImage(page, maxWidth) ?? Promise.resolve(null),
+      anchor: () => this.view?.visibleAnchor() ?? null,
+      scrollTo: (page, top) => this.view?.scrollToAnchor(page, top),
+      onScroll: (listener) => {
+        this.scrollListeners.add(listener);
+        return () => {
+          this.scrollListeners.delete(listener);
+        };
+      },
     };
   }
 
@@ -539,6 +558,7 @@ export class PdfEngineHost implements ReaderEngine {
 
   async destroy(): Promise<void> {
     this.destroyed = true;
+    this.scrollListeners.clear();
     if (this.backlinkTimer !== null) {
       window.clearTimeout(this.backlinkTimer);
       this.backlinkTimer = null;

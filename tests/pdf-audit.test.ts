@@ -27,9 +27,9 @@ describe('手机上找得到 PDF 识别', () => {
     expect(headerOverflowFor(true, null, true)).toContain('ocr');
   });
 
-  it('手机上不列要连电脑的外部 OCR 服务', () => {
-    expect(ocrEngineChoices(true)).toEqual(['deepseek']);
-    expect(ocrEngineChoices(false)).toEqual(['deepseek', 'http']);
+  it('手机上不列要连电脑的外部 OCR 服务，但内置离线引擎可用', () => {
+    expect(ocrEngineChoices(true)).toEqual(['local', 'deepseek']);
+    expect(ocrEngineChoices(false)).toEqual(['local', 'http', 'deepseek']);
   });
 });
 

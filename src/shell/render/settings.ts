@@ -35,11 +35,20 @@
  *     用户在某一个档位上看到中文。集中表用 `Record<Locale, string>` 锁八种齐。
  * ============================================================ */
 import { t, isChineseUI, LOCALES, LOCALE_NAMES, type MsgKey } from '../../i18n';
+import { Platform } from 'obsidian';
 import { ACCENT_OPTIONS, accentLabel, FONT_FAMILIES, fontLabel, FONT_SIZE_RANGE, LINE_HEIGHT_RANGE, MARGIN_RANGE, TTS_CACHE_RANGE, TTS_RATE_RANGE, type ReaderPrefs } from '../../data/prefs';
 import { PDF_DARK_DIM_RANGE } from '../../data/pdf-dark';
 import { ttsEngineReady, type TtsEngine } from '../../core/tts-engine';
 import { HIGHLIGHT_COLORS, colorLabel } from '../../data/notes';
 import { exportDirOf, importDirOf, ocrEngineChoices, type ReaderSettings } from '../../data/settings';
+import {
+  localOcrCached,
+  localOcrDir,
+  localOcrJobState,
+  umiOcrCached,
+  umiOcrJobState,
+  umiOcrPath,
+} from '../../data/local-ocr';
 import { PLACEHOLDERS, builtinTemplate, previewVars, renderExportItem } from '../../data/link-template';
 import {
   AI_PROVIDER_REGISTRY,
@@ -699,6 +708,75 @@ export function viewSettings(v: SettingsView): string {
   const pdfLock = pdfUnlocked ? '' : 'is-locked';
   const pdfLockAttr = pdfUnlocked ? '' : ' data-act="unlock" data-mode="pdf"';
   const pdfLockSr = pdfUnlocked ? '' : `<span class="bzs-sr-only">${t('settings.locked')}</span>`;
+  /* 内置 OCR 引擎的状态行：下载按钮 ⇄ 取消 / 删除，状态与按钮都从模块缓存读，
+     这样下载进度刷新 DOM、下载完重绘后不会退回「未下载」。 */
+  const localCache = localOcrCached();
+  const localReady = localCache?.installed === true;
+  const localJob = localOcrJobState();
+  const localBusy = localJob.phase === 'downloading' || localJob.phase === 'verifying';
+  let localStatus = t('settings.pdfOcrLocal.missing');
+  let localStatusCls = 'bzs-mini';
+  let localAct = 'localocrdownload';
+  let localBtn = t('settings.pdfOcrLocal.download');
+  if (localBusy) {
+    localStatus =
+      localJob.phase === 'verifying'
+        ? t('settings.pdfOcrLocal.verifying')
+        : t('settings.pdfOcrLocal.downloading', { p: String(localJob.percent) });
+    localAct = 'localocrcancel';
+    localBtn = t('settings.pdfOcrLocal.cancel');
+  } else if (localReady) {
+    localStatus = t('settings.pdfOcrLocal.ready');
+    localStatusCls = 'bzs-mini bzs-ok';
+    localAct = 'localocrdelete';
+    localBtn = t('settings.pdfOcrLocal.delete');
+  } else if (localJob.phase === 'error') {
+    localStatus = t('settings.pdfOcrLocal.failed', { why: localJob.message });
+    localStatusCls = 'bzs-mini bzs-warn';
+  } else if (localJob.phase === 'cancelled') {
+    localStatus = t('settings.pdfOcrLocal.canceled');
+  }
+  const localOcrBlock = `<div class="bzs-setrow" data-role="localocr-row"><label>${t(
+    'settings.pdfOcrLocal',
+  )}</label><span class="${localStatusCls}" data-role="localocr-out" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(
+    localStatus,
+  )}</span><button class="bzs-btn sm" data-act="${localAct}">${esc(localBtn)}</button></div>
+  <div class="bzs-mini bzs-ocr-path" data-role="localocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
+    localOcrDir(),
+  )}</div>`;
+
+  /* Umi-OCR 一键下载只在 Windows 桌面露出：包里是 7z 自解压 exe，别的平台跑不了 */
+  const isWinDesktop = typeof Platform !== 'undefined' && !!Platform.isWin && !Platform.isMobile;
+  const umiReady = umiOcrCached();
+  const umiJob = umiOcrJobState();
+  const umiBusy = umiJob.phase === 'downloading';
+  let umiStatus = umiReady ? t('settings.pdfOcrUmi.done') : t('settings.pdfOcrUmi.missing');
+  let umiStatusCls = umiReady ? 'bzs-mini bzs-ok' : 'bzs-mini';
+  let umiBtnHtml = '';
+  if (umiBusy) {
+    umiStatus = t('settings.pdfOcrUmi.downloading', { p: String(umiJob.percent) });
+    umiBtnHtml = `<button class="bzs-btn sm" data-act="umicancel">${t('settings.pdfOcrLocal.cancel')}</button>`;
+  } else if (umiJob.phase === 'error') {
+    umiStatus = t('settings.pdfOcrUmi.failed', { why: umiJob.message });
+    umiStatusCls = 'bzs-mini bzs-warn';
+    umiBtnHtml = `<button class="bzs-btn sm" data-act="umidownload">${t('settings.pdfOcrUmi.download')}</button>`;
+  } else if (!umiReady) {
+    umiBtnHtml = `<button class="bzs-btn sm" data-act="umidownload">${t('settings.pdfOcrUmi.download')}</button>`;
+  }
+  const umiBlock =
+    isWinDesktop && s.pdfOcr.engine === 'http'
+      ? `<div class="bzs-setrow" data-role="umiocr-row"><label>${t(
+          'settings.pdfOcrUmi',
+        )}</label><span class="${umiStatusCls}" data-role="umiocr-out" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(
+          umiStatus,
+        )}</span>${umiBtnHtml}</div>${
+          umiReady
+            ? `<div class="bzs-mini bzs-ocr-path" data-role="umiocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
+                umiOcrPath(),
+              )}</div>`
+            : ''
+        }`
+      : '';
   /* 本组三套分段控件一律带 bzs-seg-wrap，并按档数挂 pdf4 / pdf3：
      手机上设置卡片只有 ~300px，flex 平分会把四档挤成「3 个一行 + 最后一个
      被拉成整条」；桌面右列 ~340px 时 auto-fit 也只算得出 3 列，四档会变 3+1。
@@ -810,7 +888,13 @@ export function viewSettings(v: SettingsView): string {
           ocrEngineChoices(mobile).map(
             (id): [string, string] => [
               id,
-              t(id === 'http' ? 'settings.pdfOcrEngine.http' : 'settings.pdfOcrEngine.deepseek'),
+              t(
+                id === 'local'
+                  ? 'settings.pdfOcrEngine.local'
+                  : id === 'http'
+                    ? 'settings.pdfOcrEngine.http'
+                    : 'settings.pdfOcrEngine.deepseek',
+              ),
             ],
           ),
           /* 显示用户点的那个，而不是「实际生效」的那个：选了外部服务却没填
@@ -818,8 +902,9 @@ export function viewSettings(v: SettingsView): string {
              回退只留在运行期，这里如实显示选择，下面用一句提示说清。 */
           s.pdfOcr.engine,
           'setocr',
-          'bzs-seg bzs-seg-pdf2',
+          ocrEngineChoices(mobile).length >= 3 ? 'bzs-seg bzs-seg-wrap bzs-seg-pdf3' : 'bzs-seg',
         )}</div>
+      ${s.pdfOcr.engine === 'local' ? localOcrBlock : ''}
       ${
         /* 回退不是装饰而是实时状态：只留一行小字，别占一整行设置。 */
         s.pdfOcr.engine === 'http' && !s.pdfOcr.url.trim()
@@ -831,10 +916,13 @@ export function viewSettings(v: SettingsView): string {
           ? `<div class="bzs-setrow"><label>${t('settings.pdfOcrUrl')}</label><input data-role="setting" data-k="pdfOcr.url" placeholder="http://127.0.0.1:1224/api/ocr" value="${esc(
               s.pdfOcr.url,
             )}" style="flex:1" spellcheck="false"></div>
+      ${umiBlock}
       <div class="bzs-setrow"><label>${t('settings.pdfOcrDeploy')}</label>
         <button class="bzs-btn sm" data-act="ocrcopyprompt">${t('settings.pdfOcrDeploy.copy')}</button>
       </div>`
-          : `<div class="bzs-setrow"><label>${t('settings.pdfOcrBaseUrl')}</label><input data-role="setting" data-k="pdfOcr.baseUrl" placeholder="https://api.deepseek.com" value="${esc(
+          : s.pdfOcr.engine === 'local'
+            ? ''
+            : `<div class="bzs-setrow"><label>${t('settings.pdfOcrBaseUrl')}</label><input data-role="setting" data-k="pdfOcr.baseUrl" placeholder="https://api.deepseek.com" value="${esc(
               s.pdfOcr.baseUrl,
             )}" style="flex:1" spellcheck="false"></div>
       <div class="bzs-setrow"><label>${t('settings.pdfOcrModel')}</label><input data-role="setting" data-k="pdfOcr.model" placeholder="deepseek-flash" value="${esc(

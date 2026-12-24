@@ -209,6 +209,27 @@ body.bzr-immersive .bzs-pageno {
   min-width: 0;
 }
 
+/* 手机竖屏并排改上下分屏（2026-12-22）：上卷下卷各一半，分隔线横过来。
+   两角小字只跟主卷（上半）走，页码回到右上角语义的右侧。 */
+.bzs-reader.is-mobile .bzs-rpages.is-hosted.is-parallel {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.bzs-reader.is-mobile .bzs-rpages.is-parallel > .bzs-stage {
+  min-height: 0;
+}
+
+.bzs-reader.is-mobile .bzs-rpages.is-parallel > .bzs-stage-2 {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  min-height: 0;
+}
+
+.bzs-reader.is-mobile .bzs-rpages.is-parallel ~ .bzs-pageno {
+  right: var(--bzr-page-right, calc(var(--bzr-page-margin, 8px) + 3.763%));
+}
+
 /* 副栏书名：定稿是**左对齐**的一行铜色小字，压在副栏正文上方留白里。
    居中会把它读成「这一屏的标题」，而它只是「右边这本是谁」。 */
 .bzs-plabel {

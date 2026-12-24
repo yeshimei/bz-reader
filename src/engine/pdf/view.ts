@@ -27,6 +27,7 @@ import { fitScaleFor, needsFitWidth, pickFitSize, resolveInitialZoom, type PdfBo
 import { PDF_BAR_ITEMS, PDF_LAYOUT_ROWS, PDF_ZOOM_MODES, zoomTargetPlan, type PdfZoomTarget } from './panel';
 import { anchoredBelowRightIn } from '../../shell/anchored-style';
 import { offsetsStale, pageAtRow, pdfRowGroups, turnPage } from './layout';
+import { visiblePageAnchor } from './ocr-split-sync';
 import { keepForTrim } from './page-cache';
 import { pageLabelText } from './pagelabels';
 import { mergeRects, nearestHostRow, previewFrameSettled } from './rects';
@@ -103,6 +104,8 @@ export interface PdfViewCallbacks {
   onOcr?: (page: number) => void;
   /** 跳转历史条数变了：头栏那颗「回到上一处」据此亮 / 灰 */
   onHistoryChange?: (count: number) => void;
+  /** 视口滚动（壳层 OCR 分屏对照据此同步右侧文字） */
+  onViewportScroll?: () => void;
 }
 
 /** 视图要从排版偏好里拿的那几项（PDF 的字号行距来自原文件，与正文无关） */
@@ -588,6 +591,29 @@ export class PdfView {
     this.ensureAround(this.current, true);
     this.warmCurrent(this.current);
     this.scheduleRelocate();
+  }
+
+  /**
+   * 当前视口顶部落在哪一页、页内什么位置（0..1，按屏幕上的方向量）。
+   * OCR 分屏对照拿它当左图 → 右文的锚点；分页/双页模式也按实际滚动位置算。
+   */
+  visibleAnchor(): { page: number; top: number } | null {
+    if (this.destroyed || !this.pageEls.length) return null;
+    this.refreshOffsetsIfStale();
+    const heights = this.pageEls.map((el) => Math.max(1, el.offsetHeight));
+    return visiblePageAnchor(
+      this.offsets,
+      heights,
+      this.scroller.scrollTop,
+      PAGE_GAP,
+      this.spread,
+    );
+  }
+
+  /** 没动画滚到某页页内位置：分屏对照从右侧文字反推左图时用 */
+  scrollToAnchor(page: number, top: number): void {
+    if (this.destroyed) return;
+    this.goToPage(clamp(Math.floor(page) || 1, 1, this.numPages), false, clamp(Number(top) || 0, 0, 1));
   }
 
   goToPercent(fraction: number): void {
@@ -1815,6 +1841,7 @@ export class PdfView {
     this.hideBacklinkTip();
     this.closeCopyMenu();
     this.syncCurrentFromScroll();
+    this.opts.onViewportScroll?.();
     /* scroll-snap 的吸附发生在滚动停下之后：最后一帧的 scrollTop 还停在
        吸附中间，页码会落后一屏（真机上「滚到 4–5，角标还写着 2–3」）。
        收尾再确认一次——这时位置已经稳定。 */

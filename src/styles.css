@@ -2469,3 +2469,220 @@ body.bzr-immersive .bzr-pdf-toolbar {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ============================================================
+ * 设置页：本地 OCR 下载状态
+ * ============================================================ */
+
+.bzs-ocr-path {
+  font-family: var(--font-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-faint);
+  margin: -4px 0 6px 0;
+  word-break: break-all;
+  user-select: text;
+}
+
+.bzs-ok {
+  color: var(--text-success, var(--interactive-accent));
+}
+
+/* ============================================================
+ * OCR 文字分屏对照（view/ocr-split.ts）
+ *
+ * 桌面：舞台横向分栏，左 56% 原图、右 44% 识别文字；
+ * 手机竖屏：改成上下分屏，上 48% 原图、下 52% 文字。
+ * 右侧面板自己滚动，头部固定；行靠留白和悬停区分，不画全宽分隔线。
+ * ============================================================ */
+
+.bzs-stage.is-ocr-split {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.bzs-stage.is-ocr-split > .bzr-pdf {
+  position: relative;
+  inset: auto;
+  flex: 0 0 56%;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+}
+
+/* 分屏里右栏点行会滚到页内任意位置；分页模式的 proximity 吸附会把它拽回页首 */
+.bzs-stage.is-ocr-split .bzr-pdf.is-paged .bzr-pdf-scroll {
+  scroll-snap-type: none;
+}
+
+.bzr-ocr-split {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 44%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--background-primary);
+  border-left: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+.bzr-ocr-split-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.bzr-ocr-split-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.bzr-ocr-split-page {
+  font-variant-numeric: tabular-nums;
+}
+
+.bzr-ocr-split-close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bzr-ocr-split-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bzr-ocr-split-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 0 14px 36px;
+  box-sizing: border-box;
+}
+
+.bzr-ocr-page {
+  position: relative;
+  min-height: 96px;
+  padding: 4px 0 18px;
+  box-sizing: border-box;
+}
+
+.bzr-ocr-page.is-placeholder {
+  min-height: 64px;
+  padding: 4px 0;
+}
+
+.bzr-ocr-page.is-placeholder .bzr-ocr-page-body {
+  display: none;
+}
+
+.bzr-ocr-page-label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0 6px;
+  background: var(--background-primary);
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.bzr-ocr-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bzr-ocr-line {
+  display: block;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.65;
+  text-align: left;
+  white-space: pre-wrap;
+  cursor: pointer;
+}
+
+.bzr-ocr-line:hover,
+.bzr-ocr-line.is-active {
+  background: var(--background-modifier-hover);
+}
+
+.bzr-ocr-line.is-active {
+  box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.bzr-ocr-text {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--text-normal);
+  white-space: pre-wrap;
+}
+
+.bzr-ocr-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.bzr-ocr-rec-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bzr-ocr-rec-btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.bzs-reader.is-mobile .bzs-stage.is-ocr-split {
+  flex-direction: column;
+}
+
+.bzs-reader.is-mobile .bzs-stage.is-ocr-split > .bzr-pdf {
+  flex: 0 0 48%;
+  width: 100%;
+  height: 48%;
+}
+
+.bzs-reader.is-mobile .bzs-stage.is-ocr-split > .bzr-ocr-split {
+  flex: 1 1 52%;
+  width: 100%;
+  height: auto;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}

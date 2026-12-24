@@ -83,6 +83,7 @@ export const COMMANDS: readonly CommandSpec[] = [
   /* 扫描页识别（2026-11-11）：扫描件没有文字层，认过之后划词、搜索、朗读才成立。
      按页 / 按批两条入口——默认不整本跑，视觉识别是按页计费的。 */
   { id: 'pdf-ocr-page', key: 'cmd.pdfOcrPage', reader: 'pdf-ocr-page' },
+  { id: 'pdf-ocr-split', key: 'cmd.pdfOcrSplit', reader: 'pdf-ocr-split' },
   { id: 'pdf-ocr-batch', key: 'cmd.pdfOcrBatch', reader: 'pdf-ocr-batch' },
   { id: 'pdf-ocr-stop', key: 'cmd.pdfOcrStop', reader: 'pdf-ocr-stop' },
   { id: 'pdf-ocr-clear', key: 'cmd.pdfOcrClear', reader: 'pdf-ocr-clear' },

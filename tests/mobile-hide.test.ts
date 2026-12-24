@@ -3,14 +3,13 @@ import { installDomStub } from './helpers/dom-stub';
 import { makeApp, makeReaderView } from './helpers/plugin-harness';
 
 /**
- * 手机上不提供的功能（2026-11-11）：
- *   · 并排对照 —— 屏幕一分为二，每边不到 200px，副卷还没有划词工具条；
- *   · 对照书籍 —— 只服务并排，并排没了它没有去处；
- *   · 朗读 —— 手机浏览器内核没有稳定的语音合成通道，真机上按了不出声；
+ * 手机上不提供的功能（2026-11-11 → 2026-12-22 并排/对照书籍已放开）：
+ *   · 朗读 —— 手机浏览器内核没有稳定的语音合成通道，真机上按了不出声（已放开）；
  *   · 版式里的「栏数」—— 引擎的竖屏规则写死单栏，选双栏等于没选；
  *   · 设置页「快捷键」组 —— 点一行打开的是桌面的快捷键面板，手机没有这一页。
  *
- * 这里钉住的是**入口不出现**：不是把功能删掉，桌面端行为一字不动。
+ * 2026-12-22 起并排对照 / 对照书籍在手机上也提供，阅读区改成上下分屏；
+ * 这里钉住的是其余入口仍按设备收起，以及并排两项不再被隐藏。
  */
 
 const { flags } = vi.hoisted(() => ({ flags: { mobile: false, shell: false } }));
@@ -58,15 +57,15 @@ const settingsHtml = (mobile: boolean): string =>
     mobile,
   });
 
-describe('动作清单：手机上去掉两项', () => {
-  it('清单只含并排对照、对照书籍（朗读已放开）', () => {
-    expect([...MOBILE_HIDDEN_ACTIONS].sort()).toEqual(['para', 'paraBook']);
+describe('动作清单：手机不再收起并排与对照书籍', () => {
+  it('隐藏清单为空（朗读与并排两项手机都放开）', () => {
+    expect([...MOBILE_HIDDEN_ACTIONS].sort()).toEqual([]);
   });
 
-  it('availableActions：手机少两项，朗读与桌面一样在', () => {
+  it('availableActions：手机与桌面一样有并排、对照书籍、朗读', () => {
     const phone = availableActions(true);
-    expect(phone).not.toContain('para');
-    expect(phone).not.toContain('paraBook');
+    expect(phone).toContain('para');
+    expect(phone).toContain('paraBook');
     expect(phone).toContain('tts');
 
     const desk = availableActions(false);
@@ -75,25 +74,21 @@ describe('动作清单：手机上去掉两项', () => {
     expect(desk).toContain('tts');
   });
 
-  it('头栏：手机露出前三颗，折进 ⋮ 的也不含这两项', () => {
+  it('头栏：手机露出前三颗，并排与对照书籍折进 ⋮ 而不是消失', () => {
     const shown = headerActionsFor(true);
     const overflow = headerOverflowFor(true);
-    for (const id of MOBILE_HIDDEN_ACTIONS) {
-      expect(shown, id).not.toContain(id);
-      expect(overflow, id).not.toContain(id);
+    for (const id of ['para', 'paraBook'] as const) {
+      expect(shown).not.toContain(id);
+      expect(overflow, id).toContain(id);
     }
     /* 名额让给还能用的：目录 / 版式 / 搜索之后是书签 */
     expect(overflow[0]).toBe('mark');
   });
 
-  it('用户自己排过序、把并排放到第一位：手机上仍然不出现', () => {
+  it('用户自己排过序、把并排放到第一位：手机上按用户顺序排第一', () => {
     const cfg = { order: ['para', 'tts', 'paraBook', 'mark'], hidden: [] };
     const shown = headerActionsFor(true, cfg);
-    const overflow = headerOverflowFor(true, cfg);
-    for (const id of MOBILE_HIDDEN_ACTIONS) {
-      expect(shown, id).not.toContain(id);
-      expect(overflow, id).not.toContain(id);
-    }
+    expect(shown).toEqual(['para', 'tts', 'paraBook']);
   });
 
   it('桌面端：默认清单与顺序原样', () => {
@@ -114,7 +109,7 @@ describe('动作清单：手机上去掉两项', () => {
   });
 });
 
-describe('阅读页 ⋮ 菜单：手机上也不出现', () => {
+describe('阅读页 ⋮ 菜单：手机上也提供并排与对照书籍', () => {
   /** 菜单替身：只记标题，够判断「有没有这一项」 */
   function menuTitles(view: unknown): string[] {
     const titles: string[] = [];
@@ -140,7 +135,7 @@ describe('阅读页 ⋮ 菜单：手机上也不出现', () => {
     return titles;
   }
 
-  it('手机上菜单里没有并排 / 对照书籍，朗读还在', () => {
+  it('手机上菜单里有并排 / 对照书籍，朗读与目录也在', () => {
     flags.mobile = true;
     const app = makeApp();
     const { view } = makeReaderView(app);
@@ -154,9 +149,8 @@ describe('阅读页 ⋮ 菜单：手机上也不出现', () => {
 
     const titles = menuTitles(view);
     expect(titles.length).toBeGreaterThan(0);
-    for (const banned of ['并排对照', '对照书籍：未选']) {
-      expect(titles, banned).not.toContain(banned);
-    }
+    expect(titles).toContain('并排对照');
+    expect(titles.some((s) => s.startsWith('对照书籍'))).toBe(true);
     /* 朗读 2026-11-13 起手机也有：换成音频播放，不再依赖系统语音内核 */
     expect(titles).toContain('朗读（r）');
     expect(titles).toContain('目录（s）');
@@ -219,12 +213,10 @@ describe('设置页：手机上只收快捷键', () => {
     expect(html).toContain('data-role="license"');
   });
 
-  it('手机：「阅读页图标」里只省略并排两项', () => {
+  it('手机：「阅读页图标」里并排与对照书籍都和桌面一样可排可隐', () => {
     const html = settingsHtml(true);
-    for (const id of MOBILE_HIDDEN_ACTIONS) {
-      expect(html, id).not.toContain(`data-act="headermove" data-k="${id}"`);
-      expect(html, id).not.toContain(`data-act="headertoggle" data-k="${id}"`);
-    }
+    expect(html).toContain('data-act="headermove" data-k="para"');
+    expect(html).toContain('data-act="headermove" data-k="paraBook"');
     expect(html).toContain('data-act="headermove" data-k="toc"');
     expect(html).toContain('data-act="headermove" data-k="tts"');
   });
@@ -277,12 +269,13 @@ describe('手机形态（桌面 force-mobile 验收）也要收起', () => {
     expect(typographyFormHtml()).not.toContain('data-k="columns"');
   });
 
-  it('头栏：并排与对照书籍收起，朗读保留', () => {
+  it('头栏：并排与对照书籍保留，朗读保留，共十二颗', () => {
     flags.shell = true;
     const shown = headerActionsFor(false, null, false, true);
-    expect(shown).not.toContain('para');
+    expect(shown).toContain('para');
+    expect(shown).toContain('paraBook');
     expect(shown).toContain('tts');
-    expect(shown).toHaveLength(10);
+    expect(shown).toHaveLength(12);
     /* 不传第 4 参的老调用点：仍按桌面全套走 */
     expect(headerActionsFor(false, null)).toHaveLength(12);
   });

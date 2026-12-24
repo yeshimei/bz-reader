@@ -115,6 +115,12 @@ export interface PdfOcrUi {
     page: number,
     maxWidth: number,
   ): Promise<{ blob: Blob; rotation: number; width: number; height: number } | null>;
+  /** 当前视口顶部落在哪页、页内位置（0..1）；分屏对照同步锚点 */
+  anchor(): { page: number; top: number } | null;
+  /** 没动画滚到某页页内位置（0..1）；点右侧文字行时定位左图 */
+  scrollTo(page: number, top: number): void;
+  /** 订阅左侧视口滚动；返回取消函数 */
+  onScroll(listener: () => void): () => void;
 }
 
 /** 侧栏 AI 截图用的当前章快照（EPUB 专属；PDF 走画布裁切） */
