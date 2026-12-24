@@ -185,9 +185,8 @@ import { copyRegionCard } from '../shell/region-card';
 import { collectPdfBacklinks, invalidatePdfBacklinks } from '../data/pdf-backlink';
 import { epubBacklinkHits } from '../data/epub-backlink';
 import { dispatchAction, requireCap, autoMarkCurrentSelection } from '../shell/actions';
-import { clearBaseHighlights, setBaseHighlights } from '../shell/base-highlights';
-import { esc } from '../shell/render/html';
-import type { BaseHighlightActionError } from '../data/base-highlight';
+import { clearBaseHighlights, nativeHighlightBarHtml, setBaseHighlights } from '../shell/base-highlights';
+import type { BaseHighlightActionError, BaseNativeHighlightItem } from '../data/base-highlight';
 import { shouldAutoMarkOnSelect, shouldAutoMarkRegion, type AutoMarkGate } from '../shell/auto-mark';
 import type { AiShotCapture } from '../shell/ai-context';
 
@@ -2865,7 +2864,7 @@ export class ReaderView extends ItemView {
     return resumeStartAnchor(p, blocks, chapter, ctx) ?? undefined;
   }
 
-  private handleNativeHighlights(entries: readonly import('../data/base-highlight').BaseNativeHighlightItem[]): void {
+  private handleNativeHighlights(entries: readonly BaseNativeHighlightItem[]): void {
     const id = this.book?.id;
     if (!id) return;
     setBaseHighlights(id, entries);
@@ -2877,14 +2876,7 @@ export class ReaderView extends ItemView {
     if (!root) return;
     this.hideSelbar();
     const bar = el('div', 'bzs-selbar is-native');
-    setHtml(
-      bar,
-      `<div class="bzs-tb" role="toolbar"><button type="button" class="bzs-sbtn" data-act="basehlcopy" data-text="${esc(
-        info.text,
-      )}">${esc(t('base.highlight.copy'))}</button><button type="button" class="bzs-sbtn danger" data-act="basehldel" data-path="${esc(
-        info.path,
-      )}" data-start="${info.sourceStart}" data-end="${info.sourceEnd}">${esc(t('base.highlight.delete'))}</button></div>`,
-    );
+    setHtml(bar, nativeHighlightBarHtml(info));
     bar.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -5458,13 +5450,14 @@ export class ReaderView extends ItemView {
    * 点一次色点，要换范围就重新拖选。
    */
   private autoMarkOnRelease(info: SelectionInfo): void {
-    if (isMobileShell()) return;
+    const isBase = this.host.isBase;
+    if (isMobileShell() && !isBase) return;
     if (!shellPrefs().autoMark) return;
     const book = this.book;
     if (!book) return;
     const gate: AutoMarkGate = {
       enabled: true,
-      mobile: false,
+      mobile: isBase ? false : isMobileShell(),
       hasText: !!info.text.trim(),
       isRegion: !!info.region,
       alreadyMarked: this.host.isBase
@@ -5474,7 +5467,7 @@ export class ReaderView extends ItemView {
     };
     const ok = gate.isRegion ? shouldAutoMarkRegion(gate) : shouldAutoMarkOnSelect(gate);
     if (!ok) return;
-    if (this.host.isBase) {
+    if (isBase) {
       void this.toggleBaseHighlight('add');
       return;
     }
