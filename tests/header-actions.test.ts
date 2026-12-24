@@ -245,12 +245,14 @@ describe('headerActionsFor：排序、隐藏与移动端上限', () => {
     expect(headerOverflowFor(false, c)).toContain('type');
   });
 
-  it('移动端第四颗起进 ⋮（并排 / 对照书籍不进；朗读 2026-11-13 起保留）', () => {
-    /* 手机上并排与对照书籍不出现，⋮ 里也不留——留一条点了没反应的条目
-       比没有更糟。朗读换成音频播放后手机可用，不再收。 */
+  it('移动端第四颗起进 ⋮（并排 / 对照书籍 / 朗读都在，手机改用上下分屏）', () => {
+    /* 2026-12-22 起手机不再收起并排与对照书籍：入口与桌面一致，
+       只是阅读区改成上下分屏。 */
     expect(headerOverflowFor(true, cfg())).toEqual([
       'mark',
       'history',
+      'para',
+      'paraBook',
       'tts',
       'bookmap',
       'guide',

@@ -30,8 +30,8 @@ export interface OcrBarInput {
   /** 这本书已经认过几页 / 共几页；给了才显示「已认 12/278」 */
   recognized?: number;
   totalPages?: number;
-  /** 这次走的通道：本地服务 / DeepSeek 看图。只在运行态标出来 */
-  engine?: 'http' | 'deepseek';
+  /** 这次走的通道：内置本地 / 外部 OCR 服务 / DeepSeek 看图。只在运行态标出来 */
+  engine?: 'local' | 'http' | 'deepseek';
   /** 失败原因（长文本），只进 title，条上仍说短句 */
   why?: string;
 }
@@ -177,7 +177,8 @@ function isBad(s: OcrBarStage): boolean {
   return s.kind === 'page-failed' || (s.kind === 'batch' && s.failed.length > 0);
 }
 
-function engineLabel(engine: 'http' | 'deepseek'): string {
+function engineLabel(engine: 'local' | 'http' | 'deepseek'): string {
+  if (engine === 'local') return t('pdf.ocrBar.engine.local');
   return engine === 'http' ? t('pdf.ocrBar.engine.http') : t('pdf.ocrBar.engine.deepseek');
 }
 

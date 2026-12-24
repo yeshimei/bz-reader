@@ -180,6 +180,7 @@ import { DEFAULT_CLIP_SCOPE, type ClipScope } from '../data/clip-epub/scope';
 import { getShellSource, shellPrefs, shellSettings } from '../shell/source';
 import { OCR_BATCH, PdfOcrRunner, ocrRedoNeedsConfirm, ocrScopeStats, type OcrScopeStats, type PdfOcrHostLike } from '../shell/pdf-ocr';
 import { pdfOcrEngineOf } from '../data/settings';
+import { OcrSplitView } from './ocr-split';
 import { copyRegionCard } from '../shell/region-card';
 import { collectPdfBacklinks, invalidatePdfBacklinks } from '../data/pdf-backlink';
 import { epubBacklinkHits } from '../data/epub-backlink';
@@ -218,6 +219,7 @@ export type ReaderCommand =
   | 'pdf-copy-link'
   | 'pdf-export-page'
   | 'pdf-ocr-page'
+  | 'pdf-ocr-split'
   | 'pdf-ocr-batch'
   | 'pdf-ocr-stop'
   | 'pdf-ocr-clear'
@@ -691,6 +693,8 @@ export class ReaderView extends ItemView {
   private ocrBarTimer: number | null = null;
   /** 上一次单页识别没成的页：条子上「重试这一页」要用 */
   private ocrFailedPage = 0;
+  /** OCR 文字分屏对照（左图右文 / 手机上下）；没开就是 null */
+  private ocrSplit: OcrSplitView | null = null;
 
   constructor(leaf: WorkspaceLeaf, api: ReaderHostApi) {
     super(leaf);
@@ -741,8 +745,14 @@ export class ReaderView extends ItemView {
       isScanned: host.isScanned === true,
       ocrOf: (page) => ui.of(page),
       ocrStats: () => ui.stats(),
-      applyOcr: (pages) => ui.apply(pages),
-      applyOcrPage: (page, ocr) => ui.applyPage(page, ocr),
+      applyOcr: (pages) => {
+        ui.apply(pages);
+        this.ocrSplit?.refreshAll();
+      },
+      applyOcrPage: (page, ocr) => {
+        ui.applyPage(page, ocr);
+        this.ocrSplit?.refreshPage(page);
+      },
       textOfPage: (page) => ui.pageText(page),
     };
   }
@@ -757,7 +767,7 @@ export class ReaderView extends ItemView {
    */
   recognizePageAt(page: number, bookId?: string): void {
     if (bookId && this.book?.id !== bookId) return;
-    this.recognizePage(page);
+    void this.recognizePage(page);
   }
 
   /* ── 底部识别控制条 ──
@@ -859,9 +869,9 @@ export class ReaderView extends ItemView {
     } else if (act === 'ocrclose') {
       this.hideOcrBar();
     } else if (act === 'ocrretry') {
-      if (stage?.kind === 'page-failed') this.recognizePage(stage.page);
+      if (stage?.kind === 'page-failed') void this.recognizePage(stage.page);
       else if (stage?.kind === 'batch') this.retryOcrFailed();
-      else if (this.ocrFailedPage) this.recognizePage(this.ocrFailedPage);
+      else if (this.ocrFailedPage) void this.recognizePage(this.ocrFailedPage);
     }
   }
 
@@ -880,7 +890,7 @@ export class ReaderView extends ItemView {
   }
 
   /** 认指定的一页（内部的实现）。入口散在六处，确认与能力位都收在这里 */
-  private recognizePage(page = this.currentPageNumber()): void {
+  private async recognizePage(page = this.currentPageNumber()): Promise<void> {
     if (!this.host.isPdf) {
       notify(t('notice.pdf.ocrOnly'), 'info');
       return;
@@ -894,42 +904,40 @@ export class ReaderView extends ItemView {
     }
     const target = Math.max(1, Math.floor(Number(page) || 1));
     /* 这一页认过：再点就是覆盖 + 再发一次按页计费的请求，先问一句。
-       没认过的页照旧点一下就认，不打扰。保持同步签名，六个调用点不用改。 */
+       没认过的页照旧点一下就认，不打扰。 */
     if (ocrRedoNeedsConfirm(this.ocr.recognized(), target)) {
-      void this.askModalText(
+      const ok = await this.askModalText(
         t('pdf.ocrRedo.title'),
         t('pdf.ocrRedo.body', { n: String(target) }),
         t('pdf.ocrRedo.ok'),
-      ).then((ok) => {
-        if (ok && !this.closed) this.doRecognizePage(target);
-      });
+      );
+      if (ok && !this.closed) await this.doRecognizePage(target);
       return;
     }
-    this.doRecognizePage(target);
+    await this.doRecognizePage(target);
   }
 
-  private doRecognizePage(target: number): void {
+  private async doRecognizePage(target: number): Promise<void> {
     /* 等确认的这几秒里可能又开了一批 */
     if (this.ocr.getState().running) {
       notify(t('notice.pdf.ocrBusy'), 'info');
       return;
     }
     this.showOcrBar({ kind: 'running', page: target, done: 0, total: 1 });
-    void this.ocr.runPage(target).then((ok) => {
-      if (!ok) {
-        const why = this.ocr.getState().error;
-        this.ocrFailedPage = target;
-        this.showOcrBar({ kind: 'page-failed', page: target }, why);
-        /* 条上只说「没认出来」：地址写错、密钥失效、CORS 被拦这些原因
-           放不下，单独弹一条，否则用户只知道失败、不知道该改哪儿 */
-        if (why) notify(t('notice.pdf.ocrFailed', { why }), 'error');
-        return;
-      }
-      this.ocrFailedPage = 0;
-      const ocr = this.ocrHost()?.ocrOf(target);
-      const empty = !ocr || ocr.empty === true || (!ocr.lines.length && !String(ocr.text ?? '').trim());
-      this.showOcrBar({ kind: 'page', page: target, layout: ocr?.layout === true, empty });
-    });
+    const ok = await this.ocr.runPage(target);
+    if (!ok) {
+      const why = this.ocr.getState().error;
+      this.ocrFailedPage = target;
+      this.showOcrBar({ kind: 'page-failed', page: target }, why);
+      /* 条上只说「没认出来」：地址写错、密钥失效、CORS 被拦这些原因
+         放不下，单独弹一条，否则用户只知道失败、不知道该改哪儿 */
+      if (why) notify(t('notice.pdf.ocrFailed', { why }), 'error');
+      return;
+    }
+    this.ocrFailedPage = 0;
+    const ocr = this.ocrHost()?.ocrOf(target);
+    const empty = !ocr || ocr.empty === true || (!ocr.lines.length && !String(ocr.text ?? '').trim());
+    this.showOcrBar({ kind: 'page', page: target, layout: ocr?.layout === true, empty });
   }
 
   /** 从当前页起认一批：读到哪儿认到哪儿，不默认整本烧钱 */
@@ -1063,9 +1071,70 @@ export class ReaderView extends ItemView {
           .onClick(() => this.retryOcrFailed()),
       );
     }
+    menu.addSeparator();
+    menu.addItem((item) =>
+      item
+        .setTitle(t('pdf.ocrSplit.menu'))
+        .setIcon('columns-2')
+        .setChecked(!!this.ocrSplit)
+        .onClick(() => this.toggleOcrSplit()),
+    );
     if (ev) menu.showAtMouseEvent(ev);
     /* 命令面板 / 快捷键没有鼠标位置：贴右上角弹，和头栏那颗按钮同一侧 */
     else menu.showAtPosition({ x: window.innerWidth - 220, y: 64 });
+  }
+
+  /* ─────────────────── OCR 分屏对照 ─────────────────── */
+
+  /** 开 / 关 OCR 文字分屏对照：左图右文（桌面）或上图下文（手机） */
+  private toggleOcrSplit(): void {
+    if (this.parallelOpening) return;
+    if (this.ocrSplit) {
+      this.closeOcrSplit();
+      return;
+    }
+    if (this.parallelOn) {
+      /* 与并排对照互斥：先收副卷再开文字分屏，三栏挤在一起没法看 */
+      void this.closeParallel().then(() => {
+        if (!this.closed && !this.ocrSplit && !this.parallelOn && !this.parallelOpening && this.host.isPdf) {
+          this.openOcrSplit();
+        }
+      });
+      return;
+    }
+    this.openOcrSplit();
+  }
+
+  private openOcrSplit(): void {
+    if (!this.host.isPdf) {
+      notify(t('notice.pdf.ocrOnly'), 'info');
+      return;
+    }
+    const ui = this.host.ocrUi;
+    const stage = this.stage;
+    if (!ui || !stage) return;
+    const total = Math.max(1, ui.stats().total || 1);
+    stage.classList.add('is-ocr-split');
+    this.rootEl?.classList.add('has-ocr-split');
+    this.ocrSplit = new OcrSplitView({
+      stage,
+      totalPages: total,
+      anchor: () => this.host.ocrUi?.anchor() ?? null,
+      scrollTo: (page, top) => this.host.ocrUi?.scrollTo(page, top),
+      watchScroll: (cb) => this.host.ocrUi?.onScroll(cb) ?? (() => undefined),
+      ocrOf: (page) => this.host.ocrUi?.of(page) ?? null,
+      rotation: () => this.host.pdfUi?.rotation() ?? 0,
+      onRecognize: (page) => this.recognizePage(page),
+      onClose: () => this.closeOcrSplit(),
+    });
+  }
+
+  /** 关分屏对照：撤掉右侧文字面板与舞台分栏类（换书 / 关书也会调） */
+  private closeOcrSplit(): void {
+    this.ocrSplit?.destroy();
+    this.ocrSplit = null;
+    this.stage?.classList.remove('is-ocr-split');
+    this.rootEl?.classList.remove('has-ocr-split');
   }
 
   /** 当前页号（PDF 的 pageKey 就是 `pdf:<页>`；取不到按 1） */
@@ -1356,6 +1425,7 @@ export class ReaderView extends ItemView {
     /* 副卷收尾失败不能把 settle 卡住（A-29）：这一段会话的阅读时长与
        打卡只在 settle 里结算，early-return 等于把它们丢掉。 */
     await this.closeParallel().catch(() => undefined);
+    this.closeOcrSplit();
     await this.settle();
     this.contentEl.empty();
     /* 页码元素跟着 contentEl 一起没了：引用要清掉，免得下次开书
@@ -2137,7 +2207,11 @@ export class ReaderView extends ItemView {
        不再弹「只有 PDF 需要识别文字」。 */
     if (kind.startsWith('pdf-ocr-') && !this.host.isPdf) return;
     if (kind === 'pdf-ocr-page') {
-      this.recognizePage();
+      void this.recognizePage();
+      return;
+    }
+    if (kind === 'pdf-ocr-split') {
+      this.toggleOcrSplit();
       return;
     }
     if (kind === 'pdf-ocr-batch') {
@@ -2415,6 +2489,7 @@ export class ReaderView extends ItemView {
        （双击、头栏与命令面板同时来）会建出第二个副卷：第一个的 host2 被
        覆盖，iframe 与监听全漏，界面上还会并排出现两本书。 */
     if (this.parallelOpening) return;
+    this.closeOcrSplit();
     const book = this.book;
     const pages = this.pagesEl;
     if (!book || !pages) return;
@@ -2445,9 +2520,9 @@ export class ReaderView extends ItemView {
       await host2.mount(inner, other.fileRef.vaultPath, {
         prefs: this.prefs,
         onTap: (zone) => {
-          /* 副卷与主栏同一条规矩：桌面点正文默认不翻页，只有设置里开了才翻。
-             副卷只在桌面出现，所以这里不判手机。 */
-          if (!this.prefs.desktopTapTurn) return;
+          /* 副卷与主栏同一条规矩：桌面点正文默认不翻页，只有设置里开了才翻；
+             手机端与主栏一样支持点按上下分区翻页。 */
+          if (!isMobileShell() && !this.prefs.desktopTapTurn) return;
           void (zone === 'prev' ? host2.prev() : host2.next());
         },
         onTurn: (dir) => {
@@ -2489,6 +2564,7 @@ export class ReaderView extends ItemView {
   }
 
   private async closeParallel(): Promise<void> {
+    this.closeOcrSplit();
     this.parallelOn = false;
     const host2 = this.host2;
     this.host2 = null;
@@ -5608,6 +5684,7 @@ export class ReaderView extends ItemView {
     const wantKind = book.fileRef.format === 'pdf' ? 'pdf'
       : book.fileRef.format === 'cbz' ? 'manga' : 'book';
     const curKind = this.host.isPdf ? 'pdf' : this.host.isManga ? 'manga' : 'book';
+    this.closeOcrSplit();
     if (wantKind !== curKind) {
       await this.host.destroy();
       this.host = createEngine(book.fileRef.format, this.api.app);
@@ -5711,7 +5788,9 @@ export class ReaderView extends ItemView {
         /* 点文件自带批注 → 就地弹卡 */
         onPdfFileAnnotTap: (info) => this.showFileAnnot(info),
         /* 排版面板里的「识别本页」（扫描件）：识别编排在壳层 */
-        onPdfOcr: (page) => this.recognizePage(page),
+        onPdfOcr: (page) => {
+          void this.recognizePage(page);
+        },
         /* 跳转历史条数变了：头栏那颗「回到上一处」跟着亮 / 灰。三个引擎都报 */
         onHistoryChange: (count) =>
           this.headerEls.get('history')?.classList.toggle('is-off', count === 0),

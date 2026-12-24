@@ -21,6 +21,8 @@ import { rotateNormRect } from '../engine/pdf/locator';
 import { t } from '../i18n';
 import type { ReaderSettings } from '../data/settings';
 import { pdfOcrEngineOf, pdfOcrReady } from '../data/settings';
+import { localOcrDir, refreshLocalOcrStatus } from '../data/local-ocr';
+import { recognizeLocalBlob } from './local-ocr';
 
 /** 一批认多少页 */
 export const OCR_BATCH = 20;
@@ -323,9 +325,17 @@ export class PdfOcrRunner {
     }
     const settings = this.deps.settings();
     const engine = pdfOcrEngineOf(settings);
+    /* 内置引擎看的是数据目录里那四个文件：每次识别前现查一次，用户刚把
+       文件拷进去或刚下完，不用重开插件就能用 */
+    if (engine === 'local') await refreshLocalOcrStatus(this.deps.app);
     /* 配置没齐时先给一句「去哪填」，不要把空请求发出去再让接口报 401 */
     if (!pdfOcrReady(settings)) {
-      const message = engine === 'http' ? t('notice.pdf.ocrNoUrl') : t('notice.pdf.ocrNoKey');
+      const message =
+        engine === 'local'
+          ? t('notice.pdf.ocrLocalMissing', { dir: localOcrDir() })
+          : engine === 'http'
+            ? t('notice.pdf.ocrNoUrl')
+            : t('notice.pdf.ocrNoKey');
       this.setState({ ...this.state, error: message });
       this.deps.notify?.(message, 'info');
       return false;
@@ -336,7 +346,10 @@ export class PdfOcrRunner {
       if (!shot?.blob) throw new Error(t('notice.pdf.ocrNoImage'));
       const blob = shot.blob;
       let ocr: OcrPage;
-      if (engine === 'http') {
+      if (engine === 'local') {
+        const parsed = await recognizeLocalBlob(this.deps.app, blob, { signal });
+        ocr = unrotateOcrPage(toOcrPage(parsed, 'local', 'ppocr-v4'), shot.rotation);
+      } else if (engine === 'http') {
         const mime = mimeOf(blob);
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const parsed = await recognizeViaHttp({

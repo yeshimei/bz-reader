@@ -40,7 +40,7 @@ export interface OcrFile {
   updatedAt: number;
 }
 
-const ENGINES: ReadonlySet<string> = new Set(['deepseek', 'vision', 'http', 'manual']);
+const ENGINES: ReadonlySet<string> = new Set(['deepseek', 'vision', 'http', 'local', 'manual']);
 
 /** 外来的 JSON 只认字符串与有限数字：别的类型一律当空（对象会变成 `[object Object]`） */
 function str(value: unknown): string {

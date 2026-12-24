@@ -317,19 +317,13 @@ export function isMangaHiddenAction(id: HeaderActionId): boolean {
 }
 
 /**
- * 手机上不提供的动作（2026-11-11，2026-11-13 朗读已放开）。
+ * 手机上不提供的动作（2026-11-11 → 2026-12-22 已清空）。
  *
- * 和 PDF 那三颗同一个道理：只有一个包，所以不做构建裁剪，运行时按设备收起。
- *   · 并排对照 —— 屏幕一分为二，每边不到 200px，副卷还没有划词工具条；
- *   · 对照书籍 —— 只服务并排，并排没了它没有去处。
- *
- * 朗读不再收在这里：换成 DeepSeek / 系统语音的音频播放后，手机比原来的
- * speechSynthesis 稳，入口该和桌面一样有。
- *
- * 收在入口层而不是删功能：桌面端一颗不少，排序偏好里留着它们的位置，
- * 换回电脑原位复现。
+ * 并排对照 / 对照书籍已放开到手机：手机上改成上下分屏（上图下文），
+ * 不再强制隐藏入口。保留这个清单与 isMobileHiddenAction 是为了头栏排序 /
+ * 设置页显隐的调用口径不崩，后续再收动作往这里加即可。
  */
-export const MOBILE_HIDDEN_ACTIONS: readonly HeaderActionId[] = ['para', 'paraBook'];
+export const MOBILE_HIDDEN_ACTIONS: readonly HeaderActionId[] = [];
 
 export function isMobileHiddenAction(id: HeaderActionId): boolean {
   return MOBILE_HIDDEN_ACTIONS.includes(id);
