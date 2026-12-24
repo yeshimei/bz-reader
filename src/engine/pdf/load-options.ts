@@ -30,14 +30,23 @@ export interface PdfLoadOptions {
   isImageDecoderSupported: boolean;
 }
 
+export interface PdfLoadOptionsInput {
+  /**
+   * 是否启用浏览器原生图像解码（OffscreenCanvas / ImageDecoder）。
+   *
+   * 默认开：桌面端真 Worker 下已真机验证过，RGB / 灰度 JPEG 页由 Chromium
+   * 原生解码（比纯 JS 快数倍），画面与关闭时逐像素一致；CMYK 4 分量 JPEG
+   * 会被 pdf.js 自己的保护逻辑挡回 JS 解码（Chromium 原生解码对这类扫描页
+   * 会出全黑，不能放过去）。移动端与退回主线程假 Worker 时传 false 保守处理。
+   */
+  nativeDecode?: boolean;
+}
+
 /**
  * `getDocument` 的资源与安全参数。纯函数，单测直接断言路径。
- *
- * 两个 canvas 开关保持关闭：Obsidian 的 Electron 里 OffscreenCanvas 与
- * ImageDecoder 行为不保证，失败时整页 render 会直接 reject。ImageDecoder
- * 在 Chromium 下本来默认也是关的。
  */
-export function pdfLoadOptions(): PdfLoadOptions {
+export function pdfLoadOptions(input: PdfLoadOptionsInput = {}): PdfLoadOptions {
+  const nativeDecode = input.nativeDecode !== false;
   return {
     cMapUrl: `${PDF_ASSET_ROOT}cmaps/`,
     cMapPacked: true,
@@ -46,7 +55,32 @@ export function pdfLoadOptions(): PdfLoadOptions {
     iccUrl: `${PDF_ASSET_ROOT}iccs/`,
     isEvalSupported: false,
     useSystemFonts: true,
-    isOffscreenCanvasSupported: false,
-    isImageDecoderSupported: false,
+    isOffscreenCanvasSupported: nativeDecode,
+    isImageDecoderSupported: nativeDecode,
+  };
+}
+
+/**
+ * 把四条资源路径解析成绝对 URL（纯函数）。
+ *
+ * 真 Worker 的脚本来自 `blob:app://obsidian.md/<uuid>`：Worker 里 `fetch`
+ * 相对路径（`/lib/pdfjs/...`）会直接 `Failed to parse URL`，CMap / 标准字体 /
+ * wasm / ICC 全部加载失败。主线程走相对路径没问题，所以只在真 Worker 模式下
+ * 用这份绝对化后的参数。
+ */
+export function resolvePdfAssetUrls(opts: PdfLoadOptions, baseHref: string): PdfLoadOptions {
+  const abs = (url: string): string => {
+    try {
+      return new URL(url, baseHref).href;
+    } catch {
+      return url;
+    }
+  };
+  return {
+    ...opts,
+    cMapUrl: abs(opts.cMapUrl),
+    standardFontDataUrl: abs(opts.standardFontDataUrl),
+    wasmUrl: abs(opts.wasmUrl),
+    iccUrl: abs(opts.iccUrl),
   };
 }

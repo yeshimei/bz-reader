@@ -16,7 +16,8 @@ import { Platform } from 'obsidian';
 import { t } from '../../i18n';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfjs } from './pdfjs';
-import { pdfLoadOptions } from './load-options';
+import { pdfLoadOptions, resolvePdfAssetUrls } from './load-options';
+import { createPdfWorker, installFakePdfWorker, type PdfWorkerHost } from './pdf-worker';
 import { pagesToEvict } from './page-cache';
 import { mapPdfOutline, synthPdfToc, type PdfTocItem } from './outline';
 import { rotateNormRect } from './locator';
@@ -92,28 +93,49 @@ export class PdfDocument {
   private metaCache: PdfDocMeta | null = null;
   private destroyed = false;
 
-  private constructor(private readonly pdf: PDFDocumentProxy) {
+  private constructor(
+    private readonly pdf: PDFDocumentProxy,
+    /** 真 Worker 句柄：销毁文档时一并终止；假 Worker / 测试构造时为 null */
+    private readonly workerHandle: PdfWorkerHost | null = null,
+  ) {
     this.numPages = pdf.numPages;
   }
 
   static async load(data: Uint8Array): Promise<PdfDocument> {
     const lib = await loadPdfjs();
+    /* 桌面端优先真 Worker：解码挪出主线程，滚动加载新页不再冻住 UI。
+       建不起来（移动端 CSP / 旧内核 / 构造异常）退回主线程假 Worker——老路径最稳。 */
+    const handle = createPdfWorker(lib);
+    if (!handle) {
+      /* 假 Worker 加载失败也不在这里拦：真正的报错交给 getDocument，按打开失败文案走 */
+      await installFakePdfWorker().catch(() => undefined);
+    }
+    const baseOptions = pdfLoadOptions({ nativeDecode: !!handle });
+    /* 真 Worker 的脚本在 blob: URL 下，相对资源路径会 Failed to parse URL，
+       四条资源路径必须换成绝对 URL；假 Worker 在主线程跑，相对路径照旧。 */
+    const loadOptions =
+      handle && typeof location !== 'undefined'
+        ? resolvePdfAssetUrls(baseOptions, location.href)
+        : baseOptions;
     /* data 会被 pdf.js 接管（可能 transfer 走）：调用方给完就别再用这块内存。
        反过来，调用方也别再额外复制一份——一本 300 MB 的扫描件复制一次就是
        多占 300 MB，手机端正好卡在内存红线上。 */
-    const task = lib.getDocument({
-      data,
-      ...pdfLoadOptions(),
-      /* Obsidian 的 Electron 里 OffscreenCanvas 与 WebCodecs 的 ImageDecoder
-         都存在但行为不保证（CSP / GPU 黑名单 / 权限域）。pdf.js 默认会优先
-         走它们，失败时整页 render 直接 reject。这里强制退回普通 canvas +
-         createImageBitmap，这是 Chromium 里最老、最稳的一条路。
-         （两个开关在 pdfLoadOptions() 里统一给，单测可直接断言。） */
-      /* 字体 / CMap / wasm / ICC 都走宿主资源路径（见 load-options.ts）：
-         商城安装只下发三件套，插件目录放不下这几 MB 的映射与解码器；
-         Obsidian 自己 viewer 用的就是同一组 /lib/pdfjs/ 路径。 */
-    });
+    let task: ReturnType<typeof lib.getDocument>;
+    try {
+      task = lib.getDocument({
+        data,
+        ...loadOptions,
+        ...(handle ? { worker: handle.worker } : {}),
+        /* 字体 / CMap / wasm / ICC 都走宿主资源路径（见 load-options.ts）：
+           商城安装只下发三件套，插件目录放不下这几 MB 的映射与解码器；
+           Obsidian 自己 viewer 用的就是同一组 /lib/pdfjs/ 路径。 */
+      } as unknown as Parameters<typeof lib.getDocument>[0]);
+    } catch (err) {
+      handle?.terminate();
+      throw err;
+    }
     const pdf = await task.promise.catch((err: unknown) => {
+      handle?.terminate();
       /* 加密 PDF 与坏文件在这里各给一句人话：pdf.js 抛的是 PasswordException /
          InvalidPDFException，把原始报错直接丢到失败页上，用户看到的是
          「No password given」这种英文栈信息。 */
@@ -122,7 +144,7 @@ export class PdfDocument {
       if (name === 'InvalidPDFException') throw new Error(t('pdf.err.broken'));
       throw err;
     });
-    return new PdfDocument(pdf);
+    return new PdfDocument(pdf, handle);
   }
 
   private async page(page: number): Promise<import('pdfjs-dist').PDFPageProxy> {
@@ -669,6 +691,12 @@ export class PdfDocument {
       await this.pdf.destroy();
     } catch {
       /* 已经销毁过就算了 */
+    }
+    /* 真 Worker 线程与 blob URL 要跟着文档一起收掉，不然每开一本书漏一条线程 */
+    try {
+      this.workerHandle?.terminate();
+    } catch {
+      /* 已终止 */
     }
   }
 }

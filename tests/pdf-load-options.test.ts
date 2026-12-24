@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfLoadOptions } from '../src/engine/pdf/load-options';
+import { pdfLoadOptions, resolvePdfAssetUrls } from '../src/engine/pdf/load-options';
 
 /**
  * PDF 字体/图像资源路径。
@@ -19,10 +19,34 @@ describe('pdf 加载参数：宿主资源', () => {
     expect(opts.cMapPacked).toBe(true);
   });
 
-  it('保持现有的安全开关', () => {
+  it('保持现有的安全开关，桌面端默认开原生解码', () => {
     expect(opts.isEvalSupported).toBe(false);
     expect(opts.useSystemFonts).toBe(true);
-    expect(opts.isOffscreenCanvasSupported).toBe(false);
-    expect(opts.isImageDecoderSupported).toBe(false);
+    expect(opts.isOffscreenCanvasSupported).toBe(true);
+    expect(opts.isImageDecoderSupported).toBe(true);
+  });
+
+  it('nativeDecode=false 时关闭 OffscreenCanvas / ImageDecoder（移动端与假 Worker）', () => {
+    const off = pdfLoadOptions({ nativeDecode: false });
+    expect(off.isOffscreenCanvasSupported).toBe(false);
+    expect(off.isImageDecoderSupported).toBe(false);
+    /* 其余参数不变 */
+    expect(off.cMapUrl).toBe(opts.cMapUrl);
+  });
+
+  it('resolvePdfAssetUrls 把四条路径解析成绝对 URL（真 Worker 里相对路径 fetch 会失败）', () => {
+    const abs = resolvePdfAssetUrls(opts, 'app://obsidian.md/index.html');
+    expect(abs.cMapUrl).toBe('app://obsidian.md/lib/pdfjs/cmaps/');
+    expect(abs.standardFontDataUrl).toBe('app://obsidian.md/lib/pdfjs/standard_fonts/');
+    expect(abs.wasmUrl).toBe('app://obsidian.md/lib/pdfjs/wasm/');
+    expect(abs.iccUrl).toBe('app://obsidian.md/lib/pdfjs/iccs/');
+    expect(abs.cMapPacked).toBe(true);
+    expect(abs.isEvalSupported).toBe(false);
+    expect(abs.isImageDecoderSupported).toBe(opts.isImageDecoderSupported);
+  });
+
+  it('resolvePdfAssetUrls 遇到非法 base 时原样返回', () => {
+    const bad = resolvePdfAssetUrls(opts, 'not a url');
+    expect(bad.cMapUrl).toBe('/lib/pdfjs/cmaps/');
   });
 });

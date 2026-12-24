@@ -1,5 +1,6 @@
 import esbuild from "esbuild";
 import fs from "fs";
+import { createRequire } from "module";
 import path from "path";
 import { cssProblems } from "./scripts/css-balance.mjs";
 
@@ -222,6 +223,40 @@ function buildStyles() {
 
 const contexts = [];
 
+/**
+ * `?raw` 文本内联（与 Vite 的 `?raw` 同义）。
+ *
+ * esbuild 原生不支持查询串后缀：PDF 的 worker 源码要靠
+ * `import src from 'pdfjs-dist/build/pdf.worker.min.mjs?raw'` 打进 main.js
+ * （社区商店只下发三件套，不能带额外脚本文件；运行时用它拼 blob Worker）。
+ */
+const rawTextPlugin = {
+  name: "raw-text",
+  setup(build) {
+    const requireFromRoot = createRequire(path.join(ROOT, "package.json"));
+    build.onResolve({ filter: /\?raw$/ }, (args) => {
+      const clean = args.path.replace(/\?raw$/, "");
+      /* 裸包名（如 pdfjs-dist/build/pdf.worker.min.mjs?raw）要按 node_modules
+         解析，不能直接拼 ROOT——worktree 的 node_modules 是指向主仓的 junction */
+      if (!path.isAbsolute(clean)) {
+        try {
+          return { path: requireFromRoot.resolve(clean), namespace: "raw-text" };
+        } catch {
+          /* 不是包名就按仓内相对路径找 */
+        }
+      }
+      return {
+        path: path.isAbsolute(clean) ? clean : path.join(ROOT, clean),
+        namespace: "raw-text",
+      };
+    });
+    build.onLoad({ filter: /.*/, namespace: "raw-text" }, (args) => ({
+      contents: fs.readFileSync(args.path, "utf8"),
+      loader: "text",
+    }));
+  },
+};
+
 for (const target of TARGETS) {
   const outDir = path.join(DIST, target);
   fs.mkdirSync(outDir, { recursive: true });
@@ -232,6 +267,7 @@ for (const target of TARGETS) {
        这一处不钉就等于要求必须在仓库根跑。 */
     entryPoints: [path.join(ROOT, "src/entry", `${target}.ts`)],
     bundle: true,
+    plugins: [rawTextPlugin],
     external: ["obsidian", "electron", "@codemirror/*", "os", "node:fs", "node:path"],
     format: "cjs",
     // foliate 的 mobi loader 用 BigInt 字面量，es2018 编不过；Obsidian 跑在近两年的

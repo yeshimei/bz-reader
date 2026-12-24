@@ -29,6 +29,7 @@ import { anchoredBelowRightIn } from '../../shell/anchored-style';
 import { offsetsStale, pageAtRow, pdfRowGroups, turnPage } from './layout';
 import { visiblePageAnchor } from './ocr-split-sync';
 import { keepForTrim } from './page-cache';
+import { SmallImageCache } from './small-cache';
 import { pageLabelText } from './pagelabels';
 import { mergeRects, nearestHostRow, previewFrameSettled } from './rects';
 import { endpointToCharOffset, findQuoteAt, sameText, textAtOffset } from './char-offset';
@@ -171,14 +172,18 @@ const SIDE_PAD = 12;
 const PRELOAD = 1;
 /** 最多同时保留几张已渲染的页 */
 const KEEP_ALIVE = 6;
-/** 同时进行几个渲染任务：主线程解析，2 个已经够快，再多只会互相拖慢 */
+/** 同时进行几个渲染任务：桌面真 Worker 下解码在独立线程，2 个让当前页与近邻衔接 */
 const MAX_PARALLEL = 2;
 /** 单页渲染上限。坏图会让 promise 永不 resolve，不能让它占死渲染槽位 */
 const RENDER_TIMEOUT_MS = 45_000;
 const RELOCATE_MS = 120;
 const SELECTION_MS = 160;
-/** 滚动停下多久之后重新确认一次当前页（scroll-snap 吸附要等它稳定） */
-const SCROLL_SETTLE_MS = 140;
+/** 滚动停下多久之后才算「停稳」（确认当前页、开始解码新页） */
+const SCROLL_SETTLE_MS = 180;
+/** 小图 LRU 保留的页数：扫描页一张 JPEG 约几十到几百 KB，12 页约几 MB */
+const CACHE_ENTRIES = 12;
+/** 小图压缩质量：屏上显示够清楚，体积又小 */
+const CACHE_JPEG_QUALITY = 0.82;
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
@@ -236,9 +241,14 @@ export class PdfView {
   private active = 0;
   /** 开书 / 跳页 / 缩放时要先单独画完的那一页（画完即放行邻居） */
   private priorityPage: number | null = null;
-  /** 画布还挂着（rendered 里）但解码图已经还掉的页：回到这页时要重新热一遍缓存 */
-  private readonly proxyCleaned = new Set<number>();
-  private readonly warming = new Set<number>();
+  /** 压缩小图 LRU：屏外页释放画布后滚回来直接解小图，不用重解原图 */
+  private readonly smallCache = new SmallImageCache(CACHE_ENTRIES);
+  /** 正在滚动：期间不启动新解码、不预热，只更新页码；停稳后才按窗口重建队列 */
+  private scrolling = false;
+  /** 最近一次滚动事件 / 同步时记下的 scrollTop：用来识破「位置已变但 scroll 事件还没到」 */
+  private lastScrollTop = 0;
+  /** 滚动事件的 rAF 节流句柄 */
+  private scrollRaf: number | null = null;
   private readonly tasks = new Map<number, PdfRenderTask>();
   private readonly recency = new Map<number, number>();
   private recencySeq = 0;
@@ -589,7 +599,6 @@ export class PdfView {
       behavior: smooth ? 'smooth' : 'auto',
     });
     this.ensureAround(this.current, true);
-    this.warmCurrent(this.current);
     this.scheduleRelocate();
   }
 
@@ -1656,6 +1665,8 @@ export class PdfView {
     if (this.relocateTimer !== null) window.clearTimeout(this.relocateTimer);
     if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
     if (this.scrollSettle !== null) window.clearTimeout(this.scrollSettle);
+    this.clearScrollFrame();
+    this.smallCache.clear();
     if (this.pulseTimer !== null) window.clearTimeout(this.pulseTimer);
     if (this.tipOutTimer !== null) {
       window.clearTimeout(this.tipOutTimer);
@@ -1836,68 +1847,107 @@ export class PdfView {
 
   private onScroll(): void {
     if (this.destroyed) return;
+    /* 一进入滚动就是「滚动中」：立马停掉排队、取消屏幕外正在跑的渲染。
+       滚动中绝不启动新的整页解码——单页解一次 1 秒多，边滚边解就是卡顿的根源。 */
+    this.scrolling = true;
+    this.lastScrollTop = this.scroller.scrollTop;
+    this.queue.length = 0;
+    this.cancelOffscreenRenders();
+    /* 浮层收起、页码角标同步这类轻活攒到每帧做一次就够了 */
+    this.scheduleScrollFrame();
+    /* scroll-snap 的吸附发生在滚动停下之后：最后一帧的 scrollTop 还停在
+       吸附中间，页码会落后一屏（真机上「滚到 4–5，角标还写着 2–3」）。
+       停稳后再完整同步一次：确认当前页、按窗口重建队列并开始解码。 */
+    if (this.scrollSettle !== null) window.clearTimeout(this.scrollSettle);
+    this.scrollSettle = window.setTimeout(() => {
+      this.scrollSettle = null;
+      this.onScrollSettled();
+    }, SCROLL_SETTLE_MS);
+  }
+
+  /** 滚动事件的每帧轻量同步（rAF 节流）：只收浮层、报位置、更新页码，不排队不解码 */
+  private scrollFrame(): void {
+    if (this.destroyed) return;
     /* 滚动时浮层会僵在原地：预览跟着旧位置跑，看起来像贴错了地方 */
     this.hideLinkPreview();
     this.hideBacklinkTip();
     this.closeCopyMenu();
-    this.syncCurrentFromScroll();
     this.opts.onViewportScroll?.();
-    /* scroll-snap 的吸附发生在滚动停下之后：最后一帧的 scrollTop 还停在
-       吸附中间，页码会落后一屏（真机上「滚到 4–5，角标还写着 2–3」）。
-       收尾再确认一次——这时位置已经稳定。 */
-    if (this.scrollSettle !== null) window.clearTimeout(this.scrollSettle);
-    this.scrollSettle = window.setTimeout(() => {
-      this.scrollSettle = null;
-      this.syncCurrentFromScroll();
-    }, SCROLL_SETTLE_MS);
+    this.syncCurrentFromScroll(false);
   }
 
-  private syncCurrentFromScroll(): void {
+  /** 滚动停稳：恢复完整同步，按当前页窗口重建队列开始解码 */
+  private onScrollSettled(): void {
+    if (this.destroyed) return;
+    /* 停顿计时期间滚动位置又变了（主线程卡了一帧 / 滚动惯性还没停）：
+       当作还在滚动，重新等一个安静的停顿窗口，别抢着解码 */
+    const top = this.scroller.scrollTop;
+    if (top !== this.lastScrollTop) {
+      this.lastScrollTop = top;
+      this.scheduleScrollFrame();
+      if (this.scrollSettle !== null) window.clearTimeout(this.scrollSettle);
+      this.scrollSettle = window.setTimeout(() => {
+        this.scrollSettle = null;
+        this.onScrollSettled();
+      }, SCROLL_SETTLE_MS);
+      return;
+    }
+    this.scrolling = false;
+    this.syncCurrentFromScroll(true);
+  }
+
+  private scheduleScrollFrame(): void {
+    if (this.scrollRaf !== null) return;
+    if (typeof window.requestAnimationFrame === 'function') {
+      this.scrollRaf = window.requestAnimationFrame(() => {
+        this.scrollRaf = null;
+        this.scrollFrame();
+      });
+      return;
+    }
+    this.scrollRaf = window.setTimeout(() => {
+      this.scrollRaf = null;
+      this.scrollFrame();
+    }, 16);
+  }
+
+  private clearScrollFrame(): void {
+    if (this.scrollRaf === null) return;
+    if (typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(this.scrollRaf);
+    window.clearTimeout(this.scrollRaf);
+    this.scrollRaf = null;
+  }
+
+  /**
+   * 以滚动位置为准同步当前页。
+   *
+   * `full = false` 是滚动进行中的轻量版：只更新当前页号、位置上报和角标，
+   * 不排队、不解码、不清理（这些等停稳后的完整版一次做完）。
+   * `full = true` 是完整版：确认当前页 → 按窗口重建队列（去旧迎新）→ trim。
+   */
+  private syncCurrentFromScroll(full = true): void {
     if (this.destroyed) return;
     this.refreshOffsetsIfStale();
     /* 双页并排时同一行两页 offsetTop 相同，二分只会落到行尾那页：
        pageAtRow 会回溯到行首，页码和翻页才不会错开一页 */
     const page = pageAtRow(this.offsets, this.scroller.scrollTop + this.scroller.clientHeight * 0.4);
-    if (page === this.current) {
-      /* 页号没变，但屏上的页可能已经换了一批（比如停在两行之间），
-         淘汰照旧要按最新可见范围算——不然屏上那页会被当成远端页清掉 */
-      this.warmCurrent(page);
-      this.trim();
+    const changed = page !== this.current;
+    this.current = page;
+    if (!full) {
+      if (changed) this.scheduleRelocate();
       this.updatePageLabel();
       return;
     }
-    this.current = page;
+    /* 停稳后当前页也按「优先页」对待：先单独画当前页，画出后再预加载邻居。
+       否则邻居会和当前页同时进 Worker，一页 2 秒多的解码变成用户等 4 秒多。
+       停在已经画好的页上就不用优先了：让邻居按正常并发补位。 */
+    this.priorityPage = this.rendered.has(page) ? null : page;
+    /* 页号没变也要重排队列：停在两行之间时屏上的页可能已经换了一批，
+       窗口外的旧排队要丢掉、新露出来的邻居要补上。ensureAround 里会 pump。 */
     this.ensureAround(page, false);
-    this.warmCurrent(page);
-    this.scheduleRelocate();
+    if (changed) this.scheduleRelocate();
     this.trim();
     this.updatePageLabel();
-  }
-
-  /**
-   * 屏上这页是「早就画好、缓存已经被还掉」的那种（滑回来的、从别的页
-   * 滚回来的）：画布还在，看图没问题，但它的解码图已经不在页面代理里，
-   * 这时候一缩放就得现解 1.6 秒。回到这页时在后台用极小的画布重新过
-   * 一遍，把解码图热回来；缩放 / 回翻就不用再等。
-   */
-  private warmCurrent(page: number): void {
-    if (!this.rendered.has(page) || !this.proxyCleaned.has(page) || this.warming.has(page)) return;
-    this.warming.add(page);
-    void (async () => {
-      try {
-        const canvas = createEl('canvas');
-        const task = await this.doc.renderPage(page, canvas, 0.25, 1, this.rotation);
-        await task.promise;
-        /* 预热期间人已经滚走了：这页又成了屏外页，别把刚解出来的留着 */
-        if (this.destroyed) return;
-        if (this.isOnScreen(page)) this.proxyCleaned.delete(page);
-        else this.doc.cleanupPage(page);
-      } catch {
-        /* 预热失败不影响看图：真正要画的时候还会再解一次 */
-      } finally {
-        this.warming.delete(page);
-      }
-    })();
   }
 
   /**
@@ -2643,23 +2693,80 @@ export class PdfView {
 
   private ensureAround(page: number, immediate: boolean): void {
     const span = this.preloadSpan();
-    /* 当前页最先入队，邻居按距离由近到远：滑出屏幕的页解码图已经放掉，
-       假 worker 又是串行的——先排邻居的话，它 1 秒多的重新解码会把用户
-       正看的这页堵在后面，缩放要等好几秒才变。
-       immediate（开书 / 跳页 / 缩放）时再进一步：当前页单独先画完，
-       邻居等它结束再开工——两页同时画时（MAX_PARALLEL=2），邻居那页
-       130 MB 的解码会把主线程占住 1 秒多，当前页也被拖成 2 秒才出来。 */
-    if (immediate) this.priorityPage = page;
-    this.enqueue(page);
-    for (let d = 1; d <= span; d += 1) {
-      this.enqueue(page - d);
-      this.enqueue(page + d);
+    /* 当前页最先入队，邻居按距离由近到远。
+       immediate（开书 / 跳页 / 缩放）时再进一步：当前页单独先画完，邻居等它
+       结束再开工——两页同时画时（MAX_PARALLEL=2），邻居那页解码会把当前页
+       也拖慢。滚动停稳后的非 immediate 调用同样放行 pump。 */
+    if (immediate) {
+      this.priorityPage = page;
+      /* 跳页 / 缩放 / 开书是用户明确要这页：直接解除滚动中的暂停 */
+      this.scrolling = false;
+      this.lastScrollTop = this.scroller.scrollTop;
     }
-    if (immediate) this.pump();
+    /* 去旧迎新：窗口 = 当前页 ± span。按距离排好重建队列——滑过页的排队
+       任务全部丢掉，不能等用户停在别处了还在解前面十几页。 */
+    const wanted: number[] = [];
+    for (let d = 0; d <= span; d += 1) {
+      if (d === 0) wanted.push(page);
+      else {
+        wanted.push(page - d);
+        wanted.push(page + d);
+      }
+    }
+    const keep = new Set<number>();
+    for (const p of wanted) {
+      if (p < 1 || p > this.numPages) continue;
+      keep.add(p);
+      if (this.rendered.has(p) || this.rendering.has(p) || this.failed.has(p)) continue;
+      if (!this.queue.includes(p)) this.queue.push(p);
+    }
+    for (let i = this.queue.length - 1; i >= 0; i -= 1) {
+      if (!keep.has(this.queue[i])) this.queue.splice(i, 1);
+    }
+    /* 稳定排序：当前页永远排最前，邻居按距离由近到远 */
+    this.queue.sort((a, b) => wanted.indexOf(a) - wanted.indexOf(b));
+    if (immediate) this.cancelFarRenders(keep);
+    this.pump();
+  }
+
+  /** 取消窗口外的在途渲染：别让滑走 / 旧窗口的页占着 Worker 的解码时间 */
+  private cancelFarRenders(keep: ReadonlySet<number> = new Set()): void {
+    for (const page of [...this.rendering]) {
+      if (keep.has(page)) continue;
+      this.cancelRender(page);
+    }
+  }
+
+  /** 滚动开始时取消屏幕外正在跑的渲染：屏上的页继续画，滑走的立即让出 Worker */
+  private cancelOffscreenRenders(): void {
+    for (const page of [...this.rendering]) {
+      if (this.isOnScreen(page)) continue;
+      this.cancelRender(page);
+    }
+  }
+
+  private cancelRender(page: number): void {
+    if (this.priorityPage === page) this.priorityPage = null;
+    const task = this.tasks.get(page);
+    if (!task) return;
+    try {
+      task.cancel();
+    } catch {
+      /* 已完成的任务取消会抛，忽略 */
+    }
   }
 
   private enqueue(page: number): void {
     if (page < 1 || page > this.numPages) return;
+    /* 滚动中 IntersectionObserver 也会报新页进视口：一律不理，
+       等停稳后由 ensureAround 按当前页窗口统一排队（否则滑过的页又会堆回队列） */
+    if (this.scrolling) return;
+    /* IntersectionObserver 有时比 scroll 事件先到（新页已进视口、scroll 事件
+       还没派发）：发现滚动位置已经变了就当作滚动开始，不在这里启动解码 */
+    if (this.scroller.scrollTop !== this.lastScrollTop) {
+      this.onScroll();
+      return;
+    }
     if (this.rendered.has(page) || this.rendering.has(page) || this.failed.has(page)) return;
     if (this.queue.includes(page)) return;
     this.queue.push(page);
@@ -2667,7 +2774,7 @@ export class PdfView {
   }
 
   private pump(): void {
-    if (this.destroyed || this.active >= MAX_PARALLEL) return;
+    if (this.destroyed || this.scrolling || this.active >= MAX_PARALLEL) return;
     while (this.active < MAX_PARALLEL && this.queue.length) {
       const prio = this.priorityPage;
       if (prio !== null && this.queue[0] !== prio) {
@@ -2751,21 +2858,33 @@ export class PdfView {
     layer.className = 'textLayer';
     layer.dataset.page = String(page);
     el.replaceChildren(canvas, layer);
-    const task = await this.doc.renderPage(page, canvas, this.scale, dpr, this.rotation);
-    this.tasks.set(page, task);
-    try {
-      await withTimeout(task.promise, RENDER_TIMEOUT_MS, () => task.cancel());
-    } finally {
-      this.tasks.delete(page);
-    }
-    if (this.destroyed || gen !== this.scaleGen || !el.isConnected) {
-      try {
-        task.cancel();
-      } catch {
-        /* 已完成 */
+    const cacheKey = this.smallCacheKey(page, dpr);
+    const cached = this.smallCache.get(cacheKey);
+    let fromCache = false;
+    if (cached) {
+      fromCache = await this.paintCachedPage(canvas, cached, box, gen);
+      if (!fromCache && (this.destroyed || gen !== this.scaleGen)) {
+        el.replaceChildren();
+        return;
       }
-      el.replaceChildren();
-      return;
+    }
+    if (!fromCache) {
+      const task = await this.doc.renderPage(page, canvas, this.scale, dpr, this.rotation);
+      this.tasks.set(page, task);
+      try {
+        await withTimeout(task.promise, RENDER_TIMEOUT_MS, () => task.cancel());
+      } finally {
+        this.tasks.delete(page);
+      }
+      if (this.destroyed || gen !== this.scaleGen || !el.isConnected) {
+        try {
+          task.cancel();
+        } catch {
+          /* 已完成 */
+        }
+        el.replaceChildren();
+        return;
+      }
     }
     try {
       await this.doc.renderTextLayer(page, layer, this.scale, this.rotation);
@@ -2775,7 +2894,8 @@ export class PdfView {
     if (gen !== this.scaleGen) return;
     this.rendered.add(page);
     this.recency.set(page, ++this.recencySeq);
-    this.proxyCleaned.delete(page);
+    /* 真正画过才把小图存进 LRU：缓存命中的页本来就是从这来的，不用再压一遍 */
+    if (!fromCache) this.storeCachedImage(canvas, cacheKey);
     this.paintAnnotations(page);
     this.paintBacklinks(page);
     this.paintSearch(page);
@@ -2783,6 +2903,66 @@ export class PdfView {
     void this.paintLinks(page);
     void this.doc.getText(page).catch(() => undefined);
     this.trim();
+  }
+
+  /** 小图缓存 key：页号 + 旋转角 + 缩放 + 像素倍率（任何一项变了都必须重画） */
+  private smallCacheKey(page: number, dpr: number): string {
+    return `${page}|${this.rotation}|${this.scale}|${dpr}`;
+  }
+
+  /**
+   * 用缓存的小图重画一页：建同样像素尺寸的画布、把 JPEG 小图解码后铺满。
+   * 成功返回 true；环境不支持 / 小图坏了 / 中途缩放作废返回 false，调用方走正常渲染。
+   */
+  private async paintCachedPage(
+    canvas: HTMLCanvasElement,
+    cached: { blob: Blob; width: number; height: number },
+    box: PdfPageSize,
+    gen: number,
+  ): Promise<boolean> {
+    if (typeof createImageBitmap !== 'function') return false;
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(cached.blob);
+    } catch {
+      return false;
+    }
+    try {
+      if (this.destroyed || gen !== this.scaleGen) return false;
+      canvas.width = cached.width;
+      canvas.height = cached.height;
+      canvas.style.width = `${Math.max(1, Math.round(box.width * this.scale))}px`;
+      canvas.style.height = `${Math.max(1, Math.round(box.height * this.scale))}px`;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+      ctx.drawImage(bitmap, 0, 0);
+      return true;
+    } catch {
+      /* 小图解码或绘制失败：退回正常渲染，别把整页判成失败 */
+      return false;
+    } finally {
+      bitmap.close?.();
+    }
+  }
+
+  /** 画完后异步把画布压成 JPEG 小图放进 LRU（失败不影响当前显示） */
+  private storeCachedImage(canvas: HTMLCanvasElement, key: string): void {
+    if (this.destroyed || !canvas || typeof canvas.toBlob !== 'function') return;
+    const width = canvas.width;
+    const height = canvas.height;
+    if (!(width > 0 && height > 0)) return;
+    try {
+      canvas.toBlob(
+        (blob) => {
+          if (!blob || this.destroyed) return;
+          this.smallCache.set(key, { blob, width, height });
+        },
+        'image/jpeg',
+        CACHE_JPEG_QUALITY,
+      );
+    } catch {
+      /* 编码小图失败只影响下次回翻速度，不影响当前显示 */
+    }
   }
 
   /** 两次都失败：页上直接写原因，控制台留完整栈 */
@@ -2840,11 +3020,11 @@ export class PdfView {
     this.doc.cleanupPages(keep);
     /* 只有屏幕上看得到的页留着解码图（扫描书一页解出来约 130 MB）：缩放 /
        重绘屏上这页直接复用。滑出屏幕的页（包括预加载的邻居）立刻把整页大对象
-       还掉——内存只跟当前屏上的页数有关，翻多少页都不会攒；需要时再按需解析。 */
+       还掉——内存只跟当前屏上的页数有关，翻多少页都不会攒；需要时再按需解析。
+       回翻不靠它：画布压成的 JPEG 小图在 LRU 里（见 paintPage / smallCache）。 */
     for (const page of this.rendered) {
       if (!this.isOnScreen(page)) {
         this.doc.cleanupPage(page);
-        this.proxyCleaned.add(page);
       }
     }
   }

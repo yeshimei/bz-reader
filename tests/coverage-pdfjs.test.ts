@@ -90,10 +90,11 @@ describe('pdf.js 门面', () => {
     expect((new Uint8Array() as unknown as { toHex: () => string }).toHex()).toBe('kept');
   });
 
-  it('懒加载 pdf.js 并挂 worker', async () => {
+  it('懒加载 pdf.js，不往 globalThis 挂 pdfjsWorker（避免污染 Obsidian 内置 PDF 视图）', async () => {
+    delete (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker;
     const mod = await loadPdfjs();
     expect(mod).toBeTruthy();
-    expect((window as { pdfjsWorker?: { WorkerMessageHandler: unknown } }).pdfjsWorker?.WorkerMessageHandler).toBeTruthy();
+    expect((globalThis as { pdfjsWorker?: unknown }).pdfjsWorker).toBeUndefined();
     const again = await loadPdfjs();
     expect(again).toBe(mod);
   });

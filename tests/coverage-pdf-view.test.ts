@@ -630,3 +630,142 @@ describe('PDF 渲染优先级：当前页单独先画完（2026-12-22 大扫描�
     expect(renderPage.mock.calls.map((c) => c[0])).toContain(2);
   });
 });
+
+describe('PDF 滚动调度与小图缓存（2026-12-24 滚动加载卡顿）', () => {
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('滚动中不启动新解码，停稳后按当前页窗口重建队列（当前页最先）', async () => {
+    const pending: Array<{ page: number; resolve: () => void; cancel: ReturnType<typeof vi.fn> }> = [];
+    const renderPage = vi.fn((page: number) => {
+      let resolve!: () => void;
+      let reject!: (e: unknown) => void;
+      const promise = new Promise<void>((res, rej) => { resolve = res; reject = rej; });
+      const cancel = vi.fn(() => {
+        const err = new Error('cancelled');
+        err.name = 'RenderingCancelledException';
+        reject(err);
+      });
+      pending.push({ page, resolve, cancel });
+      return { promise, cancel };
+    });
+    const { view } = await mounted({ renderPage });
+    const internals = view as unknown as {
+      scroller: HTMLElement;
+      queue: number[];
+      scrolling: boolean;
+      offsets: number[];
+      refreshOffsetsIfStale: () => void;
+      enqueue: (p: number) => void;
+    };
+
+    /* 开书第 1 页画完，邻居 2 开始画 */
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1]);
+    pending[0].resolve();
+    for (let i = 0; i < 6; i += 1) await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 2]);
+    const page2 = pending[1];
+    expect(page2.page).toBe(2);
+
+    /* 开始滚动：在途的屏外页（第 2 页）被取消，排队清空，滚动中再报进视口也不接 */
+    internals.refreshOffsetsIfStale = () => undefined;
+    internals.offsets = [0, 1000, 2000];
+    internals.scroller.scrollTop = 1000;
+    internals.scroller.dispatchEvent(new Event('scroll'));
+    expect(internals.scrolling).toBe(true);
+    expect(page2.cancel).toHaveBeenCalled();
+    for (let i = 0; i < 6; i += 1) await tick();
+    const callsAfterScroll = renderPage.mock.calls.length;
+    internals.enqueue(3);
+    await tick();
+    expect(renderPage.mock.calls.length).toBe(callsAfterScroll);
+    expect(internals.queue).toEqual([]);
+
+    /* 停稳（超过 180ms 结算窗口）：当前页 2 作为优先页先单独画，邻居 3 等它画完再开工 */
+    await new Promise((r) => setTimeout(r, 240));
+    for (let i = 0; i < 6; i += 1) await tick();
+    expect(internals.scrolling).toBe(false);
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 2, 2]);
+    const repaint = pending[pending.length - 1];
+    expect(repaint.page).toBe(2);
+    repaint.resolve();
+    for (let i = 0; i < 8; i += 1) await tick();
+    expect(renderPage.mock.calls.map((c) => c[0])).toEqual([1, 2, 2, 3]);
+    expect(pending[pending.length - 1].page).toBe(3);
+    for (const item of pending) item.resolve();
+    for (let i = 0; i < 4; i += 1) await tick();
+  });
+
+  it('画完把画布压成 JPEG 小图缓存，同页重绘命中缓存不再重解', async () => {
+    const drawImage = vi.fn();
+    const close = vi.fn();
+    const bitmap = { close } as unknown as ImageBitmap;
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const origToBlob = HTMLCanvasElement.prototype.toBlob;
+    let toBlobCalls: Array<[unknown, unknown]> = [];
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ drawImage })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback, type?: string, quality?: unknown) {
+      toBlobCalls.push([type, quality]);
+      cb(new Blob(['jpg'], { type: type ?? 'image/jpeg' }));
+    } as typeof HTMLCanvasElement.prototype.toBlob;
+    const createImageBitmapMock = vi.fn(async () => bitmap);
+    vi.stubGlobal('createImageBitmap', createImageBitmapMock);
+    try {
+      const renderPage = vi.fn(async (_page: number, canvas: HTMLCanvasElement) => {
+        canvas.width = 600;
+        canvas.height = 800;
+        return { promise: Promise.resolve(), cancel: vi.fn() };
+      });
+      /* 单页书：画完就只有这一页，缓存里正好 1 条 */
+      const { host, view } = await mounted({ numPages: 1, renderPage });
+      const internals = view as unknown as {
+        smallCache: { size: number };
+        rendered: Set<number>;
+        ensureAround: (p: number, immediate: boolean) => void;
+      };
+      for (let i = 0; i < 4; i += 1) await tick();
+      expect(renderPage).toHaveBeenCalledTimes(1);
+      expect(internals.smallCache.size).toBe(1);
+      expect(toBlobCalls).toEqual([['image/jpeg', 0.82]]);
+
+      /* 页被清掉后重画同一页（同缩放 / 旋转 / dpr）：命中缓存，不再调 renderPage */
+      internals.rendered.delete(1);
+      renderPage.mockClear();
+      drawImage.mockClear();
+      internals.ensureAround(1, true);
+      for (let i = 0; i < 8; i += 1) await tick();
+      expect(createImageBitmapMock).toHaveBeenCalledTimes(1);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(renderPage).not.toHaveBeenCalled();
+      /* 命中缓存不重复压图：toBlob 仍只有第一次那一次 */
+      expect(toBlobCalls.length).toBe(1);
+      expect(host.querySelector<HTMLCanvasElement>('.bzr-pdf-canvas')?.width).toBe(600);
+      view.destroy();
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      HTMLCanvasElement.prototype.toBlob = origToBlob;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('新页进视口但 scroll 事件还没派发（滚动位置已变）：不开解码，先转入滚动状态', async () => {
+    const renderPage = vi.fn(async () => ({ promise: Promise.resolve(), cancel: vi.fn() }));
+    const { view } = await mounted({ numPages: 5, renderPage });
+    for (let i = 0; i < 4; i += 1) await tick();
+    const internals = view as unknown as {
+      scroller: HTMLElement;
+      scrolling: boolean;
+      enqueue: (p: number) => void;
+    };
+    const callsBefore = renderPage.mock.calls.length;
+    /* 只改了滚动位置、没派发 scroll 事件（IntersectionObserver 抢跑的场景） */
+    internals.scroller.scrollTop = 500;
+    internals.enqueue(3);
+    expect(internals.scrolling).toBe(true);
+    for (let i = 0; i < 4; i += 1) await tick();
+    expect(renderPage.mock.calls.length).toBe(callsBefore);
+    /* 等停稳计时结束，避免留定时器影响后续 */
+    await new Promise((r) => setTimeout(r, 240));
+    view.destroy();
+  });
+});

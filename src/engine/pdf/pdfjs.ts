@@ -3,16 +3,17 @@
  *
  * 为什么不在模块顶层 `import 'pdfjs-dist/build/pdf.mjs'`：
  *   · 它 800KB 未压缩，顶层执行要定义几十个类；EPUB 用户不该为 PDF 付这笔启动钱；
- *   · 它默认拉起 Web Worker，而 Obsidian（尤其移动端）的 CSP 不认 blob: /
- *     data: 脚本，worker 建不起来就是白屏。
+ *   · 它默认拉起 Web Worker，而 Obsidian 移动端（WKWebView）的 CSP 不认
+ *     blob: / data: 脚本，worker 建不起来就是白屏。
  *
- * 解法是把 worker 模块也静态 import 进来，挂到 `globalThis.pdfjsWorker`。
- * pdf.js 的 `PDFWorker.#mainThreadWorkerMessageHandler` 会优先读它，于是
- * 整个解析在**主线程**跑：不建 Worker、不碰 CSP、不加载额外文件。
- * 代价是大 PDF 的解析会占主线程——所以视图层必须分页渲染、按需排队。
+ * 所以这里只负责加载 pdf.mjs 与补齐它要的现代内建 API；Worker 怎么来交给
+ * pdf-worker.ts：
+ *   · 桌面端建真 Worker（解码在独立线程，滚动不再被单页 1 秒多的解码冻住）；
+ *   · 移动端 / 建不起来 / 测试环境退回主线程「假 Worker」——把 worker 模块挂到
+ *     `globalThis.pdfjsWorker`，由 pdf.js 的 `#mainThreadWorkerMessageHandler` 接手。
  *
- * `Promise.withResolvers` 是 pdf.js 5.x 的硬依赖（iOS 17.4 / Chrome 119 起
- * 才有），插件启动时就要补上，不能等打开 PDF 才补。
+ * 注意：不再在加载时就把 worker 挂到 `window.pdfjsWorker`——那是全局污染，
+ * 会把 Obsidian 内置 PDF 阅读器也带成 0/0 白屏（2026-12 真机踩过）。
  * ============================================================ */
 
 import type * as PdfjsDist from 'pdfjs-dist';
@@ -49,9 +50,33 @@ export function installPromiseWithResolvers(): void {
  * 表现是整页白屏。
  *
  * 这里按 TC39 proposal 的语义补齐，全部幂等：已有就跳过。
+ *
+ * **必须自包含**（不引用外部函数/变量）：Worker 脚本会把这个函数
+ * `toString()` 之后拼在 pdf.worker 源码前面，让真 Worker 里也有同一套补齐。
+ * 不要在这里调用 installPromiseWithResolvers 或别的模块函数。
  */
 export function installModernBuiltins(): void {
-  installPromiseWithResolvers();
+  const promiseCtor = Promise as unknown as {
+    withResolvers?: <T>() => {
+      promise: Promise<T>;
+      resolve: (value: T | PromiseLike<T>) => void;
+      reject: (reason?: unknown) => void;
+    };
+    try?: (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => Promise<unknown>;
+  };
+
+  /* Promise.withResolvers（iOS 17.4 以下 / Chrome 119 以下） */
+  if (typeof promiseCtor.withResolvers !== 'function') {
+    promiseCtor.withResolvers = function withResolvers<T>() {
+      let resolve!: (value: T | PromiseLike<T>) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+  }
 
   /* Map.prototype.getOrInsert / getOrInsertComputed（Chrome 133）
      注意两者语义不同：前者第二个参数是「值」，后者是「回调」。 */
@@ -84,9 +109,6 @@ export function installModernBuiltins(): void {
   }
 
   /* Promise.try（Chrome 128）：同步异常要转成 rejection */
-  const promiseCtor = Promise as unknown as {
-    try?: (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => Promise<unknown>;
-  };
   if (typeof promiseCtor.try !== 'function') {
     promiseCtor.try = function promTry(fn: (...args: unknown[]) => unknown, ...args: unknown[]) {
       return new Promise((resolve) => resolve(fn(...args)));
@@ -129,7 +151,18 @@ export function installModernBuiltins(): void {
 }
 
 /**
- * 第一次调用时才真正加载 pdf.js，并把 worker handler 挂到主线程。
+ * 拼在 Worker 源码前面的补齐脚本（自包含 IIFE）。
+ * 注意：`installModernBuiltins` 在打包压缩后，`toString()` 仍是合法自包含源码
+ * （只引用全局对象），但前提是它不依赖任何外部标识符。
+ */
+export function pdfWorkerPolyfillSource(): string {
+  return `(${installModernBuiltins.toString()})();\n`;
+}
+
+/**
+ * 第一次调用时才真正加载 pdf.mjs。
+ * 只加载库，不再顺手把 worker 挂到 window 上——假 Worker 的安装交给
+ * pdf-worker.ts 的 installFakePdfWorker，按需进行。
  * 失败不缓存（网络/模块损坏之后重试还有机会）。
  */
 export function loadPdfjs(): Promise<PdfjsModule> {
@@ -137,10 +170,6 @@ export function loadPdfjs(): Promise<PdfjsModule> {
   if (!loaded) {
     loaded = (async () => {
       const lib = (await import('pdfjs-dist/build/pdf.mjs')) as unknown as PdfjsModule;
-      const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs')) as unknown as {
-        WorkerMessageHandler: unknown;
-      };
-      (window as { pdfjsWorker?: unknown }).pdfjsWorker = worker;
       return lib;
     })().catch((err: unknown) => {
       loaded = null;
