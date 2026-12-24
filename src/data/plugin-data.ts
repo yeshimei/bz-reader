@@ -57,6 +57,10 @@ export interface PluginDataFile {
   licensePolicyAt: number;
   /** 最近一次服务端 check 成功时刻（毫秒）；离线宽限按它算 */
   licenseLastCheckAt: number;
+  /** 在线授权服务地址（来自 docs/license.json）；空串 = 用默认 https://baizai.xyz/lic */
+  licenseApiBase: string;
+  /** 最近一次成功拉到在线地址配置的时刻（毫秒）；24 小时内不重复拉 */
+  licenseApiBaseAt: number;
   /* 旧版本这里还有一个 `devTier`（测试库「强制基础版」的覆盖开关）：
      2026-11-12 起那条命令改成真降级（清码），覆盖字段随之删除。老 data.json
      里残留的值读进来就丢，下一次落盘自然消失，不会再压住授权。 */
@@ -75,6 +79,8 @@ export const EMPTY_PLUGIN_DATA: PluginDataFile = {
   licensePolicy: null,
   licensePolicyAt: 0,
   licenseLastCheckAt: 0,
+  licenseApiBase: '',
+  licenseApiBaseAt: 0,
 };
 
 /**
@@ -102,5 +108,8 @@ export function normalizePluginData(raw: unknown): PluginDataFile {
     licensePolicyAt: typeof d.licensePolicyAt === 'number' && d.licensePolicyAt > 0 ? d.licensePolicyAt : 0,
     licenseLastCheckAt:
       typeof d.licenseLastCheckAt === 'number' && d.licenseLastCheckAt > 0 ? d.licenseLastCheckAt : 0,
+    licenseApiBase: typeof d.licenseApiBase === 'string' ? d.licenseApiBase.slice(0, 200) : '',
+    licenseApiBaseAt:
+      typeof d.licenseApiBaseAt === 'number' && d.licenseApiBaseAt > 0 ? d.licenseApiBaseAt : 0,
   };
 }

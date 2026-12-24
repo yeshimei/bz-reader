@@ -1,8 +1,10 @@
 /* ============================================================
  * bz-reader · 在线授权接口（data/license-api.ts）
  *
- * 正式地址：https://baizai.xyz/lic（已备案的 baizai.xyz 同一张 HTTPS
- * 证书；nginx 把 /lic/ 前缀反代到授权服务的 /v1/*，不新增 DNS 记录）。
+ * 默认地址：https://baizai.xyz/lic（已备案的 baizai.xyz 同一张 HTTPS
+ * 证书；nginx 把 /lic/v1/ 前缀反代到授权服务的 /v1/*）。
+ * 实际地址每次请求时从 data/license-config 取——那边支持在线更换
+ * （docs/license.json），没配置 / 拉不到时就是上面这个默认值。
  *
  * 边界：
  *   · 本地签名仍由 data/license 判定；这里只把「谁在什么设备上激活/启动」
@@ -14,9 +16,7 @@
  * ============================================================ */
 
 import { Platform, apiVersion, requestUrl } from 'obsidian';
-
-/** 生产地址：已备案域名 + HTTPS 证书（nginx 反代到 8787 的 /v1/*） */
-export const LICENSE_API_BASE = 'https://baizai.xyz/lic';
+import { currentLicenseApiBase } from './license-config';
 
 export interface LicenseApiMeta {
   installId: string;
@@ -194,7 +194,7 @@ async function post(path: string, body: unknown): Promise<LicenseApiResult> {
   try {
     const res = await withTimeout(
       requestUrl({
-        url: `${LICENSE_API_BASE}${path}`,
+        url: `${currentLicenseApiBase()}${path}`,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -262,7 +262,7 @@ export function deactivateOnline(code: string, meta: LicenseApiMeta): Promise<Li
 export async function getPolicyOnline(): Promise<LicensePolicy | undefined> {
   try {
     const res = await withTimeout(
-      requestUrl({ url: `${LICENSE_API_BASE}/v1/policy`, method: 'GET', throw: false }),
+      requestUrl({ url: `${currentLicenseApiBase()}/v1/policy`, method: 'GET', throw: false }),
       8000,
     );
     const data = (res.json ?? {}) as Record<string, unknown>;

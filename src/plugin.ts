@@ -59,8 +59,9 @@ import { isDeferredViewOf } from './view/leaf-reuse';
 import { setShelfSource, setShelfProActions, notifyShelf } from './view/shelf-state';
 import { mountImport } from './ui/import-panel';
 import { releaseCovers } from './data/cover';
-import { activateLicenseLocal as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setMinVersionBlock, setOfflinePolicyBlock, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
-import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseNotice, type LicensePolicy } from './data/license-api';
+import { activateLicense as activateLicenseLegacy, activateLicenseLocal as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setMinVersionBlock, setOfflinePolicyBlock, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
+import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseApiResult, type LicenseNotice, type LicensePolicy } from './data/license-api';
+import { DEFAULT_LICENSE_API_BASE, LICENSE_CONFIG_TTL_MS, currentLicenseApiBase, refreshLicenseApiConfig, setLicenseApiBase, type RefreshConfigOpts } from './data/license-config';
 import { compareVersions } from './core/version';
 import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
@@ -429,6 +430,9 @@ export function createPlugin(cfg: PluginConfig) {
       const raw: unknown = await this.loadData().catch(() => null);
       this.freshInstall = raw === null;
       this.cfg = normalizePluginData(raw);
+      /* 授权服务地址：默认 https://baizai.xyz/lic，在线配置（docs/license.json）
+         改过就先用上次缓存的值；后面的后台刷新会再更新。 */
+      setLicenseApiBase(this.cfg.licenseApiBase);
       /* 界面语言紧跟配置定：手动偏好优先，没选过就跟随宿主。
          必须赶在 addCommand 之前——命令名在注册那一刻求值，晚了就永远是
          上一个语言。getLanguage() 拿不到时 resolveLocale 退回中文，不报错。 */
@@ -517,6 +521,11 @@ export function createPlugin(cfg: PluginConfig) {
       /* 三源探活（2026-11-29）：GitHub / 反代 / 码云各打一次，结果缓存
          十分钟，后面的取数先跳过不通的那条。不 await。 */
       void probeSources();
+      /* 授权服务地址在线配置（docs/license.json）：缓存 24 小时，过期就后台
+         拉一次；拉不到继续用上次缓存 / 默认地址。不 await。 */
+      if (Date.now() - this.cfg.licenseApiBaseAt > LICENSE_CONFIG_TTL_MS) {
+        void this.refreshLicenseApiBase();
+      }
       /* 支持者与在线配置（2026-11-29）：**只有成功拉到才缓存 24 小时**，
          失败不写时间戳，所以上次没拉到的用户下次启动会自动再试。不 await。 */
       void refreshPatrons();
@@ -2062,15 +2071,29 @@ export function createPlugin(cfg: PluginConfig) {
      * 这个请求现在不只做统计：服务端返回 revoked 时立刻落本地停用标记、
      * 降基础版、弹定向公告；返回 policy / notices 时更新本地策略与公告。
      * 网络失败仍静默——离线用户不该被这道门卡住。
+     *
+     * 2026-12-24：验证地址不可用（断网 / 超时 / 5xx / 地址失效）时，先拉一次
+     * 在线配置看地址有没有换过；换过就按新地址重报一次。仍不可用就按之前的
+     * 方式静默放行（停用判定回到启动时的停用名单那条路，不降级已激活用户）。
      */
     private async reportLicenseCheck(): Promise<void> {
       if (this.closed) return;
       const ent = entitlement();
       if (!ent.license) return;
       const meta = this.licenseMeta(ent.installId);
-      const res = await checkOnline(ent.license, meta);
+      let res = await checkOnline(ent.license, meta);
       if (this.closed) return;
       this.rememberLicensePolicy(res.policy);
+
+      if (this.licenseEndpointUnavailable(res)) {
+        const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
+        if (this.closed) return;
+        if (moved) {
+          res = await checkOnline(ent.license, meta);
+          if (this.closed) return;
+          this.rememberLicensePolicy(res.policy);
+        }
+      }
 
       if (res.revoked) {
         noteRevoked();
@@ -2109,6 +2132,38 @@ export function createPlugin(cfg: PluginConfig) {
     }
 
     /**
+     * 拉一次在线授权地址配置（docs/license.json）并落到插件数据。
+     * 返回「地址是否真的变了」——变了调用方可以拿新地址立刻重试一次。
+     */
+    private async refreshLicenseApiBase(opts?: RefreshConfigOpts): Promise<boolean> {
+      const before = currentLicenseApiBase();
+      const res = await refreshLicenseApiConfig(opts);
+      if (!res.ok) return false;
+      const next = setLicenseApiBase(res.apiBase);
+      /* 空串 = 用默认地址；跟默认一样就不重复存一份，data.json 干净些 */
+      this.cfg.licenseApiBase = next === DEFAULT_LICENSE_API_BASE ? '' : next;
+      this.cfg.licenseApiBaseAt = Date.now();
+      this.persistCfg();
+      return next !== before;
+    }
+
+    /**
+     * 这次请求没拿到「授权结论」，而是接口本身没走通：断网 / 超时 / 5xx /
+     * 网关或地址失效（非业务错误码）。只有这一类才允许退回旧版本地激活；
+     * 停用、设备上限、过期、码不存在这些权威结论不退回。
+     */
+    private licenseEndpointUnavailable(res: LicenseApiResult): boolean {
+      const err = res.error || '';
+      return (
+        err === 'offline' ||
+        err === 'timeout' ||
+        err === 'server_error' ||
+        err === 'server_misconfigured' ||
+        /^http_\d+$/.test(err)
+      );
+    }
+
+    /**
      * 激活码的唯一入口（书架设置页 / 壳层解锁层共用）。
      *
      * 2026-12-03 起顺序改成「联网服务端先行」：
@@ -2116,8 +2171,11 @@ export function createPlugin(cfg: PluginConfig) {
      *   2. 本地验签（防中间人换码）+ 试用版版本检查；
      *   3. 通过才写 entitlement，落盘。
      *
-     * 服务端不可达时首次激活直接拒绝（`license.needOnline`），不留
-     * 「先写本地再被吊销」的窗口。已激活用户的离线宽限不在这里，见 policy。
+     * 服务端不可达时（2026-12-24 改）：先拉一次在线地址配置，地址换过就按
+     * 新地址重试一次；还是不可用就退回旧版本地激活（本地验签 + 停用名单 +
+     * 试用码最新版检查），不能因为域名 / 接口挂了把用户锁在门外。服务端给出
+     * 的业务结论（停用、设备上限、过期…）不退回，仍然直接生效。已激活用户
+     * 的离线宽限不在这里，见 policy。
      */
     async activateLicense(code: string): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
       const clean = String(code || '').trim();
@@ -2134,6 +2192,24 @@ export function createPlugin(cfg: PluginConfig) {
         this.rememberLicensePolicy(online.policy);
       }
 
+      /* 接口本身不可用（域名失效 / 断网 / 超时 / 5xx）：看在线配置有没有把
+         地址换过，换过就用新地址重试一次；还不行就退回旧版本地激活流程。 */
+      if (this.licenseEndpointUnavailable(online)) {
+        const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
+        if (moved) {
+          online = await activateOnline(clean, meta);
+          this.rememberLicensePolicy(online.policy);
+          if (!online.ok && online.error === 'code_not_found') {
+            online = await backfillOnline(clean, meta);
+            this.rememberLicensePolicy(online.policy);
+          }
+        }
+        if (this.licenseEndpointUnavailable(online)) {
+          console.warn('[bz-reader] online license unavailable, falling back to local activation:', online.error);
+          return this.activateLicenseFallback(clean);
+        }
+      }
+
       if (online.revoked) {
         if (ent.license === clean) {
           noteRevoked();
@@ -2147,9 +2223,7 @@ export function createPlugin(cfg: PluginConfig) {
       }
 
       if (!online.ok) {
-        if (online.error === 'offline' || online.error === 'timeout') {
-          return { ok: false, message: t('license.needOnline') };
-        }
+        /* 走到这里只剩服务端给的明确业务结论（网络 / 接口错误上面已走旧版流程）。 */
         if (online.error === 'max_activations' || online.status === 'device_limit') {
           return { ok: false, message: t('license.deviceLimit', { max: online.maxAct ?? 0 }) };
         }
@@ -2166,13 +2240,6 @@ export function createPlugin(cfg: PluginConfig) {
         }
         if (online.error === 'invalid_code_format' || online.error === 'code_required') {
           return { ok: false, message: t('license.format') };
-        }
-        if (
-          online.error === 'server_error' ||
-          online.error === 'server_misconfigured' ||
-          /^http_\d+$/.test(online.error || '')
-        ) {
-          return { ok: false, message: t('license.serverError') };
         }
         return { ok: false, message: t('license.invalid') };
       }
@@ -2191,6 +2258,26 @@ export function createPlugin(cfg: PluginConfig) {
       applyEinkMode(einkActive(this.currentPrefs()));
       notifyShell();
       return local;
+    }
+
+    /**
+     * 在线接口不可用时的退路：与在线接入前（master）一致的本地激活流程
+     * （本地验签 → 拉停用名单 → 试用码查最新版 → 落盘）。
+     */
+    private async activateLicenseFallback(
+      clean: string,
+    ): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+      const res = await activateLicenseLegacy(clean);
+      if (!res.ok) return res;
+      this.cfg.licenseLastCheckAt = Date.now();
+      setOfflinePolicyBlock(false);
+      /* setLicense 会清掉临时锁；缓存策略里若仍有最低版本要求，这里重新判定。 */
+      this.applyMinVersionPolicy(this.currentLicensePolicy());
+      await this.flushCfg();
+      /* 激活成功后立刻让存着的墨水屏开关生效，不用重开书架 */
+      applyEinkMode(einkActive(this.currentPrefs()));
+      notifyShell();
+      return res;
     }
 
     /**

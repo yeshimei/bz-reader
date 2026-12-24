@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const calls = vi.hoisted(() => [] as Array<{ url: string; method?: string }>);
+
+vi.mock('obsidian', () => ({
+  Platform: { isMobile: false, isPhone: false, isDesktop: true, isMacOS: false, isWin: true },
+  apiVersion: '1.9.1',
+  requestUrl: vi.fn(async (opts: { url: string; method?: string }) => {
+    calls.push({ url: opts.url, method: opts.method });
+    return { status: 200, text: '{"ok":true,"status":"active"}', json: { ok: true, status: 'active' } };
+  }),
+}));
+
+import { activateOnline, checkOnline, deactivateOnline, licenseApiMeta } from '../src/data/license-api';
+import { DEFAULT_LICENSE_API_BASE, _resetLicenseConfigForTests, setLicenseApiBase } from '../src/data/license-config';
+
+/* ============================================================
+ * 在线授权接口地址（tests/license-api.test.ts）
+ *
+ * 地址不写死：每次请求从 license-config 取；默认 baizai.xyz/lic，
+ * 在线配置换过就走新地址，非法地址退回默认。
+ * ============================================================ */
+
+beforeEach(() => {
+  calls.length = 0;
+  _resetLicenseConfigForTests();
+});
+
+describe('在线授权接口地址', () => {
+  it('默认请求 https://baizai.xyz/lic/v1/*', async () => {
+    await activateOnline('BZR2.a.b', licenseApiMeta('install-1', '1.9.1'));
+    expect(calls[0]).toEqual({ url: `${DEFAULT_LICENSE_API_BASE}/v1/activate`, method: 'POST' });
+  });
+
+  it('在线换了地址后，激活 / 核对 / 注销全部走新地址', async () => {
+    setLicenseApiBase('https://new.example/lic/');
+    const meta = licenseApiMeta('install-1', '1.9.1');
+    await activateOnline('code', meta);
+    await checkOnline('code', meta);
+    await deactivateOnline('code', meta);
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://new.example/lic/v1/activate',
+      'https://new.example/lic/v1/check',
+      'https://new.example/lic/v1/deactivate',
+    ]);
+  });
+
+  it('非法地址（http / 乱写）自动退回默认地址', async () => {
+    setLicenseApiBase('http://evil.example');
+    await checkOnline('code', licenseApiMeta('install-1', '1.9.1'));
+    expect(calls[0].url).toBe(`${DEFAULT_LICENSE_API_BASE}/v1/check`);
+  });
+});
