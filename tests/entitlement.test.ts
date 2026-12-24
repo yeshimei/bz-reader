@@ -15,6 +15,7 @@ import {
   revalidateLicense,
   setEntBackend,
   setLatestVersion,
+  setMinVersionBlock,
   setPluginVersion,
   setProBuild,
   tierText,
@@ -625,6 +626,29 @@ describe.runIf(hasKey)('试用码必须最新版', () => {
     const res = await activateLicense(trial());
     expect(res.ok).toBe(true);
     expect(entitlement().license).not.toBe('');
+  });
+});
+
+/* 2026-12-24：服务端策略 minPluginVersion —— 插件版本低于门槛时临时关闭高级功能。 */
+describe.runIf(hasKey)('minPluginVersion 最低版本锁', () => {
+  afterEach(() => setMinVersionBlock(false));
+
+  it('锁定后高级功能关闭并给出提示，解除后恢复', async () => {
+    setProBuild(true);
+    setEntBackend({ read: () => snapshot(), write: () => undefined });
+    const res = await activateLicense(issue({ v: 2, id: 'BZR-AF-2026-0124', plan: 'lifetime' }));
+    expect(res.ok).toBe(true);
+    expect(can('stats')).toBe(true);
+
+    setMinVersionBlock(true);
+    expect(entitlement().unlocked).toBe(false);
+    expect(entitlement().minVersionBlock).toBe(true);
+    expect(can('stats')).toBe(false);
+    expect(tierText()).toContain('版本过低');
+
+    setMinVersionBlock(false);
+    expect(entitlement().unlocked).toBe(true);
+    expect(can('stats')).toBe(true);
   });
 });
 

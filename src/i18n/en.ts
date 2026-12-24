@@ -1830,6 +1830,9 @@ export const EN: Record<MsgKey, string> = {
   'license.format': 'Wrong license format: it should be three segments starting with BZR1 / BZR2.',
   'license.invalid': 'License signature check failed: the content or signature was modified.',
   'license.expired': 'This license code expired on {date}.',
+  'license.deviceLimit': 'This device has reached the activation limit ({max} devices). Remove the license from an old device first, or contact the author.',
+  'license.codeNotFound': 'The server has no sales record for this code. Check for typos, or contact the author.',
+  'license.offlineGrace': 'The offline grace period has expired. Go online once to re-check before using Pro features.',
   'license.outdated': 'This trial code requires the latest version (v{latest}); you are on v{now}. Update the plugin in Obsidian settings first.',
   'license.needLatest': 'This trial code must confirm the latest version online; the network is unreachable — connect and try again.',
   'license.trialHead': 'Trial{who} · {days} days left (ends {until})',
@@ -2335,4 +2338,6 @@ export const EN: Record<MsgKey, string> = {
   'base.error.structure.other': '[TODO] base.error.structure.other',
   'base.book.meta.label': '[TODO] base.book.meta.label',
   'base.book.meta.notes': '[TODO] base.book.meta.notes {count}',
+  'license.minVersion': '[TODO] license.minVersion',
+  'license.serverError': '[TODO] license.serverError',
 };

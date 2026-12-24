@@ -1819,6 +1819,9 @@ export const FR: Record<MsgKey, string> = {
   'license.format': 'Format de licence incorrect : trois segments commençant par BZR1 / BZR2.',
   'license.invalid': 'Échec de la vérification de signature : le contenu ou la signature a été modifié.',
   'license.expired': 'Ce code de licence a expiré le {date}.',
+  'license.deviceLimit': 'Cet appareil a atteint la limite d’activation ({max} appareils). Retirez d’abord la licence d’un ancien appareil, ou contactez l’auteur.',
+  'license.codeNotFound': 'Le serveur n’a aucun enregistrement de vente pour ce code. Vérifiez les fautes de frappe, ou contactez l’auteur.',
+  'license.offlineGrace': 'La période de grâce hors ligne est dépassée. Reconnectez-vous une fois pour vérifier avant d’utiliser les fonctions Pro.',
   'license.outdated': 'Ce code d\'essai exige la dernière version (v{latest}) ; la version actuelle est v{now}. Mettez à jour le plugin dans les réglages d\'Obsidian.',
   'license.needLatest': 'Ce code d\'essai doit confirmer la dernière version en ligne ; le réseau est injoignable — connectez-vous et réessayez.',
   'license.trialHead': 'Version d\'essai{who} · {days} jours restants (fin le {until})',
@@ -2333,4 +2336,6 @@ export const FR: Record<MsgKey, string> = {
   'base.error.structure.other': '[TODO] base.error.structure.other',
   'base.book.meta.label': '[TODO] base.book.meta.label',
   'base.book.meta.notes': '[TODO] base.book.meta.notes {count}',
+  'license.minVersion': '[TODO] license.minVersion',
+  'license.serverError': '[TODO] license.serverError',
 };

@@ -1817,6 +1817,9 @@ export const DE: Record<MsgKey, string> = {
   'license.format': 'Falsches Lizenzformat: drei Segmente, beginnend mit BZR1 / BZR2.',
   'license.invalid': 'Signaturprüfung des Lizenzcodes fehlgeschlagen: Inhalt oder Signatur wurden verändert.',
   'license.expired': 'Dieser Lizenzcode ist am {date} abgelaufen.',
+  'license.deviceLimit': 'Dieses Gerät hat das Aktivierungslimit ({max} Geräte) erreicht. Entferne die Lizenz zuerst auf einem alten Gerät oder kontaktiere den Autor.',
+  'license.codeNotFound': 'Der Server hat keinen Verkaufsdatensatz für diesen Code. Prüfe auf Tippfehler oder kontaktiere den Autor.',
+  'license.offlineGrace': 'Die Offline-Karenzzeit ist abgelaufen. Stelle einmal eine Verbindung her und prüfe erneut, bevor du Pro-Funktionen nutzt.',
   'license.outdated': 'Dieser Testcode verlangt die neueste Version (v{latest}); aktuell ist v{now}. Bitte das Plugin in den Obsidian-Einstellungen aktualisieren.',
   'license.needLatest': 'Dieser Testcode muss online die neueste Version bestätigen; das Netzwerk ist nicht erreichbar — verbinden und erneut versuchen.',
   'license.trialHead': 'Testversion{who} · noch {days} Tage (endet {until})',
@@ -2331,4 +2334,6 @@ export const DE: Record<MsgKey, string> = {
   'base.error.structure.other': '[TODO] base.error.structure.other',
   'base.book.meta.label': '[TODO] base.book.meta.label',
   'base.book.meta.notes': '[TODO] base.book.meta.notes {count}',
+  'license.minVersion': '[TODO] license.minVersion',
+  'license.serverError': '[TODO] license.serverError',
 };
