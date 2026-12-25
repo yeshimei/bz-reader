@@ -1052,3 +1052,128 @@ body.is-mobile .bzs-jump {
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+/* ── base 书（.base 第一视图 → Markdown 笔记） ──────────────────
+   正文由 Obsidian MarkdownRenderer 渲染在阅读器 DOM 里，不是 foliate
+   的章节 iframe。这里只负责滚动容器、章节页眉与基本排版；颜色/字体
+   继承壳层上 applyChrome 写入的阅读偏好变量。 */
+/* PoC（iframe 隔离）：主文档薄壳。正文渲染进同源 iframe（绕开系统/ROM 的
+   文本选区菜单，与 EPUB 的 foliate 分页器同一机制）；上面的 .bzr-base-book
+   规则不再命中薄壳，而是通过克隆样式表在 iframe 内命中 body（html 挂
+   bzs-shell、body 挂 bzr-base-book，构成后代关系）。 */
+.bzs-shell .bzr-base-bookhost {
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  background: var(--bzr-base-bg, var(--bzr-surface-1));
+}
+
+.bzr-base-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+}
+
+/* 离屏渲染层：Obsidian 的 DOM 扩展只挂在主 window 原型上，MarkdownRenderer
+   必须在主文档渲染，再把成品搬进 iframe。层要在文档内（公式/宽度测量依赖
+   布局）但不可见。 */
+.bzr-base-render-stage {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  visibility: hidden;
+  width: 100%;
+}
+
+.bzr-base-book {
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: calc(40px + var(--bzr-safe-top, 0px)) var(--bzr-base-page-margin, 24px) 80px;
+  background: var(--bzr-base-bg, var(--bzr-surface-1));
+  color: var(--bzr-base-fg, var(--bzr-text-1));
+  font-family: var(--bzr-base-font-family, var(--bzr-font-family, var(--font-text, inherit)));
+  font-size: var(--bzr-base-font-size, 18px);
+  line-height: var(--bzr-base-line-height, 1.85);
+  overflow-wrap: break-word;
+  -webkit-overflow-scrolling: touch;
+}
+
+.bzr-base-chapter-title,
+.bzr-base-chapter-body {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.bzr-base-chapter-title {
+  margin-block: 0 1.2em;
+  padding-bottom: 0.5em;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  font-size: calc(var(--bzr-base-font-size, 18px) * 1.5);
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.bzr-base-chapter-body > :first-child {
+  margin-top: 0;
+}
+.bzr-base-chapter-body {
+  font-size: var(--bzr-base-font-size, 18px);
+  line-height: var(--bzr-base-line-height, 1.85);
+  text-align: var(--bzr-base-text-align, inherit);
+  /* 必须显式打开（与 PDF textLayer 同一个坑）：Obsidian 的 body 是
+     user-select:none，base 正文渲染在主文档里，不打开的话整页文字
+     拖不出选区——真机表现为「选不中、没有划词条」。EPUB 在 iframe 里
+     不受影响；jsdom 不执行 CSS，只有真机能暴露这条。 */
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bzr-base-chapter-body p,
+.bzr-base-chapter-body li,
+.bzr-base-chapter-body blockquote {
+  text-align: var(--bzr-base-text-align, inherit);
+}
+/* 段间距：只有用户显式覆盖（>0）才盖掉主题默认的段落外边距；
+   0 = 沿用原文，不给规则，升级后外观不变。只碰正文 p，标题/列表不动。 */
+.bzr-base-book.has-paragraph-spacing .bzr-base-chapter-body p {
+  margin-top: 0 !important;
+  margin-bottom: var(--bzr-base-paragraph-spacing, 0) !important;
+}
+.bzr-base-hl {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.bzr-base-search-hit {
+  color: inherit;
+  background: color-mix(in srgb, var(--interactive-accent, #f5c542) 35%, transparent);
+  border-radius: 2px;
+}
+
+.bzr-base-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 60%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.bzr-base-state-title {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.bzr-base-state-desc {
+  color: var(--bzr-text-2);
+  font-size: 0.85em;
+  line-height: 1.7;
+  word-break: break-word;
+}

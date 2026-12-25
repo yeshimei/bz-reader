@@ -89,7 +89,7 @@ import { openBookMenuPanel, type BookMenuShelfRow } from './book-menu-panel';
 import { bookNeedsRelocate, scanVault } from '../data/book-repo';
 import { readFingerprint } from '../data/book-scan';
 import { fingerprintOf } from '../data/fingerprint';
-import { importFolderOf, uniquePath } from '../data/importer';
+import { importFolderOf, localImportAllowed, uniquePath } from '../data/importer';
 import type { ShellSource } from './source';
 import { flipSetting } from './settings-toggle';
 import { scrollSettingsGroupTo } from './settings-scroll';
@@ -99,6 +99,7 @@ import { pickFolder } from '../core/folder-pick';
 import { REPO_URL, can, capLabel, type Cap } from '../data/entitlement';
 import { currentBzrData, purchaseUrlFor } from '../data/bzr-data';
 import { userFacingActionIds, isMobileHiddenAction, type HeaderActionId } from '../view/header-actions';
+import { isBaseUnsupportedAction } from '../data/base-features';
 import { moveHeaderAction, fillHeaderOrder } from './header-order';
 import type { ReaderPrefs } from '../data/prefs';
 import { TYPOGRAPHY_KEYS, type BookTypography, type TypographyKey } from '../data/book-layout';
@@ -319,6 +320,10 @@ function openBookById(id: string, cfi?: string): void {
  * 老记录没有指纹时按用户的选择接受，并把指纹补上（这一次之后就能自动找）。
  */
 async function pickAndRelocate(src: ShellSource, book: ReaderBook): Promise<void> {
+  if (!localImportAllowed(book.fileRef.format)) {
+    notify(t('notice.missing.baseUnsupported'), 'info');
+    return;
+  }
   const picked = await new Promise<File | null>((resolve) => {
     const input = createEl('input');
     input.type = 'file';
@@ -1622,6 +1627,22 @@ export function closeStudyMoreMenu(): void {
   document.querySelectorAll<HTMLElement>('.bzs-more-btn.is-open').forEach((b) => b.removeClass('is-open'));
 }
 
+function isActiveBaseBook(): boolean {
+  try {
+    /* 只有阅读视图正处于活动状态才按 base 门控；设置、统计等 study 页
+       不因后台恰有一本 base 书打开而误伤全局入口。 */
+    if (typeof document !== 'undefined' && !document.querySelector('.workspace-leaf.mod-active .bzr-reader')) {
+      return false;
+    }
+    const source = getShellSource();
+    const id = source?.openBookId?.() || getState().bookId;
+    const active = liveBooks().find((book) => book.id === id);
+    return active?.fileRef?.format === 'base';
+  } catch {
+    return false;
+  }
+}
+
 export function dispatchAction(
   act: string,
   el: HTMLElement,
@@ -1641,6 +1662,12 @@ export function dispatchAction(
    * 目前没有这种调用方。
    */
   const rerender = (): void => repaint();
+
+  /* base 书尚未实现的入口：不静默无反应，统一给出明确的「暂不支持」回执。 */
+  if (isBaseUnsupportedAction(act) && isActiveBaseBook()) {
+    notify(t('notice.base.unsupported'), 'info', 2200);
+    return;
+  }
 
   switch (act) {
     /* ── 手机三点菜单：一次只开一个，菜单项本身走下面的 study 分支 ── */
@@ -1700,6 +1727,10 @@ export function dispatchAction(
          「划线存成双链」是两件事，被拦时弹层要点亮用户刚点的那一行。 */
       if (d.tab === 'ai' && !requireCap('ai')) break;
       if (d.tab === 'cites' && !requireCap('cites')) break;
+      if (d.tab === 'ai' && isActiveBaseBook()) {
+        notify(t('notice.base.unsupported'), 'info', 2200);
+        break;
+      }
       if (d.tab) setState({ sideTab: d.tab as never });
       break;
     case 'swap':
@@ -3632,6 +3663,33 @@ export function dispatchAction(
       collapseSidebarAfterJump(fromSide, jumpToMark(d.id, d.book));
       break;
     }
+    case 'basehljump': {
+      const fromSide = fromSidebarHit(el);
+      const book = liveBooks().find((b) => b.id === d.book) ?? liveBooks().find((b) => b.id === getState().bookId);
+      if (!book) {
+        collapseSidebarAfterJump(fromSide, false);
+        break;
+      }
+      closeOverlay();
+      setState({ bookId: book.id });
+      getShellSource()?.openBook(book, d.cfi || undefined);
+      collapseSidebarAfterJump(fromSide, true);
+      break;
+    }
+    case 'basehlcopy': {
+      if (d.text) void copyText(d.text);
+      break;
+    }
+    case 'basedel':
+    case 'basehldel': {
+      const src = getShellSource();
+      if (!d.path || !src?.deleteBaseHighlight) {
+        notify(t('notice.mark.gone'), 'info');
+        break;
+      }
+      void src.deleteBaseHighlight(d.path, Number(d.start) || 0, Number(d.end) || 0);
+      break;
+    }
     case 'hlidea':
       // 浮窗要贴着原来那条划线展开，锚点沿用标注卡的位置
       overlay('idea', { markId: d.id, bookId: d.book || getState().bookId || '', anchor: getState().overlay?.anchor });
@@ -3737,12 +3795,23 @@ export function dispatchAction(
       saveIdea(d.id, d.book);
       break;
     /* ── 划词浮层 ── */
+    case 'selhl': {
+      void getShellSource()?.toggleBaseHighlight?.('toggle');
+      break;
+    }
     case 'selpen': {
       /* 选过的色就是下次的默认色（2026-11-10）：state.pen 落 localStorage，
          重开 Obsidian 还是这个色。以前只有设置页的「默认笔色」能改它，
          在划词条上点色点只影响这一条，下次又回到琥珀。 */
       const color = d.v && isHighlightColor(d.v) ? d.v : getState().pen;
       if (color !== getState().pen) setState({ pen: color });
+      const src = getShellSource();
+      /* base 书：色点直接走原生 == 写回（默认色写纯 ==，彩色写 Obsidian emoji 前缀） */
+      if (src?.isBaseReader?.()) {
+        void src.toggleBaseHighlight?.('add', color);
+        finishSelection('selpen');
+        break;
+      }
       // 手机上选中即已划上一条，色点只改它的颜色；桌面上是「选色才落笔」
       const reuse = RT.selMarkId;
       if (reuse && recolorMark(reuse, color)) break;
@@ -5161,6 +5230,9 @@ function setPref(k: string | undefined, v: string | undefined, opts: { silent?: 
     case 'lineHeight':
       src.setPrefs({ lineHeight: Number(v) });
       break;
+    case 'paragraphSpacing':
+      src.setPrefs({ paragraphSpacing: Number(v) });
+      break;
     case 'margin':
       src.setPrefs({ margin: Number(v) });
       break;
@@ -6285,6 +6357,8 @@ export function labelFor(k: string, v: string): string {
       return `${n}px`;
     case 'lineHeight':
       return n.toFixed(1);
+    case 'paragraphSpacing':
+      return n > 0 ? `${n.toFixed(1)}em` : t('settings.paragraphSpacing.follow');
     case 'margin':
       return `${n}px`;
     case 'ttsRate':

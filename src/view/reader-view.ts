@@ -12,7 +12,7 @@
  * 这一版只有一条界面语言，不再有第二套。
  * ============================================================ */
 import { ItemView, Menu, normalizePath, setIcon, type WorkspaceLeaf } from 'obsidian';
-import { EngineHost, OpenCancelledError, type FootnoteInfo, type Rect, type RelocateInfo, type SelectionInfo } from '../engine/host';
+import { EngineHost, OpenCancelledError, type FootnoteInfo, type NativeHighlightTapInfo, type Rect, type RelocateInfo, type SelectionInfo } from '../engine/host';
 import { createEngine, type ReaderEngine } from '../engine/reader-engine';
 import { FONT_FAMILIES, normalizePrefs, pickPrefs, type ReaderPrefs } from '../data/prefs';
 import { hasBookTypography, normalizePdfView, withBookLayout } from '../data/book-layout';
@@ -184,6 +184,8 @@ import { copyRegionCard } from '../shell/region-card';
 import { collectPdfBacklinks, invalidatePdfBacklinks } from '../data/pdf-backlink';
 import { epubBacklinkHits } from '../data/epub-backlink';
 import { dispatchAction, requireCap, autoMarkCurrentSelection } from '../shell/actions';
+import { clearBaseHighlights, nativeHighlightBarHtml, setBaseHighlights } from '../shell/base-highlights';
+import { BASE_HIGHLIGHT_EMOJI, type BaseHighlightActionError, type BaseNativeHighlightItem } from '../data/base-highlight';
 import { shouldAutoMarkOnSelect, shouldAutoMarkRegion, type AutoMarkGate } from '../shell/auto-mark';
 import type { AiShotCapture } from '../shell/ai-context';
 
@@ -379,6 +381,18 @@ function safeFileName(raw: string): string {
     .trim()
     .slice(0, 80);
   return s || 'audio';
+}
+
+/** base 书划词色点：沿用插件四色与圆形色点样式，后三色显示 Obsidian emoji 圆点 */
+function baseHighlightColors(): Array<{ value: string; css: string; emoji?: string; label?: string }> {
+  return HIGHLIGHT_COLORS.map((c) => {
+    const emoji = BASE_HIGHLIGHT_EMOJI[c.value];
+    return {
+      ...c,
+      ...(emoji ? { emoji } : {}),
+      ...(c.value === 'amber' ? { label: t('tool.highlight') } : {}),
+    };
+  });
 }
 
 export class ReaderView extends ItemView {
@@ -1753,6 +1767,7 @@ export class ReaderView extends ItemView {
       clipNote: () => this.onClipAction('clipNote'),
       clipPanel: () => this.onClipAction('clipPanel'),
       clipSummary: () => this.onClipAction('clipSummary'),
+      refresh: () => void this.reloadBaseBook(),
     };
     const spec = headerActionsFor(
       mobile,
@@ -1765,6 +1780,8 @@ export class ReaderView extends ItemView {
       !!this.clipSnap,
       /* 漫画：前三颗换成 排版 / 缩略图 / 书签；搜索、朗读这些不出现 */
       !!this.host.isManga,
+      /* base 书：只留阅读器已实现入口，其余暂不支持 */
+      !!this.host.isBase,
     ).map((id) => ({
       ...headerActionSpec(id),
       run: run[id],
@@ -2319,6 +2336,7 @@ export class ReaderView extends ItemView {
       clipNote: () => this.onClipAction('clipNote'),
       clipPanel: () => this.onClipAction('clipPanel'),
       clipSummary: () => this.onClipAction('clipSummary'),
+      refresh: () => void this.reloadBaseBook(),
     };
     /* 三个会变的标题（并排 / 朗读 / 沉浸）说的是「点了会怎样」：
        开着的时候应该是「关闭 / 停止 / 退出」，不是图标名。
@@ -2339,6 +2357,7 @@ export class ReaderView extends ItemView {
       this.host.isPdf,
       !!this.clipSnap,
       !!this.host.isManga,
+      !!this.host.isBase,
     )) {
       /* 剪藏三颗按「这一章能不能用」再筛一遍：底条时代它们按需显隐，
          搬进菜单后不筛的话「剪藏笔记」会在没有笔记的章节里常驻、
@@ -2781,7 +2800,114 @@ export class ReaderView extends ItemView {
     return resumeStartAnchor(p, blocks, chapter, ctx) ?? undefined;
   }
 
+  private handleNativeHighlights(entries: readonly BaseNativeHighlightItem[]): void {
+    const id = this.book?.id;
+    if (!id) return;
+    setBaseHighlights(id, entries);
+    notifyShell();
+  }
+
+  private handleNativeHighlightTap(info: NativeHighlightTapInfo): void {
+    const root = this.rootEl;
+    if (!root) return;
+    this.hideSelbar();
+    const bar = el('div', 'bzs-selbar is-native');
+    setHtml(bar, nativeHighlightBarHtml(info));
+    bar.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    });
+    bar.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>('[data-act]');
+      if (!btn) return;
+      const act = btn.dataset.act ?? '';
+      dispatchAction(act, btn);
+      this.hideSelbar();
+    });
+    root.appendChild(bar);
+    const rootRect = root.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
+    const pos = anchoredPlacement(
+      {
+        left: info.anchor.left - rootRect.left,
+        top: info.anchor.top - rootRect.top,
+        width: info.anchor.width,
+        height: info.anchor.height,
+      },
+      { width: barRect.width, height: barRect.height },
+      { width: rootRect.width, height: rootRect.height },
+      isMobileEnv() ? 'below' : 'above',
+    );
+    bar.style.left = `${pos.left}px`;
+    bar.style.top = `${pos.top}px`;
+    this.selbar = bar;
+  }
+
+  private notifyBaseHighlightError(error: BaseHighlightActionError): void {
+    const map: Partial<Record<BaseHighlightActionError['code'], MsgKey>> = {
+      unsupportedBlock: 'base.highlight.error.unsupportedBlock',
+      unsupportedInline: 'base.highlight.error.unsupportedInline',
+      partialAtomic: 'base.highlight.error.partialAtomic',
+      selectionNotFound: 'base.highlight.error.selectionNotFound',
+      ambiguousSelection: 'base.highlight.error.ambiguousSelection',
+      emptySelection: 'base.highlight.error.emptySelection',
+      noChange: 'base.highlight.error.noChange',
+      stale: 'base.highlight.error.stale',
+      writeFailed: 'base.highlight.error.writeFailed',
+    };
+    const key = map[error.code] ?? 'base.highlight.error.writeFailed';
+    notify(t(key, { detail: error.detail ?? '' }), 'error');
+  }
+
+  /** base 书：当前是否正在读 base 书（供动作层分流色点） */
+  isBaseReader(): boolean {
+    return this.host.isBase === true;
+  }
+
+  /** base 书划词条的高亮/取消高亮（或按色点改色/新增；自动划线只新增默认色） */
+  async toggleBaseHighlight(mode: 'toggle' | 'add' = 'toggle', color?: string): Promise<boolean> {
+    if (!this.host.isBase || !this.host.toggleNativeHighlight) return false;
+    const res = await this.host.toggleNativeHighlight(mode, color);
+    if (!res.ok) {
+      /* 点当前颜色本来就不该改源文：静默当作无操作，不弹「无需修改」错误 */
+      if (color && res.error.code === 'noChange') return false;
+      this.notifyBaseHighlightError(res.error);
+      return false;
+    }
+    this.hideSelbar();
+    this.host.clearSelection();
+    return true;
+  }
+
+  /** base 书点击/侧栏删除指定原生高亮 */
+  async deleteBaseHighlight(path: string, sourceStart: number, sourceEnd: number): Promise<boolean> {
+    if (!this.host.isBase || !this.host.deleteNativeHighlight) return false;
+    const res = await this.host.deleteNativeHighlight(path, sourceStart, sourceEnd);
+    if (!res.ok) {
+      this.notifyBaseHighlightError(res.error);
+      return false;
+    }
+    this.hideSelbar();
+    this.host.clearSelection();
+    return true;
+  }
+
+  /** 顶栏刷新：只对 base 书；重解析后更新目录并保持当前笔记位置 */
+  private async reloadBaseBook(): Promise<void> {
+    if (!this.host.isBase || !this.host.reload) return;
+    await this.host.reload();
+    this.publishToc();
+    this.syncToolState();
+    this.publishSurface?.();
+  }
+
   private toggleTts(): void {
+    if (this.host.isBase) {
+      notify(t('notice.base.unsupported'), 'info', 2200);
+      return;
+    }
     /* 「准备中」也算开着：再点一下是取消，不是又排一遍队（2026-11-15）。
        以前这里只看 speaking，而 speaking 要等播放器建好才为 true——中间
        那几秒里点第二下，走的还是「开始」，两条链路叠着跑，观感就是
@@ -3530,6 +3656,7 @@ export class ReaderView extends ItemView {
    * `point` 是刚写进去的那一条：设置层的落盘不保证同步可见，拿返回值更稳。
    */
   private maybeShowTtsResume(point?: TtsResumePoint | null): void {
+    if (this.host.isBase) return;
     if (this.closed || this.speaking || this.ttsOpening) return;
     const p = point ?? shellSettings().ttsResume;
     if (!p || p.bookId !== this.bookId) return;
@@ -3590,6 +3717,10 @@ export class ReaderView extends ItemView {
    * speakPage 自己退回这一页第一句——宁可少念一句，不可跳到别处。
    */
   private resumeTts(): void {
+    if (this.host.isBase) {
+      notify(t('notice.base.unsupported'), 'info', 2200);
+      return;
+    }
     if (this.speaking || this.ttsOpening) return;
     const p = shellSettings().ttsResume;
     if (!p || p.bookId !== this.bookId) return;
@@ -5262,20 +5393,27 @@ export class ReaderView extends ItemView {
    * 点一次色点，要换范围就重新拖选。
    */
   private autoMarkOnRelease(info: SelectionInfo): void {
-    if (isMobileShell()) return;
+    const isBase = this.host.isBase;
+    if (isMobileShell() && !isBase) return;
     if (!shellPrefs().autoMark) return;
     const book = this.book;
     if (!book) return;
     const gate: AutoMarkGate = {
       enabled: true,
-      mobile: false,
+      mobile: isBase ? false : isMobileShell(),
       hasText: !!info.text.trim(),
       isRegion: !!info.region,
-      alreadyMarked: !!findHighlight(book, info.cfiRange),
+      alreadyMarked: this.host.isBase
+        ? info.baseHighlightState === 'remove'
+        : !!findHighlight(book, info.cfiRange),
       overlayOpen: !!getShellState().overlay,
     };
     const ok = gate.isRegion ? shouldAutoMarkRegion(gate) : shouldAutoMarkOnSelect(gate);
     if (!ok) return;
+    if (isBase) {
+      void this.toggleBaseHighlight('add');
+      return;
+    }
     const id = autoMarkCurrentSelection();
     if (!id) return;
     this.autoMarkedAt = Date.now();
@@ -5318,10 +5456,16 @@ export class ReaderView extends ItemView {
        按 CFI 再找一次，那两颗才会写「查看名词 / 查看段落」。以前只看 marked，
        刚存完再选中同一段，按钮还写「存为名词」，点下去却打开了笔记。 */
     const saved = savedHighlight(book, marked, info.cfiRange);
+    const isBase = this.host.isBase;
     /* 划词时色点也要亮出「当前用哪个色」：设置页那行和这里读的是同一份
        state.pen。以前只按 marked 判，划词时四个色点都不亮，用户看不出
-       上次选的颜色还记着。点已有划线时仍按那条线的颜色亮。 */
-    const activeColor = marked?.color ?? getShellState().pen;
+       上次选的颜色还记着。点已有划线时仍按那条线的颜色亮；base 书选在
+       已有彩色高亮内时按那条高亮的颜色亮。 */
+    const baseColor =
+      info.baseHighlightColor && HIGHLIGHT_COLORS.some((c) => c.value === info.baseHighlightColor)
+        ? info.baseHighlightColor
+        : undefined;
+    const activeColor = isBase ? (baseColor ?? getShellState().pen) : (marked?.color ?? getShellState().pen);
 
     const bar = el('div', 'bzs-selbar');
     if (live) bar.classList.add('is-marked');
@@ -5334,9 +5478,12 @@ export class ReaderView extends ItemView {
     setHtml(
       bar,
       toolbarHtml({
-        marked: !!live,
+        marked: isBase ? false : !!live,
+        ...(isBase
+          ? { baseHighlight: info.baseHighlightState === 'remove' ? 'remove' : 'add' }
+          : {}),
         color: activeColor,
-        colors: HIGHLIGHT_COLORS,
+        colors: isBase ? baseHighlightColors() : HIGHLIGHT_COLORS,
         /* 手机只留用户设的颗数；桌面窄到放不下时，把知识库两颗收进「⋯」。
            2026-11-29：读用户自己那份布局（桌面 / 手机各存各的 prefs） */
         compact: isMobileShell(),
@@ -5562,6 +5709,10 @@ export class ReaderView extends ItemView {
     this.mounting = true;
     this.book = book;
     this.lastChapterIndex = -1;
+    if (book.fileRef.format === 'base') {
+      clearBaseHighlights(book.id);
+      notifyShell();
+    }
     /* 换书时先把上一本的剪藏 handle 收掉（两个 tab 各开一本时，
        旧 handle 里的 blob 与轮询不能跟着新书活着） */
     if (this.clipHandle) {
@@ -5606,8 +5757,11 @@ export class ReaderView extends ItemView {
        判定按「引擎种类」而不是只看 isPdf——否则从 EPUB 切到 CBZ 会
        复用上一个 foliate 实例，漫画视图根本挂不上来。 */
     const wantKind = book.fileRef.format === 'pdf' ? 'pdf'
-      : book.fileRef.format === 'cbz' ? 'manga' : 'book';
-    const curKind = this.host.isPdf ? 'pdf' : this.host.isManga ? 'manga' : 'book';
+      : book.fileRef.format === 'cbz' ? 'manga'
+        : book.fileRef.format === 'base' ? 'base' : 'book';
+    const curKind = this.host.isPdf ? 'pdf'
+      : this.host.isManga ? 'manga'
+        : this.host.isBase ? 'base' : 'book';
     if (wantKind !== curKind) {
       await this.host.destroy();
       this.host = createEngine(book.fileRef.format, this.api.app);
@@ -5700,6 +5854,8 @@ export class ReaderView extends ItemView {
           if (this.host.isPdf && shellPrefs().pdfAutoLink) this.schedulePdfLinkCopy(info);
         },
         onAnnotTap: (info) => this.openHighlight(info),
+        onNativeHighlights: (entries) => this.handleNativeHighlights(entries),
+        onNativeHighlightTap: (info) => this.handleNativeHighlightTap(info),
         /* PDF 视角（旋转 / 双页）按书记住：下次打开还在刚才那个角度 */
         onPdfViewState: (state) => this.savePdfView(state),
         /* PDF 反链：页面上的虚线框由引擎画，这份清单给侧栏「引用」页签 */
@@ -5739,7 +5895,8 @@ export class ReaderView extends ItemView {
              没有它就只能看到一片色块。剪藏本是虚拟书，没有封面可解。
              用户上传替换过封面（R4）时整条跳过：`coverPath` 在有
              `coverEdited` 时表示用户那张图，不能被原书封面缓存盖掉。 */
-          if (!clipBook && book.meta.coverEdited !== true) {
+          const isBaseBook = book.fileRef.format === 'base';
+          if (!clipBook && !isBaseBook && book.meta.coverEdited !== true) {
             void ensureCoverFromFoliate(this.api.app, book, fb).then(() => {
               if (book.meta.coverEdited === true) return;
               const path = coverPathOf(book.id);
@@ -5758,7 +5915,7 @@ export class ReaderView extends ItemView {
              太早扫会拿到上一本的书单。PDF 由引擎自己推，这里直接返回。
              扫描结果有缓存（按书路径），开书时清一次，别拿上一次的旧账。 */
           invalidatePdfBacklinks();
-          if (!clipBook) this.publishEpubCites();
+          if (!clipBook && !isBaseBook) this.publishEpubCites();
           this.api.store.touch();
           notifyShell();
         },
@@ -6173,7 +6330,7 @@ export class ReaderView extends ItemView {
    */
   private publishEpubCites(): void {
     const book = this.book;
-    if (!book || this.host.isPdf) return;
+    if (!book || this.host.isPdf || this.host.isBase) return;
     const hits = epubBacklinkHits(
       collectPdfBacklinks(this.api.app, book.fileRef.vaultPath),
       book.fileRef.vaultPath,
@@ -6199,7 +6356,7 @@ export class ReaderView extends ItemView {
    * 会把翻页卡出顿挫。等它安静下来再算。PDF 由引擎自己刷新，不掺和。
    */
   private scheduleEpubCites(): void {
-    if (this.host.isPdf) return;
+    if (this.host.isPdf || this.host.isBase) return;
     if (this.citesTimer !== null) window.clearTimeout(this.citesTimer);
     this.citesTimer = window.setTimeout(() => {
       this.citesTimer = null;
@@ -7020,6 +7177,10 @@ export class ReaderView extends ItemView {
     /* 两本书各开一个 tab 时，关掉 A 不该把 B 的目录一起清空——
        目录快照是全局一份，只认自己那本。 */
     if (this.book && getToc()?.bookId === this.book.id) clearToc();
+    if (this.book?.fileRef?.format === 'base') {
+      clearBaseHighlights(this.book.id);
+      notifyShell();
+    }
     this.hideSelbar();
     const book = this.book;
     if (book) {

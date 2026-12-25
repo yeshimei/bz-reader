@@ -11,9 +11,11 @@
  * ============================================================ */
 import { t, isChineseUI, type MsgKey } from '../../i18n';
 import type { ReaderBook } from '../../data/schema';
+import type { BaseNativeHighlightItem } from '../../data/base-highlight';
+import { getBaseHighlights } from '../base-highlights';
 import type { FoliateTOCItem } from '../../types/foliate';
 import type { BmkRow, MarkRow } from '../domain';
-import { bmksOf, groupByChapter, marksOf } from '../domain';
+import { bmksOf, groupByChapter, marksOf, nativeMarksOf } from '../domain';
 import type { MarkSort } from '../../data/mark-order';
 import type { SideTab } from '../state';
 import type { AiLogItem } from '../runtime';
@@ -48,6 +50,8 @@ export type { AiHistRow } from '../ai-chat';
 
 export interface SidebarView {
   book: ReaderBook | null;
+  /** base 书导航：目录内笔记的原生 == 高亮派生列表 */
+  nativeHighlights?: readonly BaseNativeHighlightItem[];
   tab: SideTab;
   toc: FoliateTOCItem[] | null;
   activeLabel: string;
@@ -252,19 +256,27 @@ function bookmarksBody(rows: BmkRow[]): string {
 }
 
 function highlightRowHtml(m: MarkRow): string {
-  return `<div class="bzs-hlit" style="--c:${m.css}" data-act="hljump" data-id="${esc(m.id)}" role="button" tabindex="0">
-              <span class="tx"><i class="dot" style="background:${m.css}"></i>${esc(m.text)}</span>
+  const jumpAttrs = m.native
+    ? `data-act="basehljump" data-cfi="${esc(m.cfiRange)}" data-book="${esc(m.bookId)}"`
+    : `data-act="hljump" data-id="${esc(m.id)}"`;
+  const delAttrs = m.nativeTarget
+    ? `data-act="basedel" data-path="${esc(m.nativeTarget.path)}" data-start="${m.nativeTarget.sourceStart}" data-end="${m.nativeTarget.sourceEnd}" data-book="${esc(m.bookId)}"`
+    : `data-act="delmark" data-id="${esc(m.id)}"`;
+  const dot = `<i class="dot" style="background:${m.css}"></i>`;
+  return `<div class="bzs-hlit" style="--c:${m.css}" ${jumpAttrs} role="button" tabindex="0">
+              <span class="tx">${dot}${esc(m.text)}</span>
               ${m.comment ? `<span class="cm"><b>${t('side.ideaTag')}</b><span class="cmm">${esc(m.comment)}</span></span>` : ''}
               ${kbViewButtonsHtml(m.kb)}
-              <button class="x" data-act="delmark" data-id="${esc(m.id)}"><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button>
+              <button class="x" ${delAttrs}><span class="bzs-sr-only">${t('side.delete')}</span>${ico('x')}</button>
             </div>`;
 }
 
-function highlightsBody(rows: MarkRow[]): string {
+function highlightsBody(rows: MarkRow[], baseNative = false): string {
   /* 这一页只有「看 / 跳回去 / 删」。2026-11-20 起「加入复习」入口不再放这儿
      （改从文字工具栏 / 书右键进入），侧栏划线条目回归纯记号列表。 */
   if (!rows.length) {
-    return `<div class="bzs-empty">${t('side.highlights.empty')}<br>${t('side.highlights.emptyHint')}</div>`;
+    const hint = baseNative ? t('base.highlight.emptyHint') : t('side.highlights.emptyHint');
+    return `<div class="bzs-empty">${t('side.highlights.empty')}<br>${hint}</div>`;
   }
   if (rows.length <= SIDEBAR_BATCH) {
     return groupByChapter(rows)
@@ -858,14 +870,24 @@ function aiBody(v: SidebarView): string {
   return idx.state === 'ready' ? indexChat(v, idx) : indexBody(v, idx);
 }
 
+function baseHighlightsFor(
+  book: ReaderBook,
+  provided?: readonly BaseNativeHighlightItem[],
+): readonly BaseNativeHighlightItem[] {
+  return provided ?? getBaseHighlights(book.id);
+}
+
 export function viewSidebar(v: SidebarView): string {
   const book = v.book;
+  const isBase = book?.fileRef?.format === 'base';
+  const nativeHighlights = isBase && book ? baseHighlightsFor(book, v.nativeHighlights) : [];
+  const tab = isBase && v.tab === 'ai' ? 'toc' : v.tab;
   const title = book ? book.meta.title || t('side.untitled') : t('side.noBook');
   const author = book?.meta.author ? `<span class="author">${esc(book.meta.author)}</span>` : '';
   const counts = book
     ? {
         bookmarks: (book.notes?.bookmarks ?? []).length,
-        highlights: (book.notes?.highlights ?? []).length,
+        highlights: isBase ? nativeHighlights.length : (book.notes?.highlights ?? []).length,
       }
     : { bookmarks: 0, highlights: 0 };
 
@@ -881,13 +903,14 @@ export function viewSidebar(v: SidebarView): string {
           : 0;
 
   const tabs = SIDE_TABS
-    .map((tab) => {
-      const n = tabCount(tab.value);
+    .filter((item) => !(item.value === 'ai' && isBase))
+    .map((item) => {
+      const n = tabCount(item.value);
       /* 三位数会把页签挤歪：超过 99 只报「99+」，准确数在各自的页里还能数 */
       const badge = n > 99 ? '99+' : String(n);
-      const label = t(tab.key);
-      return `<button class="bzs-sbtab${v.tab === tab.value ? ' on' : ''}" data-act="sbtab" data-tab="${tab.value}"><span class="bzs-sr-only">${label}</span>${icoNative(
-        tab.icon,
+      const label = t(item.key);
+      return `<button class="bzs-sbtab${tab === item.value ? ' on' : ''}" data-act="sbtab" data-tab="${item.value}"><span class="bzs-sr-only">${label}</span>${icoNative(
+        item.icon,
       )}${n ? `<span class="n">${badge}</span>` : ''}</button>`;
     })
     .join('');
@@ -895,7 +918,7 @@ export function viewSidebar(v: SidebarView): string {
   let body: string;
   if (!book) {
     body = `<div class="bzs-empty">${t('side.empty')}<br>${t('side.emptyHint')}</div>`;
-  } else if (v.tab === 'toc') {
+  } else if (tab === 'toc') {
     body = v.toc?.length
       ? tocBody(
           v.toc,
@@ -906,11 +929,13 @@ export function viewSidebar(v: SidebarView): string {
       : `<div class="bzs-empty">${t('side.toc.notReady')}<br><button class="bzs-btn sm" data-act="openbook" data-id="${esc(
           book.id,
         )}">${t('side.toc.openCurrent')}</button></div>`;
-  } else if (v.tab === 'bookmarks') {
+  } else if (tab === 'bookmarks') {
     body = bookmarksBody(bmksOf(book));
-  } else if (v.tab === 'highlights') {
-    body = highlightsBody(marksOf(book, v.markSort ?? 'time'));
-  } else if (v.tab === 'cites') {
+  } else if (tab === 'highlights') {
+    body = isBase
+      ? highlightsBody(nativeMarksOf(book, nativeHighlights), true)
+      : highlightsBody(marksOf(book, v.markSort ?? 'time'));
+  } else if (tab === 'cites') {
     body = citesBody(v.cites ?? [], v.activePage ?? 0, v.citesOnlyPage === true);
   } else {
     body = aiBody(v);
@@ -918,7 +943,7 @@ export function viewSidebar(v: SidebarView): string {
 
   /* 只有真正进到聊天态才切成「消息自己滚 + 输入条钉底」的布局；
      建索引 / 选建法 / 没配服务那几屏还是普通整页滚动。 */
-  const aiChat = v.tab === 'ai' && v.aiReady && v.aiIndex?.state === 'ready';
+  const aiChat = tab === 'ai' && v.aiReady && v.aiIndex?.state === 'ready';
   return `<div class="bzs-side">
     <div class="bzs-sbtabs">${tabs}</div>
     <div class="bzs-sbhead"><b>${esc(title)}</b>${author}</div>
@@ -935,6 +960,7 @@ export function attachSidebarAuto(
   book: ReaderBook | null,
   tab: SideTab,
   sort: MarkSort,
+  nativeHighlights?: readonly BaseNativeHighlightItem[],
 ): (() => void) | null {
   if (!book) return null;
   const autos: { destroy: () => void }[] = [];
@@ -967,7 +993,10 @@ export function attachSidebarAuto(
   if (tab !== 'highlights') return null;
   const host = root.querySelector<HTMLElement>('[data-role="hlroot"]');
   if (!host) return null;
-  const groups = groupByChapter(marksOf(book, sort));
+  const rows = book.fileRef?.format === 'base'
+    ? nativeMarksOf(book, baseHighlightsFor(book, nativeHighlights))
+    : marksOf(book, sort);
+  const groups = groupByChapter(rows);
   let groupSentinel: HTMLElement | null = null;
   const paintGroup = (g: (typeof groups)[number]): void => {
     const block = createDiv();

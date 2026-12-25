@@ -925,6 +925,11 @@ export function createPlugin(cfg: PluginConfig) {
         reloadOfflineAudio: () => void this.activeReader()?.reloadOfflineAudio(),
         deleteOfflineAudio: () => void this.activeReader()?.deleteOfflineAudio(),
         recognizePage: (page, bookId) => this.activeReader()?.recognizePageAt(page, bookId),
+        isBaseReader: () => this.activeReader()?.isBaseReader() ?? false,
+        toggleBaseHighlight: (mode, color) =>
+          this.activeReader()?.toggleBaseHighlight(mode, color) ?? Promise.resolve(false),
+        deleteBaseHighlight: (path, sourceStart, sourceEnd) =>
+          this.activeReader()?.deleteBaseHighlight(path, sourceStart, sourceEnd) ?? Promise.resolve(false),
         exportChapters: async (opts) => {
           const view = this.activeReader();
           /* 建画像要的是「这本书」的正文：视图里开着另一本时宁可返回空，
@@ -2358,7 +2363,9 @@ export function createPlugin(cfg: PluginConfig) {
      */
     private registerBookFileExtensions(): void {
       for (const fmt of PRO_FORMATS) {
-        if (fmt === 'txt') continue;
+        /* .txt 原生是纯文本笔记；.base 原生是 Obsidian Bases 界面。抢注哪一个都会
+           让用户失去原来的打开方式：base 书只通过「加入书架」/导入面板扫描入库。 */
+        if (fmt === 'txt' || fmt === 'base') continue;
         try {
           this.registerExtensions([fmt], VIEW_TYPE_READER);
         } catch {

@@ -11,6 +11,7 @@
 
 import type { App } from 'obsidian';
 import type { BookFormat } from '../data/schema';
+import type { BaseHighlightActionResult, BaseNativeHighlightItem } from '../data/base-highlight';
 import type { ReaderPrefs } from '../data/prefs';
 import type { FoliateTOCItem } from '../types/foliate';
 import type { HostAnnotation, MountOptions, SearchHit } from './host';
@@ -19,6 +20,7 @@ import { EngineHost } from './host';
 import type { Anchor } from '../core/tts-anchor';
 import { PdfEngineHost } from './pdf/host';
 import { MangaEngineHost } from './manga/host';
+import { BaseBookEngineHost } from './base/host';
 
 /**
  * 跳转历史（「回到上一处」）。
@@ -137,6 +139,8 @@ export interface ReaderEngine {
   readonly isPdf: boolean;
   /** 漫画走第三套渲染（图片页，没有文字层） */
   readonly isManga?: boolean;
+  /** base 书走专用 Markdown 渲染引擎 */
+  readonly isBase?: boolean;
   /**
    * 引擎自己的翻页方式（漫画有独立于全局 prefs.flow 的排版流）。
    * 不提供时视图层退回 PDF / EPUB 各自的偏好。
@@ -269,6 +273,18 @@ export interface ReaderEngine {
   /** 章名 → 章序号（AI 依据跳转要在目标章里搜，先算好序号）；找不到 -1 */
   chapterIndexOf?(title: string): number;
   clearSearch(): void;
+  /** base 书手动刷新：重新解析 .base 并重渲染当前笔记 */
+  reload?(): Promise<void>;
+  /** base 书当前目录内所有笔记派生的原生 == 高亮（按目录章节 + 源码顺序） */
+  nativeHighlights?(): readonly BaseNativeHighlightItem[];
+  /** base 书：切换/添加当前选区对应的原生高亮（可带色名改色；直接改写源笔记） */
+  toggleNativeHighlight?(mode?: 'toggle' | 'add', color?: string): Promise<BaseHighlightActionResult>;
+  /** base 书：按源文件位置删除一个原生高亮 */
+  deleteNativeHighlight?(
+    path: string,
+    sourceStart: number,
+    sourceEnd: number,
+  ): Promise<BaseHighlightActionResult>;
   /**
    * 只把词标在页面上，不再扫一遍。
    *
@@ -326,5 +342,6 @@ export interface ReaderEngine {
 export function createEngine(format: BookFormat, app: App): ReaderEngine {
   if (format === 'pdf') return new PdfEngineHost(app);
   if (format === 'cbz') return new MangaEngineHost(app);
+  if (format === 'base') return new BaseBookEngineHost(app);
   return new EngineHost(app);
 }
