@@ -63,7 +63,7 @@ import { activateLicense as activateLicenseLegacy, activateLicenseLocal as apply
 import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseApiResult, type LicenseNotice, type LicensePolicy } from './data/license-api';
 import { DEFAULT_LICENSE_API_BASE, LICENSE_CONFIG_TTL_MS, currentLicenseApiBase, refreshLicenseApiConfig, setLicenseApiBase, type RefreshConfigOpts } from './data/license-config';
 import { compareVersions } from './core/version';
-import { refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
+import { clearRevoked, markRevoked, refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { applyEinkMode, einkActive } from './shell/eink';
 import { refreshPatrons } from './data/patrons';
@@ -2072,37 +2072,53 @@ export function createPlugin(cfg: PluginConfig) {
      * 降基础版、弹定向公告；返回 policy / notices 时更新本地策略与公告。
      * 网络失败仍静默——离线用户不该被这道门卡住。
      *
+     * 返回 'hit'（服务端判停用）/ 'clear'（服务端确认正常）/ 'unknown'
+     * （接口不可达或没给出结论）给设置页「核对」按钮复用。
+     *
      * 2026-12-24：验证地址不可用（断网 / 超时 / 5xx / 地址失效）时，先拉一次
      * 在线配置看地址有没有换过；换过就按新地址重报一次。仍不可用就按之前的
      * 方式静默放行（停用判定回到启动时的停用名单那条路，不降级已激活用户）。
+     *
+     * 2026-12-26：服务端判停用要写进 data/revoked 的本地标记（`markRevoked`）。
+     * entitlement 的同步判定（`revokedCode() === license`）只认那份标记，
+     * 以前只调 noteRevoked() 只记了观测字段，界面仍按高级版放行。
      */
-    private async reportLicenseCheck(): Promise<void> {
-      if (this.closed) return;
+    private async reportLicenseCheck(): Promise<'hit' | 'clear' | 'unknown'> {
+      if (this.closed) return 'unknown';
       const ent = entitlement();
-      if (!ent.license) return;
+      if (!ent.license) return 'unknown';
       const meta = this.licenseMeta(ent.installId);
       let res = await checkOnline(ent.license, meta);
-      if (this.closed) return;
+      if (this.closed) return 'unknown';
       this.rememberLicensePolicy(res.policy);
 
       if (this.licenseEndpointUnavailable(res)) {
         const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
-        if (this.closed) return;
+        if (this.closed) return 'unknown';
         if (moved) {
           res = await checkOnline(ent.license, meta);
-          if (this.closed) return;
+          if (this.closed) return 'unknown';
           this.rememberLicensePolicy(res.policy);
         }
       }
 
+      /* 接口本身不可用：不判定，启动 / 定时器这条路按旧口径静默放行。 */
+      if (this.licenseEndpointUnavailable(res)) {
+        if (res.error === 'offline' || res.error === 'timeout') this.applyOfflinePolicy();
+        else console.warn('[bz-reader] online license check:', res.error || 'failed');
+        return 'unknown';
+      }
+
       if (res.revoked) {
+        const at = Date.parse(res.serverTime || '') || Date.now();
+        markRevoked(ent.license, at);
         noteRevoked();
         await this.flushCfg();
         notify(t('notice.license.revoked', { id: res.codeId || ent.licenseId || '' }), 'error');
         const ban = res.notice || (res.notices || []).find((n) => n.severity === 'error');
         await this.maybeShowLicenseNotice(ban ? [ban] : res.notices);
         notifyShell();
-        return;
+        return 'hit';
       }
 
       /* 服务端不认识这枚码：老用户升级上来，走一次存量回填。 */
@@ -2118,17 +2134,21 @@ export function createPlugin(cfg: PluginConfig) {
       }
 
       if (res.ok) {
+        /* 服务端说正常：清掉之前残留的本地停用标记（解封 / 误判后自动恢复）。
+           服务端不认识的老码不清，免得抹掉本地停用名单的结论。 */
+        if (res.known !== false) {
+          clearRevoked();
+          clearRevokedMark();
+        }
         this.cfg.licenseLastCheckAt = Date.now();
         this.persistCfg();
         setOfflinePolicyBlock(false);
-      } else if (res.error === 'offline' || res.error === 'timeout') {
-        this.applyOfflinePolicy();
+        if (res.notices?.length) await this.maybeShowLicenseNotice(res.notices);
+        return 'clear';
       }
 
-      if (res.notices?.length) await this.maybeShowLicenseNotice(res.notices);
-      if (!res.ok && res.error !== 'offline' && res.error !== 'timeout') {
-        console.warn('[bz-reader] online license check:', res.error || 'failed');
-      }
+      console.warn('[bz-reader] online license check:', res.error || 'failed');
+      return 'unknown';
     }
 
     /**
@@ -2211,6 +2231,8 @@ export function createPlugin(cfg: PluginConfig) {
       }
 
       if (online.revoked) {
+        /* 写本地停用标记，entitlement 的同步判定才会真降基础版（码保留，解封可恢复）。 */
+        markRevoked(clean, Date.parse(online.serverTime || '') || Date.now());
         if (ent.license === clean) {
           noteRevoked();
           await this.flushCfg();
@@ -2370,12 +2392,25 @@ export function createPlugin(cfg: PluginConfig) {
     /**
      * 设置页「核对」按钮：跳过 24 小时，立刻拉一次。
      *
+     * 2026-12-26 起先问在线授权服务（权威来源）：服务端判停用立刻降基础版，
+     * 服务端确认正常就清掉本地标记。只有在线接口不可达（断网 / 超时 / 5xx）
+     * 时才退回拉 GitHub / 码云停用名单。
+     *
      * 三种结果各给人话：命中（停用）、没有（正常，可能顺带把之前误判的解封了）、
      * 拉不到（网络）。不管哪种都重绘——用户点它就是为了看到新状态。
      */
     async recheckRevoked(): Promise<'hit' | 'clear' | 'unknown' | 'skipped'> {
       const code = entitlement().license;
       if (!code) return 'unknown';
+
+      const online = await this.reportLicenseCheck();
+      if (online === 'hit') return 'hit';
+      if (online === 'clear') {
+        notify(t('notice.license.rechecked'));
+        notifyShell();
+        return 'clear';
+      }
+
       const verdict = await refreshRevoked(code, { force: true });
       if (verdict === 'hit') {
         noteRevoked();
