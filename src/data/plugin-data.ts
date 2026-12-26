@@ -61,6 +61,8 @@ export interface PluginDataFile {
   licenseApiBase: string;
   /** 最近一次成功拉到在线地址配置的时刻（毫秒）；24 小时内不重复拉 */
   licenseApiBaseAt: number;
+  /** 清除授权时离线失败的待释放设备名额（下次启动补发 deactivate；最多 5 条） */
+  licensePendingDeactivate: Array<{ code: string; installId: string }>;
   /* 旧版本这里还有一个 `devTier`（测试库「强制基础版」的覆盖开关）：
      2026-11-12 起那条命令改成真降级（清码），覆盖字段随之删除。老 data.json
      里残留的值读进来就丢，下一次落盘自然消失，不会再压住授权。 */
@@ -81,6 +83,7 @@ export const EMPTY_PLUGIN_DATA: PluginDataFile = {
   licenseLastCheckAt: 0,
   licenseApiBase: '',
   licenseApiBaseAt: 0,
+  licensePendingDeactivate: [],
 };
 
 /**
@@ -111,5 +114,14 @@ export function normalizePluginData(raw: unknown): PluginDataFile {
     licenseApiBase: typeof d.licenseApiBase === 'string' ? d.licenseApiBase.slice(0, 200) : '',
     licenseApiBaseAt:
       typeof d.licenseApiBaseAt === 'number' && d.licenseApiBaseAt > 0 ? d.licenseApiBaseAt : 0,
+    licensePendingDeactivate: Array.isArray(d.licensePendingDeactivate)
+      ? d.licensePendingDeactivate
+          .map((x) => ({
+            code: typeof x?.code === 'string' ? x.code.trim().slice(0, 4000) : '',
+            installId: typeof x?.installId === 'string' ? x.installId.trim().slice(0, 120) : '',
+          }))
+          .filter((x) => !!x.code)
+          .slice(-5)
+      : [],
   };
 }

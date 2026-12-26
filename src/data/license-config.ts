@@ -13,11 +13,11 @@
  * ============================================================ */
 
 import { requestUrl } from 'obsidian';
-import { TIMEOUT_JSON_MS, fetchFirstValid, proxyUrl, withBust } from './remote-source';
+import { TIMEOUT_JSON_MS, fetchFirstValid, proxyUrl, withBust, withTimeout } from './remote-source';
 import type { SourceId } from './remote-source';
+import { DEFAULT_LICENSE_API_BASE, normalizeApiBase } from './license-api-url.mjs';
 
-/** 默认授权服务地址：已备案域名 + HTTPS 证书（nginx 反代到 8787 的 /v1/*） */
-export const DEFAULT_LICENSE_API_BASE = 'https://baizai.xyz/lic';
+export { DEFAULT_LICENSE_API_BASE, normalizeApiBase };
 
 const GITHUB_RAW = 'https://raw.githubusercontent.com/yeshimei/bz-reader/master/docs/license.json';
 const GITEE_RAW = 'https://gitee.com/ntbl/bz-reader/raw/master/docs/license.json';
@@ -44,23 +44,6 @@ export type LicenseConfigHttp = (url: string, timeoutMs: number) => Promise<stri
 let apiBase = DEFAULT_LICENSE_API_BASE;
 let lastAttemptAt = 0;
 let inflight: Promise<LicenseConfigRefresh> | null = null;
-
-/**
- * 规整一个候选地址：只收 https，去掉末尾斜杠；不合法返回空串。
- */
-export function normalizeApiBase(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed || trimmed.length > 200) return '';
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'https:' || !url.hostname) return '';
-    if (url.search || url.hash) return '';
-  } catch {
-    return '';
-  }
-  return trimmed;
-}
 
 /** 取 `docs/license.json` 里的 apiBase；JSON 坏了 / 字段不合法返回空串 */
 export function parseLicenseConfig(text: string | null): string {
@@ -89,22 +72,18 @@ export function setLicenseApiBase(base: unknown): string {
 }
 
 async function defaultHttpGet(url: string, timeoutMs: number): Promise<string | null> {
-  let timer: number | null = null;
   try {
-    const timeout = new Promise<null>((resolve) => {
-      timer = window.setTimeout(() => resolve(null), timeoutMs);
-    });
-    const req = requestUrl({ url, method: 'GET', throw: false })
-      .then((resp) => {
-        if (!resp || resp.status < 200 || resp.status >= 300) return null;
-        return resp.text;
-      })
-      .catch(() => null);
-    return await Promise.race([req, timeout]);
+    return await withTimeout(
+      requestUrl({ url, method: 'GET', throw: false })
+        .then((resp) => {
+          if (!resp || resp.status < 200 || resp.status >= 300) return null;
+          return resp.text;
+        })
+        .catch(() => null),
+      timeoutMs,
+    );
   } catch {
     return null;
-  } finally {
-    if (timer !== null) window.clearTimeout(timer);
   }
 }
 

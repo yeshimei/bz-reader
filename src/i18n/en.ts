@@ -2338,6 +2338,5 @@ export const EN: Record<MsgKey, string> = {
   'base.error.structure.other': '[TODO] base.error.structure.other',
   'base.book.meta.label': '[TODO] base.book.meta.label',
   'base.book.meta.notes': '[TODO] base.book.meta.notes {count}',
-  'license.minVersion': '[TODO] license.minVersion',
-  'license.serverError': '[TODO] license.serverError',
+  'license.minVersion': 'This plugin version is too old. Update the plugin before using Pro features.',
 };

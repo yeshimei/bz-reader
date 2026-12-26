@@ -63,7 +63,7 @@ import { activateLicense as activateLicenseLegacy, activateLicenseLocal as apply
 import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseApiResult, type LicenseNotice, type LicensePolicy } from './data/license-api';
 import { DEFAULT_LICENSE_API_BASE, LICENSE_CONFIG_TTL_MS, currentLicenseApiBase, refreshLicenseApiConfig, setLicenseApiBase, type RefreshConfigOpts } from './data/license-config';
 import { compareVersions } from './core/version';
-import { clearRevoked, markRevoked, refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
+import { clearRevoked, markRevoked, markRevokedChecked, refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { applyEinkMode, einkActive } from './shell/eink';
 import { refreshPatrons } from './data/patrons';
@@ -514,6 +514,9 @@ export function createPlugin(cfg: PluginConfig) {
       /* 在线授权：有码就后台报一次「这台设备还在用」，供统计活跃用户与版本。
          不 await——服务不可达时不能让首帧等 5 秒。没有码（基础版）直接跳过。 */
       window.setTimeout(() => void this.reportLicenseCheck(), 1500);
+      if (this.cfg.licensePendingDeactivate.length) {
+        window.setTimeout(() => void this.flushPendingDeactivate(), 2000);
+      }
       this.scheduleLicenseCheck();
       /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
          不 await——网络慢时不能拖住首帧。 */
@@ -975,11 +978,16 @@ export function createPlugin(cfg: PluginConfig) {
           setOfflinePolicyBlock(false);
           setMinVersionBlock(false);
           if (had) {
-            void this.flushCfg();
+            if (before.license) {
+              this.queuePendingDeactivate(before.license, before.installId || '');
+              void this.flushCfg();
+              /* 释放服务端设备名额；失败（断网 / 接口不可用）留在 pending 里，下次启动再补发。 */
+              void this.flushPendingDeactivate();
+            } else {
+              void this.flushCfg();
+            }
             /* 降级后墨水屏必须立刻落回普通渲染（存着的开关还在） */
             applyEinkMode(einkActive(this.currentPrefs()));
-            /* 释放服务端设备名额；失败不影响本地清除，下次 check 会再收敛。 */
-            if (before.license) void deactivateOnline(before.license, this.licenseMeta(before.installId));
           }
           notifyShell();
           return had;
@@ -1959,9 +1967,7 @@ export function createPlugin(cfg: PluginConfig) {
       if (typeof p.version !== 'number') return undefined;
       return {
         version: p.version,
-        requireOnlineActivation: p.requireOnlineActivation !== false,
         offlineGraceDays: Number(p.offlineGraceDays) || 0,
-        defaultMaxActivations: Number(p.defaultMaxActivations) || 999,
         enforceRevocation: p.enforceRevocation !== false,
         announcementsEnabled: p.announcementsEnabled !== false,
         backfillEnabled: p.backfillEnabled !== false,
@@ -1970,36 +1976,36 @@ export function createPlugin(cfg: PluginConfig) {
       };
     }
 
-    /** 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。 */
-    private applyOfflinePolicy(now = Date.now()): void {
+    /** 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。返回是否改变了锁定态。 */
+    private applyOfflinePolicy(now = Date.now()): boolean {
+      const before = entitlement().offlineBlock;
       const p = this.currentLicensePolicy();
       const hasLicense = Boolean(entitlement().license);
-      if (!hasLicense || !p || p.offlineGraceDays === 0) {
-        setOfflinePolicyBlock(false);
-        return;
+      let blocked = false;
+      if (hasLicense && p && p.offlineGraceDays !== 0) {
+        const last = Number(this.cfg.licenseLastCheckAt) || 0;
+        blocked = p.offlineGraceDays < 0 || !last || now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000;
       }
-      const last = Number(this.cfg.licenseLastCheckAt) || 0;
-      if (p.offlineGraceDays < 0 || !last) {
-        setOfflinePolicyBlock(true);
-        return;
-      }
-      setOfflinePolicyBlock(now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000);
+      setOfflinePolicyBlock(blocked);
+      return blocked !== before;
     }
 
-    /** 服务端策略要求的最低版本：当前版本低于门槛时临时关闭高级功能。 */
-    private applyMinVersionPolicy(policy?: LicensePolicy): void {
+    /** 服务端策略要求的最低版本：当前版本低于门槛时临时关闭高级功能。返回是否改变了锁定态。 */
+    private applyMinVersionPolicy(policy?: LicensePolicy): boolean {
+      const before = entitlement().minVersionBlock;
       const min = String(policy?.minPluginVersion || '').trim();
       const now = String(this.manifest?.version || '').trim();
       setMinVersionBlock(Boolean(min && now && compareVersions(now, min) < 0));
+      return entitlement().minVersionBlock !== before;
     }
 
-    /** 缓存服务端策略；值变了才落盘，并按新的 check 间隔重排定时器。 */
-    private rememberLicensePolicy(policy?: LicensePolicy): void {
-      if (!policy) return;
-      this.applyMinVersionPolicy(policy);
+    /** 缓存服务端策略；值变了才落盘，并按新的 check 间隔重排定时器。返回最低版本锁是否变化。 */
+    private rememberLicensePolicy(policy?: LicensePolicy): boolean {
+      if (!policy) return false;
+      const minChanged = this.applyMinVersionPolicy(policy);
       const prev = JSON.stringify(this.cfg.licensePolicy ?? null);
       const next = JSON.stringify(policy);
-      if (prev === next) return;
+      if (prev === next) return minChanged;
       this.cfg.licensePolicy = policy;
       this.cfg.licensePolicyAt = Date.now();
       this.persistCfg();
@@ -2008,6 +2014,7 @@ export function createPlugin(cfg: PluginConfig) {
         this.licenseCheckTimer = null;
         this.scheduleLicenseCheck();
       }
+      return minChanged;
     }
 
     /** 服务端公告 → 现有公告弹窗的数据形状。 */
@@ -2072,25 +2079,26 @@ export function createPlugin(cfg: PluginConfig) {
      * 降基础版、弹定向公告；返回 policy / notices 时更新本地策略与公告。
      * 网络失败仍静默——离线用户不该被这道门卡住。
      *
-     * 返回 'hit'（服务端判停用）/ 'clear'（服务端确认正常）/ 'unknown'
-     * （接口不可达或没给出结论）给设置页「核对」按钮复用。
+     * 返回 'hit'（服务端判停用）/ 'clear'（服务端确认正常）/ 'expired'
+     * （服务端确认码已过期）/ 'unknown'（接口不可达或没给出结论）给设置页
+     * 「核对」按钮复用。
      *
      * 2026-12-24：验证地址不可用（断网 / 超时 / 5xx / 地址失效）时，先拉一次
      * 在线配置看地址有没有换过；换过就按新地址重报一次。仍不可用就按之前的
      * 方式静默放行（停用判定回到启动时的停用名单那条路，不降级已激活用户）。
      *
-     * 2026-12-26：服务端判停用要写进 data/revoked 的本地标记（`markRevoked`）。
-     * entitlement 的同步判定（`revokedCode() === license`）只认那份标记，
-     * 以前只调 noteRevoked() 只记了观测字段，界面仍按高级版放行。
+     * 2026-12-26：服务端判停用要写进 data/revoked 的本地标记（`markRevoked`，
+     * 来源记为 server），entitlement 的同步判定（`revokedCode() === license`）
+     * 只认那份标记；旧停用名单无权清掉它。自动核对改变了锁定态要重绘壳层。
      */
-    private async reportLicenseCheck(): Promise<'hit' | 'clear' | 'unknown'> {
+    private async reportLicenseCheck(): Promise<'hit' | 'clear' | 'expired' | 'unknown'> {
       if (this.closed) return 'unknown';
       const ent = entitlement();
       if (!ent.license) return 'unknown';
       const meta = this.licenseMeta(ent.installId);
       let res = await checkOnline(ent.license, meta);
       if (this.closed) return 'unknown';
-      this.rememberLicensePolicy(res.policy);
+      let uiChanged = this.rememberLicensePolicy(res.policy);
 
       if (this.licenseEndpointUnavailable(res)) {
         const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
@@ -2098,20 +2106,25 @@ export function createPlugin(cfg: PluginConfig) {
         if (moved) {
           res = await checkOnline(ent.license, meta);
           if (this.closed) return 'unknown';
-          this.rememberLicensePolicy(res.policy);
+          uiChanged = this.rememberLicensePolicy(res.policy) || uiChanged;
         }
       }
 
       /* 接口本身不可用：不判定，启动 / 定时器这条路按旧口径静默放行。 */
       if (this.licenseEndpointUnavailable(res)) {
-        if (res.error === 'offline' || res.error === 'timeout') this.applyOfflinePolicy();
-        else console.warn('[bz-reader] online license check:', res.error || 'failed');
+        if (res.error === 'offline' || res.error === 'timeout') {
+          if (this.applyOfflinePolicy()) uiChanged = true;
+        } else {
+          console.warn('[bz-reader] online license check:', res.error || 'failed');
+        }
+        if (uiChanged) notifyShell();
         return 'unknown';
       }
 
-      if (res.revoked) {
+      if (res.revoked || res.error === 'revoked' || res.status === 'revoked') {
         const at = Date.parse(res.serverTime || '') || Date.now();
-        markRevoked(ent.license, at);
+        markRevoked(ent.license, at, 'server');
+        markRevokedChecked(Date.now());
         noteRevoked();
         await this.flushCfg();
         notify(t('notice.license.revoked', { id: res.codeId || ent.licenseId || '' }), 'error');
@@ -2126,7 +2139,7 @@ export function createPlugin(cfg: PluginConfig) {
         const policy = res.policy ?? this.currentLicensePolicy();
         if (policy?.backfillEnabled !== false) {
           const bf = await backfillOnline(ent.license, meta);
-          this.rememberLicensePolicy(bf.policy);
+          uiChanged = this.rememberLicensePolicy(bf.policy) || uiChanged;
           if (!bf.ok && bf.error !== 'offline' && bf.error !== 'timeout') {
             console.warn('[bz-reader] license backfill:', bf.error);
           }
@@ -2134,20 +2147,25 @@ export function createPlugin(cfg: PluginConfig) {
       }
 
       if (res.ok) {
+        const wasRevoked = entitlement().revoked;
+        const wasBlocked = entitlement().offlineBlock;
         /* 服务端说正常：清掉之前残留的本地停用标记（解封 / 误判后自动恢复）。
            服务端不认识的老码不清，免得抹掉本地停用名单的结论。 */
         if (res.known !== false) {
           clearRevoked();
           clearRevokedMark();
+          markRevokedChecked(Date.now());
         }
         this.cfg.licenseLastCheckAt = Date.now();
         this.persistCfg();
         setOfflinePolicyBlock(false);
         if (res.notices?.length) await this.maybeShowLicenseNotice(res.notices);
-        return 'clear';
+        if (uiChanged || wasRevoked || wasBlocked) notifyShell();
+        return res.status === 'expired' ? 'expired' : 'clear';
       }
 
       console.warn('[bz-reader] online license check:', res.error || 'failed');
+      if (uiChanged) notifyShell();
       return 'unknown';
     }
 
@@ -2230,9 +2248,11 @@ export function createPlugin(cfg: PluginConfig) {
         }
       }
 
-      if (online.revoked) {
-        /* 写本地停用标记，entitlement 的同步判定才会真降基础版（码保留，解封可恢复）。 */
-        markRevoked(clean, Date.parse(online.serverTime || '') || Date.now());
+      /* 服务端 /v1/activate 判停用返回 HTTP 403 + error/status='revoked'（不一定带
+         revoked 布尔）；/v1/check 则带 revoked:true。两种形状都要按停用处理。 */
+      if (online.revoked || online.error === 'revoked' || online.status === 'revoked') {
+        /* 写本地停用标记（来源 server），entitlement 的同步判定才会真降基础版（码保留，解封可恢复）。 */
+        markRevoked(clean, Date.parse(online.serverTime || '') || Date.now(), 'server');
         if (ent.license === clean) {
           noteRevoked();
           await this.flushCfg();
@@ -2399,12 +2419,23 @@ export function createPlugin(cfg: PluginConfig) {
      * 三种结果各给人话：命中（停用）、没有（正常，可能顺带把之前误判的解封了）、
      * 拉不到（网络）。不管哪种都重绘——用户点它就是为了看到新状态。
      */
-    async recheckRevoked(): Promise<'hit' | 'clear' | 'unknown' | 'skipped'> {
+    async recheckRevoked(): Promise<'hit' | 'clear' | 'expired' | 'unknown' | 'skipped'> {
       const code = entitlement().license;
       if (!code) return 'unknown';
 
       const online = await this.reportLicenseCheck();
       if (online === 'hit') return 'hit';
+      if (online === 'expired') {
+        const v = entitlement();
+        notify(
+          t('license.expired', {
+            date: v.exp ? new Date(v.exp).toLocaleDateString() : '',
+          }),
+          'error',
+        );
+        notifyShell();
+        return 'expired';
+      }
       if (online === 'clear') {
         notify(t('notice.license.rechecked'));
         notifyShell();
@@ -2431,6 +2462,42 @@ export function createPlugin(cfg: PluginConfig) {
       }
       notifyShell();
       return verdict;
+    }
+
+    /** 记一条待释放的设备名额（清除授权时调用；去重，最多留最近 5 条）。 */
+    queuePendingDeactivate(code: string, installId: string): void {
+      const clean = String(code || '').trim();
+      if (!clean) return;
+      const entry = { code: clean, installId: String(installId || '').trim() };
+      const list = Array.isArray(this.cfg.licensePendingDeactivate) ? this.cfg.licensePendingDeactivate : [];
+      const next = list.filter(
+        (x) => !(x && x.code === entry.code && x.installId === entry.installId),
+      );
+      next.push(entry);
+      this.cfg.licensePendingDeactivate = next.slice(-5);
+    }
+
+    /** 补发待释放的设备名额；接口不可用就留着，下次启动再试。 */
+    async flushPendingDeactivate(): Promise<void> {
+      const list = Array.isArray(this.cfg.licensePendingDeactivate)
+        ? [...this.cfg.licensePendingDeactivate]
+        : [];
+      if (!list.length) return;
+      const removed = new Set<string>();
+      for (const item of list) {
+        if (!item || !item.code) continue;
+        const res = await deactivateOnline(
+          item.code,
+          this.licenseMeta(item.installId || entitlement().installId),
+        );
+        /* 成功、或服务端给出明确业务拒绝（重试也没用）都移除；接口不可用才保留 */
+        if (res.ok || !this.licenseEndpointUnavailable(res)) removed.add(`${item.installId}\n${item.code}`);
+      }
+      if (!removed.size) return;
+      this.cfg.licensePendingDeactivate = (this.cfg.licensePendingDeactivate || []).filter(
+        (x) => !removed.has(`${x.installId}\n${x.code}`),
+      );
+      await this.flushCfg();
     }
 
     /* ── 承载入口 ── */

@@ -631,10 +631,11 @@ export function setLicense(code: string): void {
 function tierReasonNow(): string {
   const e = load();
   if (!e.license) return 'none';
+  const v = entitlement();
+  /* 与 tierText 同顺序：停用最优先，其次离线锁 / 最低版本锁 */
+  if (v.revoked) return 'revoked';
   if (offlineBlocked) return 'offline';
   if (minVersionBlocked) return 'minVersion';
-  const v = entitlement();
-  if (v.revoked) return 'revoked';
   if (v.verify !== 'ok' || !v.licenseId && !v.plan) {
     /* 验签没过、解不开：码本身不可信。老码 BZR1 没有 id 但有 plan，别误判 */
     if (v.verify !== 'ok') return 'invalid';

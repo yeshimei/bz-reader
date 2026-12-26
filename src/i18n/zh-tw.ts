@@ -802,7 +802,7 @@ export const ZH_TW: Record<MsgKey, string> = {
 
   /* ── 從備份恢復確認層 / 殼層守門（C 批次） ───────────────── */
   'notice.bookmark.gone': '這枚書籤已經不在了',
-  'notice.license.checkFailed': '授權校驗異常，已按未啟用處理；重啟外掛重試，仍不行請發郵件或加群。',
+  'notice.license.checkFailed': '授權校驗異常，已按未啟用處理；重啟外掛重試，仍不行請到 QQ 交流群聯絡作者。',
   'notice.migrate.busy': '上一個目錄還在遷移，等它跑完再來',
   'notice.migrate.failed': '遷移失敗：{why}',
   'notice.ai.evidenceTimeout': '取證超時：AI 服務 20 秒沒有回應，稍後再試',
@@ -2325,6 +2325,5 @@ export const ZH_TW: Record<MsgKey, string> = {
   'base.error.structure.other': '[TODO] base.error.structure.other',
   'base.book.meta.label': '[TODO] base.book.meta.label',
   'base.book.meta.notes': '[TODO] base.book.meta.notes {count}',
-  'license.minVersion': '[TODO] license.minVersion',
-  'license.serverError': '[TODO] license.serverError',
+  'license.minVersion': '目前外掛版本過低，請先更新外掛後再使用進階功能。',
 };

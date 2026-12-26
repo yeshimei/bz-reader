@@ -18,6 +18,7 @@ const m = vi.hoisted(() => ({
   deactivateOnline: vi.fn(),
   refreshConfig: vi.fn(),
   markRevoked: vi.fn(),
+  markRevokedChecked: vi.fn(),
   clearRevoked: vi.fn(),
   refreshRevoked: vi.fn(),
   revokedLastFailure: vi.fn(),
@@ -64,6 +65,7 @@ vi.mock('../src/data/license-config', () => ({
 
 vi.mock('../src/data/revoked', () => ({
   markRevoked: m.markRevoked,
+  markRevokedChecked: m.markRevokedChecked,
   clearRevoked: m.clearRevoked,
   refreshRevoked: m.refreshRevoked,
   revokedLastFailure: m.revokedLastFailure,
@@ -81,6 +83,7 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
 });
 
 import { makeApp, makePlugin } from './helpers/plugin-harness';
+import { subscribe } from '../src/shell/state';
 
 function make(): any {
   const plugin = makePlugin(makeApp());
@@ -97,6 +100,7 @@ beforeEach(() => {
     m.deactivateOnline,
     m.refreshConfig,
     m.markRevoked,
+    m.markRevokedChecked,
     m.clearRevoked,
     m.refreshRevoked,
     m.revokedLastFailure,
@@ -133,7 +137,9 @@ describe('服务端判停用 → 写本地停用标记（真降级）', () => {
     expect(m.markRevoked).toHaveBeenCalledWith(
       m.entitlementState.license,
       Date.parse('2026-12-26T12:42:02Z'),
+      'server',
     );
+    expect(m.markRevokedChecked).toHaveBeenCalled();
     expect(m.noteRevoked).toHaveBeenCalled();
     expect(plugin.flushCfg).toHaveBeenCalled();
   });
@@ -147,8 +153,40 @@ describe('服务端判停用 → 写本地停用标记（真降级）', () => {
     expect(res).toBe('clear');
     expect(m.markRevoked).not.toHaveBeenCalled();
     expect(m.clearRevoked).toHaveBeenCalled();
+    expect(m.markRevokedChecked).toHaveBeenCalled();
     expect(m.clearRevokedMark).toHaveBeenCalled();
     expect(plugin.cfg.licenseLastCheckAt).toBeGreaterThan(0);
+  });
+
+  it('自动核对把封禁解除后要通知壳层重绘', async () => {
+    m.entitlementState.revoked = true;
+    m.checkOnline.mockResolvedValue({ ok: true, known: true, status: 'active', revoked: false });
+    const plugin = make();
+    let redraws = 0;
+    const off = subscribe(() => {
+      redraws += 1;
+    });
+
+    try {
+      await plugin.reportLicenseCheck();
+      expect(redraws).toBeGreaterThan(0);
+    } finally {
+      off();
+    }
+  });
+
+  it('服务端返回 ok 但已过期：核对结果不是 clear', async () => {
+    m.checkOnline.mockResolvedValue({
+      ok: true,
+      known: true,
+      status: 'expired',
+      revoked: false,
+      exp: Date.parse('2026-01-01T00:00:00Z'),
+    });
+    const plugin = make();
+    m.entitlementState.exp = Date.parse('2026-01-01T00:00:00Z');
+
+    expect(await plugin.reportLicenseCheck()).toBe('expired');
   });
 });
 
@@ -241,5 +279,36 @@ describe('设置页「核对」先问在线服务', () => {
     expect(m.checkOnline).toHaveBeenCalledTimes(2);
     expect(m.markRevoked).toHaveBeenCalledOnce();
     expect(m.refreshRevoked).not.toHaveBeenCalled();
+  });
+});
+
+describe('激活时服务端判停用', () => {
+  it('/v1/activate 返回 error/status=revoked（无 revoked 布尔）也按停用处理并弹公告', async () => {
+    m.entitlementState = { license: '', licenseId: '', installId: 'install-test' };
+    m.activateOnline.mockResolvedValue({
+      ok: false,
+      error: 'revoked',
+      status: 'revoked',
+      codeId: 'BZR-TR-20261226-TEST',
+      notice: {
+        id: 'ann-ban',
+        severity: 'error',
+        title: '激活码状态异常',
+        body: '请到 QQ 交流群 1130883117 联系作者更换一枚新码。',
+        actionLabel: '复制 QQ 群号',
+        actionUrl: 'qq-group:1130883117',
+      },
+    });
+    const plugin = make();
+    plugin.maybeShowLicenseNotice = vi.fn(async () => undefined);
+
+    const res = await plugin.activateLicense('BZR2.trial.banned');
+
+    expect(res.ok).toBe(false);
+    expect(res.revoked).toBe(true);
+    expect(m.markRevoked).toHaveBeenCalledWith('BZR2.trial.banned', expect.any(Number), 'server');
+    expect(plugin.maybeShowLicenseNotice).toHaveBeenCalledWith([
+      expect.objectContaining({ actionUrl: 'qq-group:1130883117' }),
+    ]);
   });
 });

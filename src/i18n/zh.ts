@@ -98,7 +98,7 @@ export const ZH = {
   'notice.bookmark.exists': '这一页已经有一枚书签了',
   'notice.bookmark.added': '已记一枚书签',
   'notice.bookmark.gone': '这枚书签已经不在了',
-  'notice.license.checkFailed': '授权校验异常，已按未激活处理；重启插件重试，仍不行请发邮件或加群。',
+  'notice.license.checkFailed': '授权校验异常，已按未激活处理；重启插件重试，仍不行请到 QQ 交流群联系作者。',
   /* 停用名单命中（2026-11-22）：不弹窗，只给一条几秒的提示，不打断阅读。
      要有这一条——突然掉回基础版而不说原因，用户只会以为插件坏了。 */
   'notice.license.revoked': '这枚激活码已被停用{id}，高级功能已关闭。',
@@ -1034,7 +1034,6 @@ export const ZH = {
   'license.codeNotFound': '服务端没有这枚码的销售记录。请确认码没有抄错，或联系作者。',
   'license.offlineGrace': '离线时间已超过宽限，请联网核对一次后再使用高级功能。',
   'license.minVersion': '当前插件版本过低，请先更新插件后再使用高级功能。',
-  'license.serverError': '授权服务暂时不可用，请稍后再试。',
   'license.outdated': '这枚试用码要求最新版（v{latest}），当前是 v{now}。请先在 Obsidian 设置里更新插件。',
   'license.needLatest': '这枚试用码需要联网确认最新版；网络没通，请连网后重试。',
   'license.trialHead': '试用版{who}，剩余 {days} 天（{until} 到期）',

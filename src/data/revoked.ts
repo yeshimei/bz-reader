@@ -105,16 +105,21 @@ export function revokedLastFailure(): RevokedFail | null {
 }
 
 
+/** 停用标记的来源：旧版静态名单 / 在线授权服务。服务端标记只能由在线核对清除。 */
+export type RevokedSource = 'list' | 'server';
+
 interface State {
   /** 已被判死的码原文；空 = 没有 */
   code: string;
   /** 见过的最大名单版本（updatedAt） */
   at: number;
-  /** 上次成功拉到名单的时刻（0 = 从没成功过）：24 小时节流用它 */
+  /** 上次成功核对（旧名单或在线服务）的时刻（0 = 从没成功过）：24 小时节流与设置页都用它 */
   checkedAt: number;
+  /** 这枚码的停用结论来自哪里；缺省按旧版静态名单处理 */
+  source: RevokedSource;
 }
 
-const EMPTY: State = { code: '', at: 0, checkedAt: 0 };
+const EMPTY: State = { code: '', at: 0, checkedAt: 0, source: 'list' };
 
 let cached: State | null = null;
 let inflight: Promise<RevokedVerdict> | null = null;
@@ -127,7 +132,7 @@ let inflight: Promise<RevokedVerdict> | null = null;
  */
 export interface RevokedBackend {
   read(): unknown;
-  write(raw: { code: string; at: number; checkedAt: number }): void;
+  write(raw: { code: string; at: number; checkedAt: number; source: RevokedSource }): void;
 }
 
 let backend: RevokedBackend | null = null;
@@ -147,6 +152,8 @@ function stateOf(o: Partial<State> | null | undefined): State {
       typeof o?.checkedAt === 'number' && Number.isFinite(o.checkedAt) && o.checkedAt > 0
         ? o.checkedAt
         : 0,
+    /* 老 data.json 没有 source：按旧版静态名单处理（在线核对成功后仍能清掉） */
+    source: o?.source === 'server' ? 'server' : 'list',
   };
 }
 
@@ -170,7 +177,7 @@ function readState(): State {
 
 function writeState(s: State): void {
   try {
-    backend?.write({ code: s.code, at: s.at, checkedAt: s.checkedAt });
+    backend?.write({ code: s.code, at: s.at, checkedAt: s.checkedAt, source: s.source });
   } catch {
     /* 宿主写内存失败不该拦住判定 */
   }
@@ -201,10 +208,33 @@ export function revokedCheckedAt(): number {
   return st().checkedAt;
 }
 
+/** 当前停用标记来自旧名单还是在线服务（没有标记时是 list） */
+export function revokedSource(): RevokedSource {
+  return st().source;
+}
+
 /** 记下这枚码已停用。`at` 只往大里走，别被旧名单顶回去 */
-export function markRevoked(code: string, at: number): void {
+export function markRevoked(code: string, at: number, source: RevokedSource = 'list'): void {
   const cur = st();
-  const next: State = { code: code.trim(), at: Math.max(at, cur.at), checkedAt: cur.checkedAt };
+  const clean = code.trim();
+  /* 同一枚码已经是服务端权威封禁：旧名单命中不能把来源降级 */
+  const nextSource: RevokedSource = cur.code === clean && cur.source === 'server' ? 'server' : source;
+  const next: State = {
+    code: clean,
+    at: Math.max(at, cur.at),
+    checkedAt: cur.checkedAt,
+    source: clean ? nextSource : 'list',
+  };
+  cached = next;
+  writeState(next);
+}
+
+/** 在线核对成功：记核对时刻并清掉上次失败原因（设置页「上次核对」读这个） */
+export function markRevokedChecked(now = Date.now()): void {
+  const cur = st();
+  const at = Number.isFinite(now) && now > 0 ? now : Date.now();
+  lastFailure = null;
+  const next: State = { ...cur, checkedAt: at };
   cached = next;
   writeState(next);
 }
@@ -213,7 +243,7 @@ export function markRevoked(code: string, at: number): void {
 export function clearRevoked(): void {
   const cur = st();
   if (!cur.code) return;
-  const next: State = { code: '', at: cur.at, checkedAt: cur.checkedAt };
+  const next: State = { code: '', at: cur.at, checkedAt: cur.checkedAt, source: 'list' };
   cached = next;
   writeState(next);
 }
@@ -510,16 +540,21 @@ export async function checkRevoked(
     code: st().code,
     at: Math.max(seen, doc.updatedAt),
     checkedAt: Date.now(),
+    source: st().code ? st().source : 'list',
   };
   cached = next;
   writeState(next);
 
   if (await revokedHit(clean, doc)) {
-    markRevoked(clean, doc.updatedAt);
+    markRevoked(clean, doc.updatedAt, 'list');
     return 'hit';
   }
-  /* 名单里已经没有它了（作者解封）：本地标记要跟着清，否则解封也回不来 */
-  if (revokedCode() === clean) clearRevoked();
+  /* 名单里已经没有它了（作者解封）：本地标记要跟着清，否则解封也回不来。
+     但服务端封禁标记旧名单无权清除，只能由在线核对确认后清。 */
+  if (revokedCode() === clean) {
+    if (revokedSource() === 'server') return 'unknown';
+    clearRevoked();
+  }
   return 'clear';
 }
 

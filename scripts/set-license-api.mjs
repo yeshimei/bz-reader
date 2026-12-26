@@ -14,30 +14,18 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_LICENSE_API_BASE, normalizeApiBase } from '../src/data/license-api-url.mjs';
 
-const DEFAULT_BASE = 'https://baizai.xyz/lic';
 const here = dirname(fileURLToPath(import.meta.url));
 const configPath = join(here, '..', 'docs', 'license.json');
 const args = process.argv.slice(2);
 
-function normalize(raw) {
-  const s = String(raw || '').trim().replace(/\/+$/, '');
-  if (!s || s.length > 200) return '';
-  try {
-    const u = new URL(s);
-    if (u.protocol !== 'https:' || !u.hostname || u.search || u.hash) return '';
-  } catch {
-    return '';
-  }
-  return s;
-}
-
 function currentBase() {
   try {
     const raw = JSON.parse(readFileSync(configPath, 'utf8'));
-    return normalize(raw && raw.apiBase) || DEFAULT_BASE;
+    return normalizeApiBase(raw && raw.apiBase) || DEFAULT_LICENSE_API_BASE;
   } catch {
-    return DEFAULT_BASE;
+    return DEFAULT_LICENSE_API_BASE;
   }
 }
 
@@ -48,7 +36,7 @@ if (!args.length) {
   process.exit(0);
 }
 
-const target = normalize(args.includes('--reset') ? DEFAULT_BASE : args[0]);
+const target = normalizeApiBase(args.includes('--reset') ? DEFAULT_LICENSE_API_BASE : args[0]);
 if (!target) {
   console.error('地址不合法：只接受 https:// 开头、不带查询串的地址');
   process.exit(1);

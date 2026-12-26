@@ -185,7 +185,7 @@ export interface ShellSource {
    * 跳过 24 小时节流，立刻拉一次：封的封、解封的解。返回 'skipped' 表示
    * 这次没发请求（没有码），调用方按「没得核对」处理。
    */
-  recheck?: () => Promise<'hit' | 'clear' | 'unknown' | 'skipped'>;
+  recheck?: () => Promise<'hit' | 'clear' | 'expired' | 'unknown' | 'skipped'>;
   /** 收藏 / 取消收藏。写进业务数据（book.favorite），换设备跟着走 */
   setFavorite: (id: string, on: boolean) => void;
   /**

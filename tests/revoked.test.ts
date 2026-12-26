@@ -13,6 +13,7 @@ import {
   clearRevoked,
   codeHash,
   markRevoked,
+  markRevokedChecked,
   parseRevoked,
   refreshRevoked,
   revokedCode,
@@ -22,6 +23,7 @@ import {
   revokedOrder,
   revokedSeenAt,
   revokedSignText,
+  revokedSource,
   setRevokedBackend,
   verifyRevoked,
 } from '../src/data/revoked';
@@ -526,5 +528,51 @@ describe('停用标记双写', () => {
     expect(revokedCode()).toBe('BZR2.stale.mark.c2ln');
 
     setRevokedBackend(null);
+  });
+});
+
+describe.runIf(hasKey)('服务端封禁来源保护（2026-12-26 review）', () => {
+  const ID = 'BZR-AF-2026-0021';
+  let CODE = '';
+  beforeAll(() => {
+    CODE = issue({ v: 2, id: ID, plan: 'lifetime' });
+  });
+
+  it('旧名单里没有这枚码，也不能清掉服务端封禁标记', async () => {
+    markRevoked(CODE, 1_900_000_000_000, 'server');
+    expect(revokedSource()).toBe('server');
+    setHttp(() => signed([], [], 1_900_000_000_000));
+
+    /* 旧名单无权确认服务端封禁是否解除：不返回 clear，本地标记保留 */
+    expect(await checkRevoked(CODE)).toBe('unknown');
+    expect(revokedCode()).toBe(CODE);
+    expect(revokedSource()).toBe('server');
+  });
+
+  it('旧名单也命中时，不把服务端来源降成旧名单', async () => {
+    markRevoked(CODE, 1_900_000_000_000, 'server');
+    setHttp(() => signed([ID], [], 1_900_000_000_000));
+
+    expect(await checkRevoked(CODE)).toBe('hit');
+    expect(revokedSource()).toBe('server');
+  });
+
+  it('旧名单来源仍可按旧名单解封', async () => {
+    markRevoked(CODE, 1_900_000_000_000, 'list');
+    setHttp(() => signed([], [], 1_900_000_000_000));
+
+    expect(await checkRevoked(CODE)).toBe('clear');
+    expect(revokedCode()).toBe('');
+  });
+
+  it('markRevokedChecked 更新核对时间并清掉失败原因（在线核对成功走它）', async () => {
+    setHttp(() => ({ error: 'offline' }));
+    await checkRevoked('BZR2.e30.c2ln', 10);
+    expect(revokedLastFailure()).toBe('offline');
+
+    const now = Date.now() + 1000;
+    markRevokedChecked(now);
+    expect(revokedCheckedAt()).toBe(now);
+    expect(revokedLastFailure()).toBeNull();
   });
 });

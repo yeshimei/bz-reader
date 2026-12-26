@@ -8,9 +8,13 @@
  * ============================================================ */
 import { uiModal } from '../core/ui/modal';
 import { openExternalUrl } from '../core/links';
+import { copyGroupNumber, copyGroupId } from './group';
 import { ACCENT_VAR, shellAccentColor } from './theme-accent';
 import { t, isChineseUI } from '../i18n';
 import type { BzrAnnouncement, BzrAnnouncementBlock, BzrL10n } from '../data/bzr-data';
+
+/** 授权服务公告里的 QQ 群动作：`qq-group:<群号>` → 复制群号，不打开浏览器 */
+const QQ_GROUP_ACTION = 'qq-group:';
 
 const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11l9-5.5-9-5.5z" fill="currentColor"/></svg>';
 const DIRECT_VIDEO_RE = /\.(mp4|webm|ogv|ogg|mov)(\?.*)?$/i;
@@ -33,9 +37,13 @@ function blockHtml(block: BzrAnnouncementBlock): string {
     return `<figure class="bzs-ann-fig"><img src="${esc(block.src)}" alt="${esc(t('announce.image'))}" loading="lazy" referrerpolicy="no-referrer"></figure>`;
   }
   if (block.type === 'link') {
+    /* 复制群号是站内动作，不放外链箭头，免得看着像跳浏览器 */
+    const arrow = block.href.startsWith(QQ_GROUP_ACTION)
+      ? ''
+      : '<span class="bzs-ann-link-arrow">↗</span>';
     return `<button class="bzs-ann-link" type="button" data-role="anopen" data-href="${esc(block.href)}">` +
       `<span class="bzs-ann-link-text">${esc(pick(block.text))}</span>` +
-      '<span class="bzs-ann-link-arrow">↗</span></button>';
+      arrow + '</button>';
   }
   if (DIRECT_VIDEO_RE.test(block.href)) {
     return `<video class="bzs-ann-video" src="${esc(block.href)}" controls preload="metadata"></video>`;
@@ -85,7 +93,14 @@ export function openAnnouncementDialog(a: BzrAnnouncement): void {
     const open = target.closest<HTMLElement>('[data-role="anopen"]');
     if (open) {
       const href = open.dataset.href || '';
-      if (href) void openExternalUrl(href);
+      if (!href) return;
+      if (href.startsWith(QQ_GROUP_ACTION)) {
+        const id = href.slice(QQ_GROUP_ACTION.length).trim();
+        if (id) void copyGroupNumber(id);
+        else void copyGroupId();
+        return;
+      }
+      void openExternalUrl(href);
     }
   });
 }

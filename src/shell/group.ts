@@ -35,11 +35,20 @@ export function groupButtonHtml(): string {
  * 解锁弹层与设置页关于条都走这里：两个入口的目的地相同（去 QQ 搜群号），
  * 就该只有一套话术。
  */
-export async function copyGroupId(): Promise<void> {
+/**
+ * 复制指定群号（授权服务下发的封禁公告等外部入口复用同一套话术）。
+ */
+export async function copyGroupNumber(id: string): Promise<void> {
+  const clean = String(id || '').replace(/\D/g, '');
+  if (!clean) return;
   try {
-    await navigator.clipboard.writeText(currentQqGroupNumber());
-    notify(t('notice.group.plainOk', { id: currentQqGroupNumber() }));
+    await navigator.clipboard.writeText(clean);
+    notify(t('notice.group.plainOk', { id: clean }));
   } catch {
-    notify(t('notice.group.plainFail', { id: currentQqGroupNumber() }), 'error');
+    notify(t('notice.group.plainFail', { id: clean }), 'error');
   }
+}
+
+export async function copyGroupId(): Promise<void> {
+  return copyGroupNumber(currentQqGroupNumber());
 }
