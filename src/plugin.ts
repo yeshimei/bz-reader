@@ -541,8 +541,9 @@ export function createPlugin(cfg: PluginConfig) {
       }
       /* 停用名单（旧离线方案）不在启动时无条件拉：在线授权服务可用时，它不参与
          任何判定。只有 reportLicenseCheck 确认在线接口不可达时，才退回这条备用核对。 */
-      /* 离线宽限：只读缓存策略，不发网络；0=不限制时是空操作。 */
-      this.applyOfflinePolicy();
+      /* 离线宽限：只读缓存策略，不发网络；0=不限制时是空操作。
+         startup：-1（每次启动必须联网）等 1.5 秒后的核对结果，不在首屏先锁。 */
+      this.applyOfflinePolicy(Date.now(), { startup: true });
       this.applyMinVersionPolicy(this.currentLicensePolicy());
       /* 在线授权：有码就后台报一次「这台设备还在用」，供统计活跃用户与版本。
          不 await——服务不可达时不能让首帧等 5 秒。没有码（基础版）直接跳过。 */
@@ -2000,6 +2001,7 @@ export function createPlugin(cfg: PluginConfig) {
       if (typeof p.version !== 'number') return undefined;
       return {
         version: p.version,
+        requireOnlineActivation: p.requireOnlineActivation !== false,
         offlineGraceDays: Number(p.offlineGraceDays) || 0,
         enforceRevocation: p.enforceRevocation !== false,
         announcementsEnabled: p.announcementsEnabled !== false,
@@ -2009,15 +2011,25 @@ export function createPlugin(cfg: PluginConfig) {
       };
     }
 
-    /** 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。返回是否改变了锁定态。 */
-    private applyOfflinePolicy(now = Date.now()): boolean {
+    /**
+     * 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。返回是否改变了锁定态。
+     *
+     * startup=true（onload 首屏）：-1 先不锁，沿用上次状态，等 reportLicenseCheck
+     * 的结果——在线成功保持解锁，不可达时才锁（否则每次启动都先闪一下基础版）。
+     * 正数宽限超期仍立即锁，不受 startup 影响。
+     */
+    private applyOfflinePolicy(now = Date.now(), opts: { startup?: boolean } = {}): boolean {
       const before = entitlement().offlineBlock;
       const p = this.currentLicensePolicy();
       const hasLicense = Boolean(entitlement().license);
       let blocked = false;
       if (hasLicense && p && p.offlineGraceDays !== 0) {
         const last = Number(this.cfg.licenseLastCheckAt) || 0;
-        blocked = p.offlineGraceDays < 0 || !last || now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000;
+        if (p.offlineGraceDays < 0) {
+          blocked = !opts.startup;
+        } else {
+          blocked = !last || now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000;
+        }
       }
       setOfflinePolicyBlock(blocked);
       return blocked !== before;
@@ -2069,6 +2081,8 @@ export function createPlugin(cfg: PluginConfig) {
         id: `license:${n.id}`,
         title: n.title ? { zh: n.title, en: n.title } : LICENSE_NOTICE_FALLBACK.title,
         blocks,
+        severity: n.severity,
+        dismissible: n.dismissible,
       };
     }
 
@@ -2273,6 +2287,20 @@ export function createPlugin(cfg: PluginConfig) {
           this.rememberLicensePolicy(online.policy);
         }
         if (this.licenseEndpointUnavailable(online)) {
+          /* requireOnlineActivation（首次激活必须联网）真的生效：缓存策略为 true，
+             或从没拿到过策略（默认同服务端默认 = true）时，不退回旧版本地激活。
+             只有策略明确为 false 才允许走备用方案。 */
+          const policy = this.currentLicensePolicy();
+          if (policy?.requireOnlineActivation !== false) {
+            console.warn('[bz-reader] online license unavailable; offline activation not allowed:', online.error);
+            return {
+              ok: false,
+              message:
+                online.error === 'offline' || online.error === 'timeout'
+                  ? t('license.needOnline')
+                  : t('license.sourceUnreachable'),
+            };
+          }
           console.warn('[bz-reader] online license unavailable, falling back to local activation:', online.error);
           return this.activateLicenseFallback(clean);
         }
@@ -2298,8 +2326,17 @@ export function createPlugin(cfg: PluginConfig) {
       }
 
       /* 服务端 /v1/activate 判停用返回 HTTP 403 + error/status='revoked'（不一定带
-         revoked 布尔）；/v1/check 则带 revoked:true。两种形状都要按停用处理。 */
-      if (online.revoked || online.error === 'revoked' || online.status === 'revoked') {
+         revoked 布尔）；/v1/check 则带 revoked:true。两种形状都要按停用处理。
+         策略明确关闭「封禁立即降级」（enforceRevocation=false）时不判停用，按正常
+         在线流程继续复核激活——兼容还没修 /v1/activate 的旧服务端。 */
+      const revokedVerdict =
+        online.revoked || online.error === 'revoked' || online.status === 'revoked';
+      const revocationIgnored =
+        revokedVerdict && (online.policy ?? this.currentLicensePolicy())?.enforceRevocation === false;
+      if (revocationIgnored) {
+        online = { ...online, ok: true, error: undefined, status: 'active', revoked: undefined, notice: undefined, notices: [] };
+      }
+      if (revokedVerdict && !revocationIgnored) {
         /* 写本地停用标记（来源 server），entitlement 的同步判定才会真降基础版（码保留，解封可恢复）。 */
         markRevoked(clean, Date.parse(online.serverTime || '') || Date.now(), 'server');
         if (ent.license === clean) {

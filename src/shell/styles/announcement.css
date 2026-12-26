@@ -31,6 +31,20 @@
   overflow: hidden;
 }
 
+/* 授权公告级别（2026-12-27）：warning / error 用橙 / 红替换品牌强调色，
+   章、按钮、链接悬停跟着变色；info 保持默认。
+   内层 .bzs-ann 自己也声明了 --ann-accent，必须同时盖到它，
+   否则弹窗里所有可见元素拿到的还是品牌色。 */
+.bzs-ann-dialog.bzs-ann-sev-warning,
+.bzs-ann-dialog.bzs-ann-sev-warning .bzs-ann {
+  --ann-accent: var(--color-orange, #c98a1b);
+}
+
+.bzs-ann-dialog.bzs-ann-sev-error,
+.bzs-ann-dialog.bzs-ann-sev-error .bzs-ann {
+  --ann-accent: var(--color-red, #c24141);
+}
+
 .bzs-ann-dialog .bzr-dialog-body {
   padding: 0;
   overflow: hidden;

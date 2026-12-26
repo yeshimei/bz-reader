@@ -53,28 +53,59 @@ function blockHtml(block: BzrAnnouncementBlock): string {
     `<span class="bzs-ann-video-text">${esc(t('announce.video'))}</span></button>`;
 }
 
+/** 授权公告级别 → 弹窗强调色（CSS 类 `bzs-ann-sev-<级别>`）；内置公告缺省 info。 */
+export interface AnnouncementChrome {
+  /** 是否允许主动关闭（× / 底部按钮 / 遮罩 / ESC） */
+  closable: boolean;
+  severity: 'info' | 'warning' | 'error';
+}
+
+/**
+ * 由公告数据算弹窗行为：
+ *   - dismissible=false 且带动作按钮（链接 / 视频卡片）→ 锁死，只能点动作收场；
+ *   - dismissible=false 但没有动作按钮 → 仍留关闭出口，避免把弹窗卡死；
+ *   - 直接内嵌播放的视频（.mp4 等）不算动作按钮。
+ */
+export function announcementChrome(
+  a: Pick<BzrAnnouncement, 'blocks' | 'dismissible' | 'severity'>,
+): AnnouncementChrome {
+  const severity = a.severity === 'warning' || a.severity === 'error' ? a.severity : 'info';
+  const hasAction = (a.blocks || []).some(
+    (b) => b.type === 'link' || (b.type === 'video' && !DIRECT_VIDEO_RE.test(b.href)),
+  );
+  const dismissible = a.dismissible !== false;
+  return { closable: dismissible || !hasAction, severity };
+}
+
 /** 打开公告；调用方负责「是否已看过 / 是否过期」的判断 */
 export function openAnnouncementDialog(a: BzrAnnouncement): void {
+  const chrome = announcementChrome(a);
   const blocks = a.blocks.map(blockHtml).join('');
   const title = a.title ? pick(a.title) : t('announce.title');
   const summary = a.summary ? `<p class="bzs-ann-summary">${esc(pick(a.summary))}</p>` : '';
   const modal = uiModal({
     title,
     head: false,
-    className: 'bzs-ann-dialog',
+    className: `bzs-ann-dialog bzs-ann-sev-${chrome.severity}`,
+    /* 不可关闭公告：遮罩 / ESC / × / 底部关闭都不给，只能点动作按钮收场 */
+    closable: chrome.closable,
     content:
       '<div class="bzs-ann">' +
       '<div class="bzs-ann-head">' +
       '<div class="bzs-ann-brand"><span class="bzs-ann-seal">BZ</span>' +
       `<span class="bzs-ann-kicker">BZ READER · ${esc(t('announce.title'))}</span></div>` +
-      `<button class="bzs-ann-x" type="button" data-role="anclose"><span class="bzs-sr-only">${esc(t('announce.close'))}</span>×</button>` +
+      (chrome.closable
+        ? `<button class="bzs-ann-x" type="button" data-role="anclose"><span class="bzs-sr-only">${esc(t('announce.close'))}</span>×</button>`
+        : '') +
       '</div>' +
       '<div class="bzs-ann-scroll">' +
       `<h1 class="bzs-ann-title">${esc(title)}</h1>${summary}` +
       `<div class="bzs-ann-body">${blocks}</div>` +
       '</div>' +
-      `<div class="bzs-ann-foot">` +
-      `<button class="bzs-btn pri" type="button" data-role="anclose">${esc(t('announce.close'))}</button></div>` +
+      (chrome.closable
+        ? `<div class="bzs-ann-foot">` +
+          `<button class="bzs-btn pri bzs-ann-close" type="button" data-role="anclose">${esc(t('announce.close'))}</button></div>`
+        : '') +
       '</div>',
   });
   modal.mask.classList.add('bzs-ann-mask');
@@ -98,9 +129,12 @@ export function openAnnouncementDialog(a: BzrAnnouncement): void {
         const id = href.slice(QQ_GROUP_ACTION.length).trim();
         if (id) void copyGroupNumber(id);
         else void copyGroupId();
+        /* 不可关闭公告：点动作就算「已读确认」，顺手关掉弹窗，别把人卡在里面 */
+        if (!chrome.closable) modal.close();
         return;
       }
       void openExternalUrl(href);
+      if (!chrome.closable) modal.close();
     }
   });
 }

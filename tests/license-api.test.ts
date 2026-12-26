@@ -82,4 +82,30 @@ describe('在线授权接口地址', () => {
       status: 'revoked',
     });
   });
+
+  it('策略字段 requireOnlineActivation 会被解析（缺省按 true = 必须联网）', async () => {
+    const req = vi.mocked(requestUrl);
+    const meta = licenseApiMeta('install-1', '1.9.1');
+    req.mockResolvedValueOnce({
+      status: 403,
+      text: '{}',
+      json: {
+        ok: false,
+        error: 'revoked',
+        status: 'revoked',
+        policy: { version: 3, requireOnlineActivation: false, enforceRevocation: false },
+      },
+    } as never);
+    const r = await activateOnline('code', meta);
+    expect(r.policy?.requireOnlineActivation).toBe(false);
+    expect(r.policy?.enforceRevocation).toBe(false);
+
+    req.mockResolvedValueOnce({
+      status: 200,
+      text: '{}',
+      json: { ok: true, status: 'active', policy: { version: 3 } },
+    } as never);
+    const d = await checkOnline('code', meta);
+    expect(d.policy?.requireOnlineActivation).toBe(true);
+  });
 });

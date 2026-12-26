@@ -66,10 +66,25 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
 
 import { makeApp, makePlugin } from './helpers/plugin-harness';
 
+/** 允许离线首次激活的策略缓存（2026-12-27 起：是否退回本地备用由策略开关决定）。 */
+const OFFLINE_OK_POLICY = {
+  version: 3,
+  requireOnlineActivation: false,
+  offlineGraceDays: 0,
+  enforceRevocation: true,
+  announcementsEnabled: true,
+  backfillEnabled: true,
+  checkIntervalHours: 6,
+  minPluginVersion: '',
+};
+
 function make(): any {
   const plugin = makePlugin(makeApp());
   plugin.manifest = { version: '1.9.1' };
   plugin.saveData = vi.fn(async () => undefined);
+  /* 现有「退回旧路」用例都按「策略允许离线首次激活」的前提来测；
+     要求必须联网 / 没有策略缓存的边界另起 describe。 */
+  plugin.cfg.licensePolicy = { ...OFFLINE_OK_POLICY };
   return plugin;
 }
 
@@ -289,5 +304,102 @@ describe('在线流程可用 → 绝不掺备用方案', () => {
     expect(plugin.cfg.licenseLastCheckAt).toBe(0);
     expect(plugin.applyMinVersionPolicy).not.toHaveBeenCalled();
     expect(plugin.applyOfflinePolicy).not.toHaveBeenCalled();
+  });
+});
+
+/* ============================================================
+ * 2026-12-27：requireOnlineActivation 真的生效
+ *
+ * 服务端策略「首次激活必须联网」以前只存不用，插件连不上也退回本地激活。
+ * 现在：缓存策略为 true（或从未拿到过策略，默认同服务端默认 = true）时，
+ * 在线接口不可达直接失败；只有策略明确为 false 才允许退回旧版本地激活。
+ * ============================================================ */
+describe('requireOnlineActivation 生效：必须联网的码不走本地备用', () => {
+  it('缓存策略要求必须联网 → 在线不可达时不走旧路，提示需要联网', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'offline' });
+    m.refreshConfig.mockResolvedValue({ ok: false, apiBase: 'https://baizai.xyz/lic' });
+    m.legacyActivate.mockResolvedValue({ ok: true, message: 'legacy' });
+    const plugin = make();
+    plugin.cfg.licensePolicy = { ...OFFLINE_OK_POLICY, requireOnlineActivation: true };
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(false);
+    expect(res.message).toContain('联网');
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(plugin.flushCfg).not.toHaveBeenCalled();
+  });
+
+  it('从未拿到过策略（无缓存）→ 默认按必须联网处理', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'timeout' });
+    m.refreshConfig.mockResolvedValue({ ok: false, apiBase: 'https://baizai.xyz/lic' });
+    m.legacyActivate.mockResolvedValue({ ok: true, message: 'legacy' });
+    const plugin = make();
+    plugin.cfg.licensePolicy = null;
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(false);
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+  });
+
+  it('策略要求联网、换地址重试仍不可达 → 不走旧路', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'server_error' });
+    m.refreshConfig.mockResolvedValue({ ok: true, apiBase: 'https://new.example/lic' });
+    m.legacyActivate.mockResolvedValue({ ok: true, message: 'legacy' });
+    const plugin = make();
+    plugin.cfg.licensePolicy = { ...OFFLINE_OK_POLICY, requireOnlineActivation: true };
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(false);
+    expect(m.activateOnline).toHaveBeenCalledTimes(2);
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+  });
+});
+
+/* ============================================================
+ * 2026-12-27：enforceRevocation=false 时激活不判停用（服务端旧版兜底）
+ *
+ * 服务端 /v1/activate 旧版不看这个开关；插件按响应里带的 policy 判断：
+ * 策略明确关闭「封禁立即降级」时，403 revoked 不再当停用处理。
+ * ============================================================ */
+describe('enforceRevocation 关闭：激活不判停用', () => {
+  it('响应策略 enforceRevocation=false → 不按停用处理，继续在线复核激活', async () => {
+    m.activateOnline.mockResolvedValue({
+      ok: false,
+      error: 'revoked',
+      revoked: true,
+      status: 'revoked',
+      codeId: 'BZR-TEST-11',
+      policy: { ...OFFLINE_OK_POLICY, enforceRevocation: false },
+    });
+    m.applyLocal.mockResolvedValue({ ok: true, message: '已激活' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.code');
+
+    expect(res.ok).toBe(true);
+    expect(res.revoked).toBeUndefined();
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(m.applyLocal).toHaveBeenCalledWith('BZR2.code');
+    expect(m.confirmActive).toHaveBeenCalledOnce();
+  });
+
+  it('响应策略 enforceRevocation=true（默认）→ 停用照常拦', async () => {
+    m.activateOnline.mockResolvedValue({
+      ok: false,
+      error: 'revoked',
+      revoked: true,
+      status: 'revoked',
+      policy: { ...OFFLINE_OK_POLICY, enforceRevocation: true },
+    });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.code');
+
+    expect(res.ok).toBe(false);
+    expect(res.revoked).toBe(true);
+    expect(m.applyLocal).not.toHaveBeenCalled();
   });
 });

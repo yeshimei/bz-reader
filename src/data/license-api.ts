@@ -36,6 +36,8 @@ export interface LicenseApiMeta {
 
 export interface LicensePolicy {
   version: number;
+  /** 首次激活必须联网；false = 在线接口不可达时允许退回本地备用激活 */
+  requireOnlineActivation: boolean;
   offlineGraceDays: number;
   enforceRevocation: boolean;
   announcementsEnabled: boolean;
@@ -137,6 +139,7 @@ function asPolicy(raw: unknown): LicensePolicy | undefined {
   const p = raw as Record<string, unknown>;
   return {
     version: Number(p.version) || 1,
+    requireOnlineActivation: p.requireOnlineActivation !== false,
     offlineGraceDays: Number(p.offlineGraceDays) || 0,
     enforceRevocation: p.enforceRevocation !== false,
     announcementsEnabled: p.announcementsEnabled !== false,
