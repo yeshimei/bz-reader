@@ -44,10 +44,10 @@ export interface RealWorkerEnv {
  * 走假 Worker；桌面端 Electron 39 已真机验证可用。
  */
 export function canUseRealWorker(env: RealWorkerEnv = {}): boolean {
-  const WorkerCtor = env.Worker ?? (globalThis as { Worker?: unknown }).Worker;
-  const BlobCtor = env.Blob ?? (globalThis as { Blob?: unknown }).Blob;
+  const WorkerCtor = env.Worker ?? (window as { Worker?: unknown }).Worker;
+  const BlobCtor = env.Blob ?? (window as { Blob?: unknown }).Blob;
   const createObjectURL =
-    env.createObjectURL ?? (globalThis.URL as { createObjectURL?: unknown } | undefined)?.createObjectURL;
+    env.createObjectURL ?? (window.URL as { createObjectURL?: unknown } | undefined)?.createObjectURL;
   const isMobile = env.isMobile ?? Platform.isMobile;
   if (isMobile) return false;
   return (
@@ -131,7 +131,7 @@ export function createPdfWorker(lib: unknown, env: RealWorkerEnv = {}): PdfWorke
 export type FakeWorkerLoader = () => Promise<unknown>;
 
 const defaultFakeWorkerLoader: FakeWorkerLoader = () =>
-  import('pdfjs-dist/build/pdf.worker.min.mjs') as unknown as Promise<unknown>;
+  import('pdfjs-dist/build/pdf.worker.min.mjs');
 
 /**
  * 安装假 Worker：把 worker 模块挂到 `globalThis.pdfjsWorker`。
@@ -142,5 +142,5 @@ export async function installFakePdfWorker(
   loader: FakeWorkerLoader = defaultFakeWorkerLoader,
 ): Promise<void> {
   const mod = await loader();
-  (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = mod;
+  (window as { pdfjsWorker?: unknown }).pdfjsWorker = mod;
 }

@@ -1197,6 +1197,8 @@ export const PLAN_TABLE: PlanRow[] = [
   row('formats', 'no', 'yes', 'fullFormats'),
   /* 剪藏成书 2026-11-22 下放基础版：书怎么进来，不该再分两种价钱。 */
   row('clipEpub', 'yes', 'yes'),
+  /* .base 书单当书读（PR #5）：Bases 第一视图展开成章节，基础版免费。 */
+  row('baseBook', 'yes', 'yes'),
   /* ── PDF 阅读：怎么读 → 怎么拿出来 ──
    * 只有段首那行挂 cap：整段共用一个拦点（打开 PDF）。给每行各配一个能力位
    * 是摆样子——基础版根本进不了 PDF，那些能力位在运行期永远不会被抛出。 */
@@ -1409,7 +1411,7 @@ export const PLAN_GROUPS: PlanGroup[] = [
   },
   {
     key: 'import',
-    rows: ['formats', 'clipEpub'],
+    rows: ['formats', 'clipEpub', 'baseBook'],
   },
   {
     key: 'pdf',

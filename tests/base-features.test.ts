@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_ACTIVE_READER_SELECTOR,
   baseSupportsFeature,
   isBaseHiddenAction,
   isBaseOnlyAction,
@@ -23,6 +24,11 @@ describe('base 书功能门控（10）', () => {
     expect(isBaseUnsupportedAction('statsrange')).toBe(true);
     expect(isBaseUnsupportedAction('selai')).toBe(true);
     expect(isBaseUnsupportedAction('hlai')).toBe(true);
+    expect(isBaseUnsupportedAction('selidea')).toBe(true);
+    expect(isBaseUnsupportedAction('selreview')).toBe(true);
+    expect(isBaseUnsupportedAction('selbilink')).toBe(true);
+    expect(isBaseUnsupportedAction('selquote')).toBe(false);
+    expect(isBaseUnsupportedAction('selcopy')).toBe(false);
     expect(isBaseUnsupportedAction('toc')).toBe(false);
     expect(isBaseUnsupportedAction('search')).toBe(false);
     expect(isBaseUnsupportedAction('refresh')).toBe(false);
@@ -58,6 +64,12 @@ describe('base 书功能门控（10）', () => {
     expect(shown).toContain('refresh');
     expect(shown).not.toContain('tts');
     expect(userFacingActionIds()).not.toContain('refresh');
+  });
+
+  it('活动阅读视图选择器匹配真实 DOM（.bzr-view-content），不再用不存在的 .bzr-reader', () => {
+    expect(BASE_ACTIVE_READER_SELECTOR).toContain('.workspace-leaf.mod-active');
+    expect(BASE_ACTIVE_READER_SELECTOR).toContain('.bzr-view-content');
+    expect(BASE_ACTIVE_READER_SELECTOR).not.toContain('.bzr-reader');
   });
 });
 

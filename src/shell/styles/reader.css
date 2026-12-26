@@ -1113,8 +1113,8 @@ body.is-mobile .bzs-jump {
   overflow-y: auto;
   box-sizing: border-box;
   padding: calc(40px + var(--bzr-safe-top, 0px)) var(--bzr-base-page-margin, 24px) 80px;
-  background: var(--bzr-base-bg, var(--bzr-surface-1));
-  color: var(--bzr-base-fg, var(--bzr-text-1));
+  background: var(--bzr-base-bg, var(--bzr-surface-1, var(--background-primary)));
+  color: var(--bzr-base-fg, var(--bzr-text-1, var(--text-normal)));
   font-family: var(--bzr-base-font-family, var(--bzr-font-family, var(--font-text, inherit)));
   font-size: var(--bzr-base-font-size, 18px);
   line-height: var(--bzr-base-line-height, 1.85);
@@ -1159,14 +1159,33 @@ body.is-mobile .bzs-jump {
 }
 /* 段间距：只有用户显式覆盖（>0）才盖掉主题默认的段落外边距；
    0 = 沿用原文，不给规则，升级后外观不变。只碰正文 p，标题/列表不动。 */
-.bzr-base-book.has-paragraph-spacing .bzr-base-chapter-body p {
-  margin-top: 0 !important;
-  margin-bottom: var(--bzr-base-paragraph-spacing, 0) !important;
+html.bzs-shell body.bzr-base-book.has-paragraph-spacing .bzr-base-chapter-body p {
+  margin-top: 0;
+  margin-bottom: var(--bzr-base-paragraph-spacing, 0);
 }
 .bzr-base-hl {
   color: inherit;
   border-radius: 2px;
   padding: 0 1px;
+}
+/* 旧版 Obsidian（<1.14）不认识 `==🔴文字==` 的颜色语法，但仍会正常包成
+   <mark>；host 剥掉 emoji 后写入 data-bzr-color，这里按插件四色上底。 */
+.bzr-base-chapter-body mark[data-bzr-color] {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.bzr-base-chapter-body mark[data-bzr-color="amber"] {
+  background-color: color-mix(in srgb, #e8b53a 36%, transparent);
+}
+.bzr-base-chapter-body mark[data-bzr-color="vermilion"] {
+  background-color: color-mix(in srgb, #e2571c 30%, transparent);
+}
+.bzr-base-chapter-body mark[data-bzr-color="green"] {
+  background-color: color-mix(in srgb, #4f9a63 30%, transparent);
+}
+.bzr-base-chapter-body mark[data-bzr-color="blue"] {
+  background-color: color-mix(in srgb, #4a83d0 30%, transparent);
 }
 .bzr-base-search-hit {
   color: inherit;

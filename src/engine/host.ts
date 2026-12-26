@@ -65,7 +65,6 @@ import { debugEvent } from '../data/debug-log';
 import { isMobileShell } from '../core/mobile';
 import type { AiShotSource } from './reader-engine';
 import type {
-  BaseHighlightActionResult,
   BaseNativeHighlightItem,
   BaseSelectionBlock,
 } from '../data/base-highlight';

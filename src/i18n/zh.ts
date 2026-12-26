@@ -2449,11 +2449,21 @@ export const ZH = {
   'base.error.title': '无法打开 base 书',
   'base.error.parse': '解析 .base 文件失败：{detail}',
   'base.error.structure': '.base 文件结构不完整：{detail}',
+  'base.error.structure.rootNotMapping': '顶层必须是键值映射',
+  'base.error.structure.noViews': '缺少视图定义（views 里至少要写一个视图）',
+  'base.error.structure.viewNotMapping': '第一个视图必须是键值映射',
+  'base.error.structure.filter': '过滤条件（filters）格式不对',
+  'base.error.structure.sort': '排序设置（sort）格式不对',
+  'base.error.structure.limit': '数量限制（limit）必须是非负数字',
+  'base.error.structure.formulas': '公式设置（formulas）格式不对',
+  'base.error.structure.other': '请检查 YAML 里的 views、filters、sort、limit 和 formulas 写法',
   'base.error.filter': '过滤条件求值失败：{detail}',
   'base.error.generic': '目录解析失败：{detail}',
   'base.error.chapter': '无法加载章节「{title}」：{detail}',
   'base.empty.title': '没有匹配的笔记',
   'base.empty.desc': '当前 .base 的第一视图没有匹配到笔记库中的 Markdown 笔记。',
+  'base.book.meta.label': 'BASE 书单',
+  'base.book.meta.notes': 'BASE · {count} 篇笔记',
 } as const;
 
 export type MsgKey = keyof typeof ZH;

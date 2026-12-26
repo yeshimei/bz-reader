@@ -228,9 +228,9 @@ describe('对照表 · 新增行的八种语言', () => {
 });
 
 describe('对照表 · 合计', () => {
-  it('基础版 38 项、高级版 74 项，全表 74 行', () => {
-    expect(planTotals()).toEqual({ free: 38, pro: 74 });
-    expect(PLAN_TABLE).toHaveLength(74);
+  it('基础版 39 项、高级版 75 项，全表 75 行', () => {
+    expect(planTotals()).toEqual({ free: 39, pro: 75 });
+    expect(PLAN_TABLE).toHaveLength(75);
     /* 2026-12-10 去掉路线图段后，不再有「两版都不打勾」的行 */
     expect(PLAN_TABLE.length - planTotals().pro).toBe(0);
   });

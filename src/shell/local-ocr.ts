@@ -46,7 +46,7 @@ export async function blobToRgba(blob: Blob): Promise<RgbaImage> {
   try {
     const width = Math.max(1, Math.round((source as ImageBitmap).width || (source as HTMLImageElement).naturalWidth || 1));
     const height = Math.max(1, Math.round((source as ImageBitmap).height || (source as HTMLImageElement).naturalHeight || 1));
-    const canvas = document.createElement('canvas');
+    const canvas = createEl('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });

@@ -7,6 +7,7 @@
  * 不碰 Obsidian。
  * ============================================================ */
 import { parse } from 'yaml';
+import { compileBaseExpression } from './base-expr';
 import { titleFromPath } from './book-repo';
 
 export interface BaseVaultFile {
@@ -100,7 +101,7 @@ function normalizeFilter(node: unknown): FilterNode | null {
   const obj = node as Record<string, unknown>;
   const keys = Object.keys(obj);
   if (keys.length !== 1) throw new Error('filter object must have exactly one operator');
-  const key = keys[0]!;
+  const key = keys[0];
   if (key !== 'and' && key !== 'or' && key !== 'not') {
     throw new Error(`unknown filter operator: ${key}`);
   }
@@ -217,7 +218,7 @@ function formatDate(value: string, pattern: string): string {
   const week = isoWeek(d);
   let out = '';
   for (let i = 0; i < pattern.length; i += 1) {
-    const ch = pattern[i]!;
+    const ch = pattern[i];
     if (ch === '[') {
       const close = pattern.indexOf(']', i + 1);
       if (close >= 0) {
@@ -293,23 +294,33 @@ function containsAnyValue(receiver: unknown, needles: unknown[]): boolean {
   return needles.some((needle) => containsValue(receiver, needle));
 }
 
+function textOf(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  if (value instanceof Date) return value.toISOString();
+  return '';
+}
+
 function matchesPattern(receiver: unknown, pattern: unknown): boolean {
   const safeFlags = (flags: string): string => flags.replace(/[gy]/g, '');
   if (receiver instanceof RegExp) {
     try {
-      return new RegExp(receiver.source, safeFlags(receiver.flags)).test(String(pattern ?? ''));
+      return new RegExp(receiver.source, safeFlags(receiver.flags)).test(textOf(pattern));
     } catch {
       return false;
     }
   }
   if (pattern instanceof RegExp) {
     try {
-      return new RegExp(pattern.source, safeFlags(pattern.flags)).test(String(receiver ?? ''));
+      return new RegExp(pattern.source, safeFlags(pattern.flags)).test(textOf(receiver));
     } catch {
       return false;
     }
   }
-  return String(receiver ?? '').includes(String(pattern ?? ''));
+  return textOf(receiver).includes(textOf(pattern));
 }
 
 let prototypeHelpersInstalled = false;
@@ -327,25 +338,25 @@ function installPrototypeHelpers(): void {
   };
   define(String.prototype, '__bzrContains', function (this: string, needle: unknown) {
     return containsValue(this, needle);
-  } as (...args: never[]) => unknown);
+  });
   define(Array.prototype, '__bzrContains', function (this: unknown[], needle: unknown) {
     return containsValue(this, needle);
-  } as (...args: never[]) => unknown);
+  });
   define(String.prototype, '__bzrContainsAny', function (this: string, ...needles: unknown[]) {
     return containsAnyValue(this, needles);
-  } as (...args: never[]) => unknown);
+  });
   define(Array.prototype, '__bzrContainsAny', function (this: unknown[], ...needles: unknown[]) {
     return containsAnyValue(this, needles);
-  } as (...args: never[]) => unknown);
+  });
   define(String.prototype, '__bzrDateFormat', function (this: string, pattern: unknown) {
-    return formatDate(this, String(pattern ?? ''));
-  } as (...args: never[]) => unknown);
+    return formatDate(this, textOf(pattern));
+  });
   define(RegExp.prototype, '__bzrMatches', function (this: RegExp, value: unknown) {
     return matchesPattern(this, value);
-  } as (...args: never[]) => unknown);
+  });
   define(String.prototype, '__bzrMatches', function (this: string, pattern: unknown) {
     return matchesPattern(this, pattern);
-  } as (...args: never[]) => unknown);
+  });
 }
 
 function makeFileContext(file: BaseVaultFile): Record<string, unknown> {
@@ -381,7 +392,9 @@ function makeFileContext(file: BaseVaultFile): Record<string, unknown> {
 
 function evaluateExpression(expr: string, scope: unknown): unknown {
   const compiled = compileExpression(expr);
-  return compiled(scope);
+  const vars: Record<string, unknown> =
+    typeof scope === 'object' && scope !== null ? (scope as Record<string, unknown>) : {};
+  return compiled(vars);
 }
 
 function evalFilter(
@@ -431,338 +444,24 @@ function evalFilter(
 }
 
 interface CompiledExpr {
-  (scope: unknown): unknown;
+  (scope: Record<string, unknown>): unknown;
 }
 
 const compiledExprCache = new Map<string, CompiledExpr>();
 
-function isIdentStart(ch: string): boolean {
-  return /[A-Za-z_$\u0080-\uffff]/.test(ch);
-}
-
-function isIdentPart(ch: string): boolean {
-  return /[A-Za-z0-9_$\u0080-\uffff]/.test(ch);
-}
-
-function isRegexStart(prev: string): boolean {
-  return prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev);
-}
-
-/** 把 Bases 表达式改写成可执行的 JS：if → __if, this → __this, 日期字面量等 */
-function rewriteExpression(expr: string): string {
-  let out = '';
-  let i = 0;
-  let prev = '';
-  const n = expr.length;
-  while (i < n) {
-    const ch = expr[i]!;
-    if (ch === "'" || ch === '"' || ch === '`') {
-      const start = i;
-      i += 1;
-      while (i < n) {
-        const c = expr[i]!;
-        if (c === '\\') {
-          i += 2;
-          continue;
-        }
-        if (c === ch) {
-          i += 1;
-          break;
-        }
-        i += 1;
-      }
-      out += expr.slice(start, i);
-      prev = 'v';
-      continue;
-    }
-    if (ch === '/' && srcAt(expr, i + 1) === '*') {
-      const end = expr.indexOf('*/', i + 2);
-      const stop = end < 0 ? n : end + 2;
-      out += expr.slice(i, stop);
-      i = stop;
-      prev = ' ';
-      continue;
-    }
-    if (ch === '/' && srcAt(expr, i + 1) === '/') {
-      const end = expr.indexOf('\n', i + 2);
-      const stop = end < 0 ? n : end;
-      out += expr.slice(i, stop);
-      i = stop;
-      continue;
-    }
-    if (ch === '/' && isRegexStart(prev)) {
-      const start = i;
-      i += 1;
-      let inClass = false;
-      while (i < n) {
-        const c = expr[i]!;
-        if (c === '\\') {
-          i += 2;
-          continue;
-        }
-        if (c === '[') inClass = true;
-        else if (c === ']') inClass = false;
-        else if (c === '/' && !inClass) {
-          i += 1;
-          while (i < n && /[a-z]/i.test(expr[i]!)) i += 1;
-          break;
-        }
-        i += 1;
-      }
-      out += expr.slice(start, i);
-      prev = 'v';
-      continue;
-    }
-    if (isIdentStart(ch)) {
-      const start = i;
-      i += 1;
-      while (i < n && isIdentPart(expr[i]!)) i += 1;
-      const ident = expr.slice(start, i);
-      if (ident === 'if' && prev !== '.') {
-        let j = i;
-        while (j < n && /\s/.test(expr[j]!)) j += 1;
-        out += expr[j] === '(' ? '__if' : ident;
-      } else if (ident === 'this' && prev !== '.') {
-        out += '__this';
-      } else {
-        out += ident;
-      }
-      prev = 'v';
-      continue;
-    }
-    if (ch === '.' && isIdentStart(srcAt(expr, i + 1))) {
-      let j = i + 1;
-      while (j < n && isIdentPart(expr[j]!)) j += 1;
-      const name = expr.slice(i + 1, j);
-      if (name === 'containsAny') out += '.__bzrContainsAny';
-      else if (name === 'contains') out += '.__bzrContains';
-      else if (name === 'format') out += '.__bzrDateFormat';
-      else if (name === 'matches') out += '.__bzrMatches';
-      else out += `.${name}`;
-      i = j;
-      prev = 'v';
-      continue;
-    }
-    out += ch;
-    if (!/\s/.test(ch)) prev = ch;
-    i += 1;
-  }
-  return out;
-}
-
-function srcAt(text: string, index: number): string {
-  return index < text.length ? text[index]! : '';
-}
-
-function scanQuoted(text: string, start: number): number {
-  const quote = text[start]!;
-  let i = start + 1;
-  while (i < text.length) {
-    if (text[i] === '\\') {
-      i += 2;
-      continue;
-    }
-    if (text[i] === quote) return i + 1;
-    i += 1;
-  }
-  return text.length;
-}
-
-function scanRegexLiteral(text: string, start: number): number {
-  let i = start + 1;
-  let inClass = false;
-  while (i < text.length) {
-    const c = text[i]!;
-    if (c === '\\') {
-      i += 2;
-      continue;
-    }
-    if (c === '[') inClass = true;
-    else if (c === ']') inClass = false;
-    else if (c === '/' && !inClass) {
-      i += 1;
-      while (i < text.length && /[a-z]/i.test(text[i]!)) i += 1;
-      return i;
-    }
-    i += 1;
-  }
-  return text.length;
-}
-
-function splitIfArgs(text: string): string[] | null {
-  const args: string[] = [];
-  let start = 0;
-  let depth = 0;
-  let prev = '';
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i]!;
-    if (ch === "'" || ch === '"' || ch === '`') {
-      i = scanQuoted(text, i);
-      prev = 'v';
-      continue;
-    }
-    if (ch === '/' && text[i + 1] === '*') {
-      const end = text.indexOf('*/', i + 2);
-      i = end < 0 ? text.length : end + 2;
-      prev = ' ';
-      continue;
-    }
-    if (ch === '/' && text[i + 1] === '/') {
-      const end = text.indexOf('\n', i + 2);
-      i = end < 0 ? text.length : end;
-      continue;
-    }
-    if (ch === '/' && isRegexStart(prev)) {
-      i = scanRegexLiteral(text, i);
-      prev = 'v';
-      continue;
-    }
-    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
-    else if (ch === ')' || ch === ']' || ch === '}') depth -= 1;
-    else if (ch === ',' && depth === 0) {
-      args.push(text.slice(start, i));
-      start = i + 1;
-      prev = ',';
-      i += 1;
-      continue;
-    }
-    if (!/\s/.test(ch)) prev = ch;
-    i += 1;
-  }
-  args.push(text.slice(start));
-  return args;
-}
-
-/** Bases 的 if(...) 必须惰性求值：改写成三元表达式，避免未选中的分支提前抛错。 */
-function rewriteIfExpressions(expr: string): string {
-  let out = '';
-  let i = 0;
-  let prev = '';
-  const n = expr.length;
-  while (i < n) {
-    const ch = expr[i]!;
-    if (ch === "'" || ch === '"' || ch === '`') {
-      const end = scanQuoted(expr, i);
-      out += expr.slice(i, end);
-      i = end;
-      prev = 'v';
-      continue;
-    }
-    if (ch === '/' && expr[i + 1] === '*') {
-      const end = expr.indexOf('*/', i + 2);
-      const stop = end < 0 ? n : end + 2;
-      out += expr.slice(i, stop);
-      i = stop;
-      prev = ' ';
-      continue;
-    }
-    if (ch === '/' && expr[i + 1] === '/') {
-      const end = expr.indexOf('\n', i + 2);
-      const stop = end < 0 ? n : end;
-      out += expr.slice(i, stop);
-      i = stop;
-      continue;
-    }
-    if (ch === '/' && isRegexStart(prev)) {
-      const end = scanRegexLiteral(expr, i);
-      out += expr.slice(i, end);
-      i = end;
-      prev = 'v';
-      continue;
-    }
-    if (isIdentStart(ch)) {
-      const start = i;
-      i += 1;
-      while (i < n && isIdentPart(expr[i]!)) i += 1;
-      const ident = expr.slice(start, i);
-      if (ident === 'if' && prev !== '.') {
-        let j = i;
-        while (j < n && /\s/.test(expr[j]!)) j += 1;
-        if (expr[j] === '(') {
-          const open = j;
-          let depth = 1;
-          j += 1;
-          let innerPrev = '(';
-          while (j < n && depth > 0) {
-            const c = expr[j]!;
-            if (c === "'" || c === '"' || c === '`') {
-              j = scanQuoted(expr, j);
-              innerPrev = 'v';
-              continue;
-            }
-            if (c === '/' && expr[j + 1] === '*') {
-              const end = expr.indexOf('*/', j + 2);
-              j = end < 0 ? n : end + 2;
-              continue;
-            }
-            if (c === '/' && expr[j + 1] === '/') {
-              const end = expr.indexOf('\n', j + 2);
-              j = end < 0 ? n : end;
-              continue;
-            }
-            if (c === '/' && isRegexStart(innerPrev)) {
-              j = scanRegexLiteral(expr, j);
-              innerPrev = 'v';
-              continue;
-            }
-            if (c === '(') depth += 1;
-            else if (c === ')') {
-              depth -= 1;
-              if (depth === 0) break;
-            }
-            if (!/\s/.test(c)) innerPrev = c;
-            j += 1;
-          }
-          if (depth === 0) {
-            const content = expr.slice(open + 1, j);
-            const args = splitIfArgs(content);
-            if (args && (args.length === 2 || args.length === 3)) {
-              const cond = rewriteIfExpressions(args[0]!);
-              const whenTrue = rewriteIfExpressions(args[1]!);
-              const whenFalse = args[2] !== undefined ? rewriteIfExpressions(args[2]) : 'undefined';
-              out += `((${cond}) ? (${whenTrue}) : (${whenFalse}))`;
-              i = j + 1;
-              prev = 'v';
-              continue;
-            }
-          }
-        }
-      }
-      out += ident;
-      prev = 'v';
-      continue;
-    }
-    out += ch;
-    if (!/\s/.test(ch)) prev = ch;
-    i += 1;
-  }
-  return out;
-}
-
 function compileExpression(expr: string): CompiledExpr {
-  const rewritten = rewriteExpression(rewriteIfExpressions(expr));
-  const cached = compiledExprCache.get(rewritten);
+  const cached = compiledExprCache.get(expr);
   if (cached) return cached;
-  /* 已确认的安全取舍：.base 表达式用 new Function 在插件上下文求值（见 docs/adr/0001）。 */
-  const fn = new Function('__scope', `with (__scope) { return (${rewritten}); }`) as CompiledExpr;
-  compiledExprCache.set(rewritten, fn);
-  return fn;
-}
-
-function makeWithScope(target: Record<string, unknown>): unknown {
-  return new Proxy(target, {
-    has(_t, key): boolean {
-      return typeof key === 'string';
-    },
-    get(t, key): unknown {
-      if (key === Symbol.unscopables) return undefined;
-      if (typeof key !== 'string') return undefined;
-      return Object.prototype.hasOwnProperty.call(t, key) ? t[key] : undefined;
-    },
+  const compiled = compileBaseExpression(expr, {
+    formatDate,
+    containsValue,
+    containsAnyValue,
+    matchesPattern,
+    textOf,
   });
+  compiledExprCache.set(expr, compiled);
+  return compiled;
 }
-
 interface EvalContext {
   properties: Record<string, unknown>;
   target: Record<string, unknown>;
@@ -830,7 +529,7 @@ function makeEvalContext(
     Infinity,
     undefined,
   };
-  let scope!: unknown;
+  const scope: Record<string, unknown> = target;
   const formulaCache = new Map<string, unknown>();
   const evaluating = new Set<string>();
   const formulaProxy = new Proxy(Object.create(null) as Record<string, unknown>, {
@@ -850,7 +549,7 @@ function makeEvalContext(
       }
       evaluating.add(prop);
       try {
-        const expr = formulas[prop]!;
+        const expr = formulas[prop];
         let value: unknown;
         try {
           value = evaluateExpression(expr, scope);
@@ -871,7 +570,6 @@ function makeEvalContext(
     },
   });
   target.formula = formulaProxy;
-  scope = makeWithScope(target);
   return { properties, target, scope };
 }
 
@@ -939,9 +637,9 @@ function parseSort(view: Record<string, unknown>): SortSpec[] {
     if (typeof rec.property !== 'string' || !rec.property.trim()) {
       throw new Error('sort item.property must be a non-empty string');
     }
-    const rawDir = rec.direction === undefined ? 'ASC' : String(rec.direction).toUpperCase();
+    const rawDir = rec.direction === undefined ? 'ASC' : textOf(rec.direction).toUpperCase();
     if (rawDir !== 'ASC' && rawDir !== 'DESC') {
-      throw new Error(`unsupported sort direction: ${String(rec.direction)}`);
+      throw new Error(`unsupported sort direction: ${textOf(rec.direction)}`);
     }
     specs.push({ property: rec.property, direction: rawDir });
   }
@@ -979,13 +677,20 @@ export function resolveBaseBook(input: ResolveBaseInput): BaseResolveResult {
   }
   const root = doc as Record<string, unknown>;
   const views = root.views;
-  if (!Array.isArray(views) || views.length === 0) {
+  if (!Array.isArray(views)) {
     return {
       ok: false,
       error: { stage: 'structure', message: 'base file has no views' },
     };
   }
-  const firstView = views[0];
+  const viewList: unknown[] = views;
+  if (viewList.length === 0) {
+    return {
+      ok: false,
+      error: { stage: 'structure', message: 'base file has no views' },
+    };
+  }
+  const firstView = viewList[0];
   if (!firstView || typeof firstView !== 'object' || Array.isArray(firstView)) {
     return {
       ok: false,
@@ -1079,7 +784,7 @@ export function resolveBaseBook(input: ResolveBaseInput): BaseResolveResult {
   if (sortSpecs.length) {
     decorated.sort((a, b) => {
       for (let i = 0; i < sortSpecs.length; i += 1) {
-        const spec = sortSpecs[i]!;
+        const spec = sortSpecs[i];
         const av = a.keys[i];
         const bv = b.keys[i];
         const aMissing = isMissing(av);

@@ -86,6 +86,7 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 |  | E Ink : noir et blanc plus net, pas de clignotement en tournant | — | ✓ |
 | **Importer** | Famille Kindle (MOBI / AZW3), FB2, BD en CBZ, PDF | — | ✓ |
 |  | Le cahier de clips en EPUB : relier les articles clippés en un EPUB | ✓ | ✓ |
+|  | Les vues .base comme un livre | ✓ | ✓ |
 | **Lecture PDF** | Lire un PDF : zoom, rotation, page simple ou double, défilement | — | ✓ |
 |  | Miniatures : retrouver une page dans un long livre | — | ✓ |
 |  | Copier les liens de page : page, vue, intégration, annotation | — | ✓ |
@@ -229,7 +230,7 @@ Seules les fonctions d'IA et la liste des soutiens dans « Soutenir l'auteur » 
 
 ### Questions fréquentes
 
-- **Quels formats ?** EPUB et TXT d'emblée ; mobi, azw3, fb2, BD et PDF avec Pro.
+- **Quels formats ?** EPUB, TXT et vues .base d'emblée ; mobi, azw3, fb2, BD et PDF avec Pro.
 - **Des conflits avec d'autres plugins ?** Le lecteur est une vue native d'Obsidian et le sommaire un onglet du panneau latéral gauche. Les surlignages se copient en liens Markdown avec repère qui reviennent au passage exact — aucun index séparé n'est construit.
 - **Changer d'ordinateur ?** Le coffre emporte la bibliothèque, la progression et les annotations. Ressaisissez la clé de licence sur le nouvel appareil.
 - **Faut-il payer à nouveau sur mobile ?** Non. Une seule version couvre bureau et mobile.

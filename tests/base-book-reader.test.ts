@@ -788,6 +788,7 @@ describe('base 书彩色高亮（Obsidian emoji）', () => {
     const body = frameDoc(container).querySelector<HTMLElement>('.bzr-base-chapter-body')!;
     const mark = body.querySelector('mark')!;
     expect(mark.textContent).toBe('needle');
+    expect(mark.dataset.bzrColor).toBe('vermilion');
     expect(host.nativeHighlights()[0]).toMatchObject({ text: 'needle', color: 'vermilion' });
 
     mark.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
@@ -989,6 +990,25 @@ describe('base 书引擎 · 书内全文搜索（08）', () => {
     files['Books/one.md'] = '更新后的正文';
     expect(await host.search('更新后的正文')).toHaveLength(1);
     expect(await host.search('不存在的内容')).toEqual([]);
+  });
+  it('搜索片段去掉旧版渲染器透出的彩色高亮 emoji', async () => {
+    const files: Record<string, string> = {
+      'Books/index.base': ALL_BOOKS,
+      'Books/one.md': '正文 ==🔴艳红关键词== 与 ==🔵蓝色关键词== 结束',
+    };
+    const app = makeApp(files);
+    const host = new BaseBookEngineHost(app);
+    await host.mount(container, 'Books/index.base', mountOpts() as never);
+    await host.start();
+
+    const red = await host.search('艳红关键词');
+    expect(red).toHaveLength(1);
+    expect(red[0]!.excerpt).toContain('艳红关键词');
+    expect(red[0]!.excerpt).not.toContain('🔴');
+
+    const blue = await host.search('蓝色关键词');
+    expect(blue).toHaveLength(1);
+    expect(blue[0]!.excerpt).not.toContain('🔵');
   });
   it('同一章节内点击第二条命中：按定位串重新标记到第二处', async () => {
     const app = makeApp({

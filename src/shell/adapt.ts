@@ -12,7 +12,7 @@ import type { App } from 'obsidian';
 import type { ReaderBook } from '../data/schema';
 import { orderShelves } from '../data/shelves';
 import { getState, isFav } from './state';
-import { shelfOf, shelvesOf } from './domain';
+import { baseBookSourceLabel, isBaseBook, shelfOf, shelvesOf } from './domain';
 import { isClipBookRecord } from '../data/clip-book-entry';
 import { ALL_SHELF, NO_SHELF } from '../data/shelves';
 
@@ -121,7 +121,7 @@ export function toRow(app: App, b: ReaderBook): BookRow {
   const status: BookStatus = done ? 'done' : percent > 0 ? 'reading' : 'new';
   const [c1, c2, fg] = coverColors(b.id);
   const title = b.meta.title || '未命名';
-  const isBase = (b.fileRef.format || '').toLowerCase() === 'base';
+  const isBase = isBaseBook(b);
   const noteCount = b.notes.highlights.length;
   /* 分组只认手动指定（domain.shelfOf）：书自带题材不参与分类（2026-11-18） */
   const shelf = shelfOf(b);
@@ -132,7 +132,7 @@ export function toRow(app: App, b: ReaderBook): BookRow {
     title,
     /* 剪藏本的 author 是来源标签（「bz 剪藏本」），占着作者位会被当成作者名
        （真机：读者以为这是作者）。作者位只留来源「bz」。 */
-    author: isClipBookRecord(b) ? 'bz' : b.meta.author || '佚名',
+    author: isClipBookRecord(b) ? 'bz' : isBase ? baseBookSourceLabel(b) : b.meta.author || '佚名',
     percent,
     status,
     fav: isFav(b.id),

@@ -4,6 +4,7 @@ import {
   buildRows,
   checkedFresh,
   everyFreshChecked,
+  importRowMeta,
   matchesKeyword,
   shelfCountLabel,
   shelfMatches,
@@ -96,6 +97,20 @@ describe('splitRows：主列表与折叠区分家', () => {
   it('空关键词等于不筛', () => {
     const sec = splitRows(rows, '');
     expect(sec.fresh.length + sec.onShelf.length).toBe(rows.length);
+  });
+});
+
+describe('importRowMeta：行尾信息', () => {
+  it('base 书显示 BASE，不写 0 KB', () => {
+    expect(importRowMeta({ format: 'base', size: 320 })).toBe('BASE');
+    expect(importRowMeta({ format: 'base', size: 0 })).toBe('BASE');
+  });
+
+  it('不足 1 KB 的文件显示 <1 KB，普通文件照旧', () => {
+    expect(importRowMeta({ format: 'epub', size: 512 })).toBe('<1 KB');
+    expect(importRowMeta({ format: 'epub', size: 0 })).toBe('');
+    expect(importRowMeta({ format: 'epub', size: 2048 })).toBe('2 KB');
+    expect(importRowMeta({ format: 'pdf', size: 2 * 1024 * 1024 })).toBe('2.0 MB');
   });
 });
 

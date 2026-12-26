@@ -62,6 +62,9 @@ export type PlanKey =
   /* ── 导入 ── */
   | 'formats'
   | 'clipEpub'
+  /* .base 书单当书读（PR #5，基础版免费）：Obsidian Bases 文件按第一视图
+     展开成章节，和 EPUB/TXT 一样打开即读。 */
+  | 'baseBook'
   /* ── PDF 阅读 ── */
   | 'pdfView'
   | 'pdfThumbs'
@@ -308,6 +311,17 @@ const PLAN_TEXT: Record<PlanKey, Record<Locale, string>> = {
     fr: 'Le cahier de clips en EPUB : relier les articles clippés en un EPUB',
     es: 'Clipbook a EPUB: encuaderna los artículos recortados en un EPUB',
     pt: 'Clipbook em EPUB: encaderne os artigos recortados num EPUB',
+  },
+  baseBook: {
+    /* PR #5：把 .base 书单按第一视图展开成章节列表，直接当书读；基础版免费。 */
+    zh: '.base 书单当书读',
+    'zh-TW': '.base 書單當書讀',
+    en: '.base views as books',
+    ja: '.base ビューを本として読む',
+    de: '.base-Ansichten als Buch lesen',
+    fr: 'Les vues .base comme un livre',
+    es: 'Vistas .base como libro',
+    pt: 'Visualizações .base como livro',
   },
   /* ── PDF 段：怎么读 → 怎么拿出来 ── */
   pdfView: {

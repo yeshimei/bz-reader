@@ -239,7 +239,7 @@ function parseLinkDestination(text: string, from: number): number {
   let i = from;
   let depth = 0;
   while (i < text.length) {
-    const ch = text[i]!;
+    const ch = text[i];
     if (ch === '\\') {
       i += 2;
       continue;
@@ -264,7 +264,7 @@ function pushAtomic(
   const charStart = out.chars.length;
   for (let i = 0; i < display.length; i += 1) {
     out.chars.push({
-      ch: display[i]!,
+      ch: display[i],
       srcStart: sourceStart,
       srcEnd: sourceEnd,
     });
@@ -332,7 +332,7 @@ function decodeEntityAt(text: string, index: number): { value: string; length: n
     }
     return null;
   }
-  const named = NAMED_ENTITIES[m[3]!];
+  const named = NAMED_ENTITIES[m[3]];
   return named ? { value: named, length: raw.length } : null;
 }
 
@@ -344,10 +344,10 @@ function scanInline(
   const n = text.length;
   let i = 0;
   while (i < n) {
-    const ch = text[i]!;
+    const ch = text[i];
     if (ch === '\\' && i + 1 < n) {
-      const next = text[i + 1]!;
-      if (/[\\`*_{}\[\]()#+\-.!>~=|]/.test(next)) {
+      const next = text[i + 1];
+      if (/[\\`*_{}[\]()#+\-.!>~=|]/.test(next)) {
         out.chars.push({ ch: next, srcStart: offset + i, srcEnd: offset + i + 2 });
         i += 2;
         continue;
@@ -462,7 +462,7 @@ function scanInline(
             const openTag = /^<([A-Za-z][\w:-]*)([^<>]*)>$/.exec(probe);
             const closing = /^<\//.test(probe);
             if (openTag && !closing && !/\/\s*$/.test(openTag[2] ?? '')) {
-              const name = openTag[1]!;
+              const name = openTag[1];
               const voidTags = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'source', 'area', 'base', 'col', 'embed', 'param', 'track', 'wbr']);
               if (!voidTags.has(name.toLowerCase())) {
                 const re = new RegExp(`</${name}\\s*>`, 'i');
@@ -549,9 +549,9 @@ function makeBlock(
   const out = { chars, tokens, markers, spans };
   if (supported) {
     for (let idx = 0; idx < lines.length; idx += 1) {
-      const line = lines[idx]!;
+      const line = lines[idx];
       if (idx > 0) {
-        const prev = lines[idx - 1]!;
+        const prev = lines[idx - 1];
         // 多行段落里的软换行：源范围覆盖行尾到下一行起点（可能含 \r\n）
         chars.push({ ch: '\n', srcStart: prev.end, srcEnd: line.start });
       }
@@ -559,9 +559,9 @@ function makeBlock(
     }
   } else {
     for (let idx = 0; idx < lines.length; idx += 1) {
-      if (idx > 0) chars.push({ ch: '\n', srcStart: lines[idx]!.start, srcEnd: lines[idx]!.start });
-      for (let j = 0; j < lines[idx]!.text.length; j += 1) {
-        chars.push({ ch: lines[idx]!.text[j]!, srcStart: lines[idx]!.start + j, srcEnd: lines[idx]!.start + j + 1 });
+      if (idx > 0) chars.push({ ch: '\n', srcStart: lines[idx].start, srcEnd: lines[idx].start });
+      for (let j = 0; j < lines[idx].text.length; j += 1) {
+        chars.push({ ch: lines[idx].text[j], srcStart: lines[idx].start + j, srcEnd: lines[idx].start + j + 1 });
       }
     }
   }
@@ -578,8 +578,8 @@ function makeBlock(
   };
   const markersList = markers.slice().sort((a, b) => a.pos - b.pos);
   for (let m = 0; m + 1 < markersList.length; m += 2) {
-    const open = markersList[m]!;
-    const close = markersList[m + 1]!;
+    const open = markersList[m];
+    const close = markersList[m + 1];
     if (close.pos <= open.pos) continue;
     const text = chars.slice(open.charIndex, close.charIndex).map((c) => c.ch).join('');
     if (!text.trim()) continue;
@@ -607,7 +607,7 @@ function makeBlock(
     const len = emoji.length;
     const removed = block.chars.slice(at, at + len);
     if (removed.length !== len) return;
-    const emojiEndSource = removed[removed.length - 1]!.srcEnd;
+    const emojiEndSource = removed[removed.length - 1].srcEnd;
     block.chars.splice(at, len);
     h.charEnd -= len;
     h.innerStart = emojiEndSource;
@@ -640,9 +640,9 @@ function makeBlock(
 function isFence(line: string): { fence: string; char: string } | null {
   const m = /^(\s{0,3})(`{3,}|~{3,})(.*)$/.exec(line);
   if (!m) return null;
-  const fence = m[2]!;
-  if (fence[0] === '`' && m[3]!.includes('`')) return null;
-  return { fence, char: fence[0]! };
+  const fence = m[2];
+  if (fence[0] === '`' && m[3].includes('`')) return null;
+  return { fence, char: fence[0] };
 }
 
 function isTableStart(lines: LineInfo[], idx: number): boolean {
@@ -654,7 +654,7 @@ function isTableStart(lines: LineInfo[], idx: number): boolean {
 }
 
 function isSpecialBlockStart(lines: LineInfo[], idx: number): boolean {
-  const text = lines[idx]!.text;
+  const text = lines[idx].text;
   if (!text.trim()) return true;
   if (isFence(text)) return true;
   if (/^(?: {4}|\t)/.test(text)) return true;
@@ -662,7 +662,7 @@ function isSpecialBlockStart(lines: LineInfo[], idx: number): boolean {
   if (/^\s{0,3}#{1,6}\s+/.test(text)) return true;
   if (/^\s{0,3}(?:[-*+]|\d+[.)])\s+/.test(text)) return true;
   if (/^\s{0,3}>/.test(text)) return true;
-  if (/^\s{0,3}<(?:\!--|\/?[A-Za-z][\w:-]*)/.test(text)) return true;
+  if (/^\s{0,3}<(?:!--|\/?[A-Za-z][\w:-]*)/.test(text)) return true;
   if (isTableStart(lines, idx)) return true;
   return false;
 }
@@ -670,7 +670,7 @@ function isSpecialBlockStart(lines: LineInfo[], idx: number): boolean {
 function stripQuotePrefix(line: string): { contentStart: number; content: string } | null {
   const m = /^(\s{0,3}>\s?)(.*)$/.exec(line);
   if (!m) return null;
-  return { contentStart: m[1]!.length, content: m[2]! };
+  return { contentStart: m[1].length, content: m[2] };
 }
 
 function parseBlocks(source: string): ParsedBlock[] {
@@ -679,9 +679,9 @@ function parseBlocks(source: string): ParsedBlock[] {
   let i = 0;
 
   // 跳过开头的 YAML frontmatter（仅文件级）
-  if (lines.length && lines[0]!.text.trim() === '---') {
+  if (lines.length && lines[0].text.trim() === '---') {
     for (let j = 1; j < lines.length; j += 1) {
-      const t = lines[j]!.text.trim();
+      const t = lines[j].text.trim();
       if (t === '---' || t === '...') {
         i = j + 1;
         break;
@@ -690,7 +690,7 @@ function parseBlocks(source: string): ParsedBlock[] {
   }
 
   while (i < lines.length) {
-    const line = lines[i]!;
+    const line = lines[i];
     const text = line.text;
     if (!text.trim()) {
       i += 1;
@@ -700,13 +700,13 @@ function parseBlocks(source: string): ParsedBlock[] {
     if (/^(?: {4}|\t)/.test(text)) {
       const codeLines: Array<LineInfo> = [];
       let j = i;
-      while (j < lines.length && /^(?: {4}|\t)/.test(lines[j]!.text)) {
-        const ln = lines[j]!;
+      while (j < lines.length && /^(?: {4}|\t)/.test(lines[j].text)) {
+        const ln = lines[j];
         codeLines.push({ start: ln.start, end: ln.end, text: ln.text });
         j += 1;
       }
-      const start = codeLines[0]!.start;
-      const end = codeLines[codeLines.length - 1]!.end;
+      const start = codeLines[0].start;
+      const end = codeLines[codeLines.length - 1].end;
       blocks.push(makeBlock('code', false, start, end, codeLines));
       i = j;
       continue;
@@ -717,11 +717,11 @@ function parseBlocks(source: string): ParsedBlock[] {
       const codeLines: Array<LineInfo> = [];
       let j = i + 1;
       while (j < lines.length) {
-        const t = lines[j]!.text.trim();
+        const t = lines[j].text.trim();
         if (t.startsWith(fence.fence) && new RegExp(`^\\s*${fence.char === '`' ? '`' : '~'}{${fence.fence.length},}\\s*$`).test(t)) {
           break;
         }
-        codeLines.push({ start: lines[j]!.start, end: lines[j]!.start + lines[j]!.text.length, text: lines[j]!.text });
+        codeLines.push({ start: lines[j].start, end: lines[j].start + lines[j].text.length, text: lines[j].text });
         j += 1;
       }
       const start = codeLines[0]?.start ?? line.end;
@@ -738,14 +738,14 @@ function parseBlocks(source: string): ParsedBlock[] {
       let j = i + 1;
       if (!afterOpen.includes('$$')) {
         while (j < lines.length) {
-          const ln = lines[j]!;
+          const ln = lines[j];
           mathLines.push({ start: ln.start, end: ln.end, text: ln.text });
           j += 1;
           if (ln.text.includes('$$')) break;
         }
       }
-      const start = mathLines[0]!.start;
-      const end = mathLines[mathLines.length - 1]!.end;
+      const start = mathLines[0].start;
+      const end = mathLines[mathLines.length - 1].end;
       blocks.push(makeBlock('math', false, start, end, mathLines));
       i = j;
       continue;
@@ -754,27 +754,27 @@ function parseBlocks(source: string): ParsedBlock[] {
     if (isTableStart(lines, i)) {
       const tableLines: Array<LineInfo> = [];
       let j = i;
-      while (j < lines.length && lines[j]!.text.includes('|') && lines[j]!.text.trim()) {
-        tableLines.push({ start: lines[j]!.start, end: lines[j]!.end, text: lines[j]!.text });
+      while (j < lines.length && lines[j].text.includes('|') && lines[j].text.trim()) {
+        tableLines.push({ start: lines[j].start, end: lines[j].end, text: lines[j].text });
         j += 1;
       }
-      const start = tableLines[0]!.start;
-      const end = tableLines[tableLines.length - 1]!.end;
+      const start = tableLines[0].start;
+      const end = tableLines[tableLines.length - 1].end;
       blocks.push(makeBlock('table', false, start, end, tableLines));
       i = j;
       continue;
     }
 
-    if (/^\s{0,3}<(?:\!--|\/?[A-Za-z][\w:-]*)/.test(text)) {
+    if (/^\s{0,3}<(?:!--|\/?[A-Za-z][\w:-]*)/.test(text)) {
       const htmlLines: Array<LineInfo> = [];
       let j = i;
-      while (j < lines.length && lines[j]!.text.trim()) {
-        const ln = lines[j]!;
+      while (j < lines.length && lines[j].text.trim()) {
+        const ln = lines[j];
         htmlLines.push({ start: ln.start, end: ln.end, text: ln.text });
         j += 1;
       }
-      const start = htmlLines[0]!.start;
-      const end = htmlLines[htmlLines.length - 1]!.end;
+      const start = htmlLines[0].start;
+      const end = htmlLines[htmlLines.length - 1].end;
       blocks.push(makeBlock('html', false, start, end, htmlLines));
       i = j;
       continue;
@@ -782,7 +782,7 @@ function parseBlocks(source: string): ParsedBlock[] {
 
     const heading = /^(\s{0,3}#{1,6}\s+)(.*?)(?:\s+#+\s*)?$/.exec(text);
     if (heading) {
-      const prefixLen = heading[1]!.length;
+      const prefixLen = heading[1].length;
       const content = heading[2] ?? '';
       blocks.push(
         makeBlock(
@@ -799,7 +799,7 @@ function parseBlocks(source: string): ParsedBlock[] {
 
     const list = /^(\s{0,3}(?:[-*+]|\d+[.)])\s+)(\[[ xX]\]\s+)?(.*)$/.exec(text);
     if (list) {
-      const prefixLen = list[1]!.length + (list[2]?.length ?? 0);
+      const prefixLen = list[1].length + (list[2]?.length ?? 0);
       const content = list[3] ?? '';
       blocks.push(
         makeBlock(
@@ -839,10 +839,10 @@ function parseBlocks(source: string): ParsedBlock[] {
       const quoteLines: Array<LineInfo> = [];
       let j = i;
       while (j < lines.length) {
-        const nextQuote = stripQuotePrefix(lines[j]!.text);
+        const nextQuote = stripQuotePrefix(lines[j].text);
         if (!nextQuote || !nextQuote.content.trim()) break;
         if (/^\[![^\]]+\][+-]?(?:\s.*)?$/.test(nextQuote.content)) break;
-        const startAt = lines[j]!.start + nextQuote.contentStart;
+        const startAt = lines[j].start + nextQuote.contentStart;
         quoteLines.push({
           start: startAt,
           end: startAt + nextQuote.content.length,
@@ -850,8 +850,8 @@ function parseBlocks(source: string): ParsedBlock[] {
         });
         j += 1;
       }
-      const start = quoteLines[0]!.start;
-      const end = quoteLines[quoteLines.length - 1]!.end;
+      const start = quoteLines[0].start;
+      const end = quoteLines[quoteLines.length - 1].end;
       blocks.push(makeBlock('blockquote', true, start, end, quoteLines));
       i = j;
       continue;
@@ -861,9 +861,9 @@ function parseBlocks(source: string): ParsedBlock[] {
     const paraLines: Array<{ start: number; end: number; text: string }> = [];
     let j = i;
     while (j < lines.length) {
-      if (!lines[j]!.text.trim()) break;
+      if (!lines[j].text.trim()) break;
       if (isSpecialBlockStart(lines, j)) break;
-      paraLines.push({ start: lines[j]!.start, end: lines[j]!.end, text: lines[j]!.text });
+      paraLines.push({ start: lines[j].start, end: lines[j].end, text: lines[j].text });
       j += 1;
     }
     if (!paraLines.length) {
@@ -874,8 +874,8 @@ function parseBlocks(source: string): ParsedBlock[] {
       i += 1;
       continue;
     }
-    const contentStart = paraLines[0]!.start;
-    const contentEnd = paraLines[paraLines.length - 1]!.end;
+    const contentStart = paraLines[0].start;
+    const contentEnd = paraLines[paraLines.length - 1].end;
     blocks.push(makeBlock('paragraph', true, contentStart, contentEnd, paraLines));
     i = j;
   }
@@ -966,7 +966,7 @@ function findBlockForSegment(
   if (exact.length) {
     const idx = segment.occurrence ?? 0;
     if (idx < 0 || idx >= exact.length) return fail('selectionNotFound', 'block occurrence out of range');
-    return { block: exact[idx]!, start: segment.start, end: segment.end };
+    return { block: exact[idx], start: segment.start, end: segment.end };
   }
   const quote = segment.text.slice(segment.start, segment.end);
   if (!quote) return fail('emptySelection');
@@ -979,10 +979,10 @@ function findBlockForSegment(
   }
   if (!scored.length) return fail('selectionNotFound');
   scored.sort((a, b) => b.score - a.score);
-  if (scored.length > 1 && scored[0]!.score === scored[1]!.score) {
+  if (scored.length > 1 && scored[0].score === scored[1].score) {
     return fail('ambiguousSelection');
   }
-  const chosen = scored[0]!;
+  const chosen = scored[0];
   return { block: chosen.block, start: chosen.start, end: chosen.end };
 }
 
@@ -1059,8 +1059,8 @@ function resolveSegmentSource(
   if (invalid) return invalid;
   const chars = block.chars.slice(start, end);
   if (!chars.length) return fail('selectionNotFound');
-  let srcStart = chars[0]!.srcStart;
-  let srcEnd = chars[chars.length - 1]!.srcEnd;
+  let srcStart = chars[0].srcStart;
+  let srcEnd = chars[chars.length - 1].srcEnd;
   for (const span of block.spans) {
     if (start === span.charStart && end > span.charEnd) {
       srcStart = Math.min(srcStart, span.outerStart);
@@ -1116,7 +1116,7 @@ export function planBaseHighlightToggle(
   const additions: MatchedSegment[] = [];
 
   if (matched.length === 1) {
-    const only = matched[0]!;
+    const only = matched[0];
     const containing = only.block.highlights.find(
       (h) => h.charStart <= only.start && only.end <= h.charEnd,
     );

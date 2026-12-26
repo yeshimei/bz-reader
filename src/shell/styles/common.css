@@ -385,16 +385,19 @@
 }
 
 /* base 书封面：完整名称竖排，按封面高度换列，不再只取前两字题签。
-   小封面（书单行 38×54）的字号收窄到 9px，保证四字名称也放得下。 */
+   小封面（书单行 38×54）的字号收窄到 9px，保证四字名称也放得下。
+   注意 max-height 必须用 em：竖排是正交书写模式，百分比会按父级宽度
+   解出来（剪藏本踩过同一个坑），导致长书名从封面上下溢出。 */
 .bzs-cov.is-basecov .ct {
   writing-mode: vertical-rl;
   font-size: 14px;
   line-height: 1.3;
   letter-spacing: .08em;
-  max-height: calc(100% - 28px);
+  max-height: 6em;
   max-width: calc(100% - 20px);
   overflow: hidden;
   text-align: center;
+  word-break: break-all;
 }
 
 /* 剪藏本封面：完整书名竖排 + 底部一行「23 篇 · 3 源 · 实时更新」。

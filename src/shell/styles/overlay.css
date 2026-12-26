@@ -2468,11 +2468,13 @@ textarea.idea:focus {
 }
 
 .bzs-typo .bzs-setrow .val {
-  min-width: 46px;
+  min-width: 64px;
+  width: auto;
   font-family: var(--ui);
   font-size: 15px;
   color: var(--ink);
   text-align: right;
+  white-space: nowrap;
 }
 
 /* 方向：两张可点的预览卡，直接用正在读的这本书的书名 */

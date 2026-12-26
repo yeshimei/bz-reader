@@ -14,6 +14,7 @@ import { HIGHLIGHT_COLORS, colorCss, colorLabel } from '../data/notes';
 import { ideaTagMatches, parseIdeaTags, collectIdeaTags, type IdeaTagStat } from '../data/idea-tags';
 import { compareMarkText, type MarkSort } from '../data/mark-order';
 import { NO_SHELF } from '../data/shelves';
+import { t } from '../i18n';
 import { getState } from './state';
 
 export interface MarkRow {
@@ -62,11 +63,23 @@ export function penCss(color?: string): string {
   return colorCss(color);
 }
 
+export function isBaseBook(book: ReaderBook): boolean {
+  const fileRef: ReaderBook['fileRef'] | undefined = book.fileRef;
+  return (fileRef?.format ?? '').toLowerCase() === 'base';
+}
+
+/** base 书的「作者位」显示来源与章数，不冒充佚名作者。 */
+export function baseBookSourceLabel(book: ReaderBook): string {
+  const count = book.meta.chapterCount ?? 0;
+  return count > 0 ? t('base.book.meta.notes', { count }) : t('base.book.meta.label');
+}
+
 function displayTitle(book: ReaderBook): string {
   return book.meta.title || '未命名';
 }
 
 function displayAuthor(book: ReaderBook): string {
+  if (isBaseBook(book)) return baseBookSourceLabel(book);
   return book.meta.author || '佚名';
 }
 
@@ -115,7 +128,7 @@ export function nativeMarksOf(
   book: ReaderBook,
   entries: readonly BaseNativeHighlightItem[],
 ): MarkRow[] {
-  const defaultColor = HIGHLIGHT_COLORS[0]!.value;
+  const defaultColor = HIGHLIGHT_COLORS[0].value;
   return entries.map((h) => {
     const color = h.color ?? defaultColor;
     return {

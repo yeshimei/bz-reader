@@ -38,6 +38,7 @@ import {
   buildRows,
   checkedFresh,
   everyFreshChecked,
+  importRowMeta,
   shelfCountLabel,
   shelfMatches,
   splitRows,
@@ -54,12 +55,6 @@ export interface ImportDeps {
   onDone?: () => void;
   /** 导入完成或用户按返回：退出这一页，回到书库 */
   onExit?: () => void;
-}
-
-function sizeLabel(bytes: number): string {
-  if (!bytes) return '';
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 /** 主列表与折叠区共用一句「没匹配」，提成常量：同一句话别写两遍 */
@@ -230,7 +225,7 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
     const text = el('span', 'bzr-imp-t');
     text.append(el('span', 'n', row.title), el('span', 'p', row.path));
 
-    item.append(box, native, text, el('span', 'bzr-imp-m', sizeLabel(row.size)));
+    item.append(box, native, text, el('span', 'bzr-imp-m', importRowMeta(row)));
     return item;
   }
 
@@ -239,7 +234,7 @@ export function mountImport(host: HTMLElement, deps: ImportDeps): () => void {
     const item = el('div', 'bzr-imp-row is-in');
     const text = el('span', 'bzr-imp-t');
     text.append(el('span', 'n', row.title), el('span', 'p', row.path));
-    item.append(text, el('span', 'bzr-imp-m', sizeLabel(row.size)));
+    item.append(text, el('span', 'bzr-imp-m', importRowMeta(row)));
     return item;
   }
 

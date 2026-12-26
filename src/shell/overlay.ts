@@ -45,7 +45,7 @@ import type { ReaderBook } from '../data/schema';
 import { collectStats } from '../data/stats';
 import { cn, esc, coverHtml, ico } from './render/html';
 import { setHtml } from '../ui/dom';
-import { bmksOf, allMarks, fmtMinutes, fmtWhen, ideaTagStats, marksOf, shelfOf } from './domain';
+import { baseBookSourceLabel, bmksOf, allMarks, fmtMinutes, fmtWhen, ideaTagStats, isBaseBook, marksOf, shelfOf } from './domain';
 import { readthroughRows } from '../data/reading-log';
 import { ALL_SHELF, NO_SHELF, orderShelves } from '../data/shelves';
 import { noteCardHtml } from './render/notes';
@@ -644,7 +644,7 @@ function overlayQuote(
     ${quoteCardHtml({
       text: t,
       bookTitle: book?.meta.title ?? '未命名',
-      author: book?.meta.author ?? '佚名',
+      author: book && isBaseBook(book) ? baseBookSourceLabel(book) : book?.meta.author ?? '佚名',
       chapter: ch,
       template: tpl,
     })}
@@ -1189,7 +1189,7 @@ function overlayFinish(bookId?: string): string {
   const body = `<div class="bzs-finish">
       <div class="kick">${again ? '再 读 完 了' : '读 完 了'}</div>
       <h3>${esc(b.meta.title)}</h3>
-      <div class="sub">${esc(b.meta.author || '佚名')} · 累计 ${minutes} 分钟${
+      <div class="sub">${esc(isBaseBook(b) ? baseBookSourceLabel(b) : b.meta.author || '佚名')} · 累计 ${minutes} 分钟${
         again ? ` · 第 ${round} 轮` : ''
       }</div>
       <div class="bzs-stars" data-role="stars">${stars}</div>
@@ -1242,7 +1242,7 @@ function overlayDetail(bookId?: string): string {
     base: b.fileRef.format === 'base',
   })}<div>
       <h2>${esc(b.meta.title || '未命名')}</h2>
-      <div class="au">${esc(b.meta.author || '佚名')}</div>
+      <div class="au">${esc(isBaseBook(b) ? baseBookSourceLabel(b) : b.meta.author || '佚名')}</div>
       <div class="desc">${esc(b.meta.description || '这本书还没有简介。')}</div>
       <div class="acts">
         ${

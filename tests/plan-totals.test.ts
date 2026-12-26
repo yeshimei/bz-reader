@@ -15,15 +15,15 @@ import { describe, expect, it } from 'vitest';
 import { PLAN_GROUPS, PLAN_TABLE, planTotals } from '../src/data/entitlement';
 
 describe('对照表合计', () => {
-  it('基础版 38 项、高级版 74 项', () => {
-    expect(planTotals()).toEqual({ free: 38, pro: 74 });
+  it('基础版 39 项、高级版 75 项', () => {
+    expect(planTotals()).toEqual({ free: 39, pro: 75 });
   });
 
   it('合计就是打勾的行数，不是总行数', () => {
     const t = planTotals();
     expect(t.free).toBe(PLAN_TABLE.filter((r) => r.free === 'yes').length);
     expect(t.pro).toBe(PLAN_TABLE.filter((r) => r.pro === 'yes').length);
-    expect(PLAN_TABLE.length).toBe(74);
+    expect(PLAN_TABLE.length).toBe(75);
     /* 路线图走了之后不再有「两版都不打勾」的行 */
     expect(PLAN_TABLE.length - t.pro).toBe(0);
     expect(PLAN_TABLE.filter((r) => r.free === 'no' && r.pro === 'no')).toHaveLength(0);

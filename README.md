@@ -135,6 +135,7 @@
 |  | 墨水屏：黑白更清、翻页不闪 | — | ✓ |
 | **导入** | Kindle 系（MOBI / AZW3）、FB2、CBZ 漫画、PDF | — | ✓ |
 |  | 剪藏成书：剪藏本合成一本 EPUB · [看教程](https://www.bilibili.com/video/BV1h3WB6XEL4) | ✓ | ✓ |
+|  | .base 书单当书读 | ✓ | ✓ |
 | **PDF 阅读** | PDF 阅读：缩放、旋转、单双页、滚动 | — | ✓ |
 |  | 页缩略图：几百页也能一屏找 | — | ✓ |
 |  | 复制页链接：页码、视图、嵌入、批注 | — | ✓ |
@@ -272,7 +273,7 @@
 
 ## 常见问题
 
-- **支持哪些格式？** EPUB 与 TXT 开箱即读；mobi、azw3、fb2、漫画与 PDF 在高级版。
+- **支持哪些格式？** EPUB、TXT 与 .base 书单开箱即读；mobi、azw3、fb2、漫画与 PDF 在高级版。
 - **会和其他插件打架吗？** 阅读页是 Obsidian 原生视图，目录是左侧栏里的一个页签；划线可以复制成带定位的 Markdown 链接，点一下跳回原文那一句，不另建索引。
 - **换电脑怎么办？** 库同步过去，书架、进度和标注跟着走；高级版在新设备上重新填一次激活码（第一次激活需要联网核对一次，之后可离线使用）。
 - **手机上要单独买吗？** 不用，同一个包，桌面与移动都包含在内。
@@ -394,6 +395,7 @@ While the review is pending, or if search doesn't find it, install with [BRAT](h
 |  | E Ink: crisper black and white, no page-turn flashing | — | ✓ |
 | **Import** | Kindle family (MOBI / AZW3), FB2, CBZ comics, PDF | — | ✓ |
 |  | Clipbook to EPUB: bind clipped articles into one EPUB | ✓ | ✓ |
+|  | .base views as books | ✓ | ✓ |
 | **PDF Reading** | Read PDFs: zoom, rotate, one or two pages, scroll | — | ✓ |
 |  | Page thumbnails: find a page in a long book | — | ✓ |
 |  | Copy page links: page, view, embed, annotation | — | ✓ |
@@ -537,7 +539,7 @@ No account is needed. Your notes, settings and data stay in your own vault. A fe
 
 ### FAQ
 
-- **Which formats?** EPUB and TXT out of the box; mobi, azw3, fb2, comics, and PDF with Pro.
+- **Which formats?** EPUB, TXT and .base views out of the box; mobi, azw3, fb2, comics, and PDF with Pro.
 - **Does it conflict with other plugins?** The reader is a native Obsidian view and the contents are a tab in the left sidebar. Highlights can be copied as locator Markdown links that jump back to the exact passage — no separate index is built.
 - **Switching computers?** Your vault carries the shelf, progress, and annotations. Re-enter the license key on the new device.
 - **Do I pay again on mobile?** No. One build covers desktop and mobile.
@@ -598,6 +600,7 @@ Released under the [GPL-3.0](LICENSE) license. The rendering engine is [foliate-
 |  | 墨水屏：黑白更清、翻頁不閃 | — | ✓ |
 | **匯入** | Kindle 系（MOBI / AZW3）、FB2、CBZ 漫畫、PDF | — | ✓ |
 |  | 剪藏成書：剪藏本合成一本 EPUB · [看教學](https://www.bilibili.com/video/BV1h3WB6XEL4) | ✓ | ✓ |
+|  | .base 書單當書讀 | ✓ | ✓ |
 | **PDF 閱讀** | PDF 閱讀：縮放、旋轉、單雙頁、捲動 | — | ✓ |
 |  | 頁縮圖：幾百頁也能一屏找 | — | ✓ |
 |  | 複製頁連結：頁碼、檢視、嵌入、批註 | — | ✓ |
@@ -675,7 +678,7 @@ Released under the [GPL-3.0](LICENSE) license. The rendering engine is [foliate-
 
 ### 常見問題
 
-- **支援哪些格式？** EPUB 與 TXT 開箱即讀；mobi、azw3、fb2、漫畫與 PDF 在高級版。
+- **支援哪些格式？** EPUB、TXT 與 .base 書單開箱即讀；mobi、azw3、fb2、漫畫與 PDF 在高級版。
 - **會和其他外掛衝突嗎？** 閱讀頁是 Obsidian 原生檢視，目錄是左側欄裡的一個頁籤；劃線可以複製成帶定位的 Markdown 連結，點一下跳回原文那一句，不另建索引。
 - **換電腦怎麼辦？** 庫同步過去，書架、進度與標註跟著走；高級版在新裝置上重新填一次啟用碼。
 - **手機上要單獨買嗎？** 不用，同一個包，桌面與行動都包含在內。
@@ -735,6 +738,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 |  | E Ink：コントラスト向上、ページ切替でちらつかない | — | ✓ |
 | **取り込み** | Kindle 系（MOBI / AZW3）、FB2、CBZ コミック、PDF | — | ✓ |
 |  | クリップブックを EPUB に：クリップ記事を 1 冊にまとめる | ✓ | ✓ |
+|  | .base ビューを本として読む | ✓ | ✓ |
 | **PDF を読む** | PDF を読む：ズーム・回転・見開き・スクロール | — | ✓ |
 |  | ページサムネイル：長い本でも一画面で探せる | — | ✓ |
 |  | ページリンクをコピー：ページ・ビュー・埋め込み・注釈 | — | ✓ |
@@ -813,7 +817,7 @@ Obsidian を「本を読む場所」に。デスクトップ + モバイル、�
 
 ### よくある質問
 
-- **対応フォーマットは？** EPUB と TXT はすぐ読めます。mobi・azw3・fb2・コミックと PDF はプロ版です。
+- **対応フォーマットは？** EPUB・TXT・.base ビューはすぐ読めます。mobi・azw3・fb2・コミックと PDF はプロ版です。
 - **他のプラグインと衝突しますか？** 読書画面は Obsidian のネイティブビュー、目次は左サイドバーのタブです。ハイライトは位置情報つきの Markdown リンクとしてコピーでき、クリックすると元の一文に戻ります。別途インデックスは作りません。
 - **PC を買い替えたら？** 保管庫を同期すれば本棚・進捗・注釈もついてきます。プロ版は新しい端末でキーを再入力してください。
 - **モバイルで別途購入が必要？** いいえ。1 つのビルドでデスクトップもモバイルも使えます。
@@ -873,6 +877,7 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 |  | E Ink: klareres Schwarzweiß, kein Flackern beim Blättern | — | ✓ |
 | **Import** | Kindle-Familie (MOBI / AZW3), FB2, CBZ-Comics, PDF | — | ✓ |
 |  | Clipbook als EPUB: geclippte Artikel in ein EPUB binden | ✓ | ✓ |
+|  | .base-Ansichten als Buch lesen | ✓ | ✓ |
 | **PDF lesen** | PDF lesen: zoomen, drehen, Einzel- / Doppelseite, Scrollen | — | ✓ |
 |  | Seitenminiaturen: auch in langen Büchern schnell finden | — | ✓ |
 |  | Seitenlinks kopieren: Seite, Ansicht, Einbettung, Anmerkung | — | ✓ |
@@ -950,7 +955,7 @@ Nur die KI-Funktionen und die Unterstützerliste in „Den Autor unterstützen�
 
 ### Häufige Fragen
 
-- **Welche Formate?** EPUB und TXT sofort; mobi, azw3, fb2, Comics und PDF mit Pro.
+- **Welche Formate?** EPUB, TXT und .base-Ansichten sofort; mobi, azw3, fb2, Comics und PDF mit Pro.
 - **Kollidiert es mit anderen Plugins?** Die Leseansicht ist eine native Obsidian-Ansicht, der Inhalt ein Tab in der linken Seitenleiste. Markierungen lassen sich als Markdown-Links mit Positionsangabe kopieren, die zur genauen Stelle zurückspringen — ein eigener Index wird nicht angelegt.
 - **Rechnerwechsel?** Der Vault nimmt Regal, Fortschritt und Anmerkungen mit. Den Lizenzschlüssel auf dem neuen Gerät erneut eingeben.
 - **Muss ich mobil noch einmal zahlen?** Nein. Ein Build deckt Desktop und Mobil ab.
@@ -1010,6 +1015,7 @@ Pendant la validation, ou si la recherche ne donne rien : ajoutez ce dépôt ave
 |  | E Ink : noir et blanc plus net, pas de clignotement en tournant | — | ✓ |
 | **Importer** | Famille Kindle (MOBI / AZW3), FB2, BD en CBZ, PDF | — | ✓ |
 |  | Le cahier de clips en EPUB : relier les articles clippés en un EPUB | ✓ | ✓ |
+|  | Les vues .base comme un livre | ✓ | ✓ |
 | **Lecture PDF** | Lire un PDF : zoom, rotation, page simple ou double, défilement | — | ✓ |
 |  | Miniatures : retrouver une page dans un long livre | — | ✓ |
 |  | Copier les liens de page : page, vue, intégration, annotation | — | ✓ |
@@ -1087,7 +1093,7 @@ Seules les fonctions d'IA et la liste des soutiens dans « Soutenir l'auteur » 
 
 ### Questions fréquentes
 
-- **Quels formats ?** EPUB et TXT d'emblée ; mobi, azw3, fb2, BD et PDF avec Pro.
+- **Quels formats ?** EPUB, TXT et vues .base d'emblée ; mobi, azw3, fb2, BD et PDF avec Pro.
 - **Des conflits avec d'autres plugins ?** Le lecteur est une vue native d'Obsidian et le sommaire un onglet du panneau latéral gauche. Les surlignages se copient en liens Markdown avec repère qui reviennent au passage exact — aucun index séparé n'est construit.
 - **Changer d'ordinateur ?** Le coffre emporte la bibliothèque, la progression et les annotations. Ressaisissez la clé de licence sur le nouvel appareil.
 - **Faut-il payer à nouveau sur mobile ?** Non. Une seule version couvre bureau et mobile.
@@ -1147,6 +1153,7 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 |  | E Ink: blanco y negro más nítido, sin parpadeo al pasar página | — | ✓ |
 | **Importar** | Familia Kindle (MOBI / AZW3), FB2, cómics en CBZ, PDF | — | ✓ |
 |  | Clipbook a EPUB: encuaderna los artículos recortados en un EPUB | ✓ | ✓ |
+|  | Vistas .base como libro | ✓ | ✓ |
 | **Lectura de PDF** | Leer un PDF: zoom, rotación, una o dos páginas, desplazamiento | — | ✓ |
 |  | Miniaturas: encontrar una página en un libro largo | — | ✓ |
 |  | Copiar enlaces de página: página, vista, incrustación, anotación | — | ✓ |
@@ -1224,7 +1231,7 @@ Solo las funciones de IA y la lista de mecenas de «Apoyar al autor» se conecta
 
 ### Preguntas frecuentes
 
-- **¿Qué formatos?** EPUB y TXT de serie; mobi, azw3, fb2, cómic y PDF con Pro.
+- **¿Qué formatos?** EPUB, TXT y vistas .base de serie; mobi, azw3, fb2, cómic y PDF con Pro.
 - **¿Choca con otros plugins?** El lector es una vista nativa de Obsidian y el índice una pestaña del panel lateral izquierdo. Los subrayados se copian como enlaces Markdown con posición que vuelven al pasaje exacto: no se construye ningún índice aparte.
 - **¿Cambio de ordenador?** La bóveda se lleva la estantería, el progreso y las anotaciones. Vuelve a introducir la clave de licencia en el nuevo dispositivo.
 - **¿Pago otra vez en el móvil?** No. Una sola compilación cubre escritorio y móvil.
@@ -1284,6 +1291,7 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 |  | E Ink: preto e branco mais nítido, sem piscar ao virar | — | ✓ |
 | **Importar** | Família Kindle (MOBI / AZW3), FB2, quadrinhos em CBZ, PDF | — | ✓ |
 |  | Clipbook em EPUB: encaderne os artigos recortados num EPUB | ✓ | ✓ |
+|  | Visualizações .base como livro | ✓ | ✓ |
 | **Leitura de PDF** | Ler um PDF: zoom, rotação, uma ou duas páginas, rolagem | — | ✓ |
 |  | Miniaturas: achar uma página num livro longo | — | ✓ |
 |  | Copiar links de página: página, vista, incorporação, anotação | — | ✓ |
@@ -1361,7 +1369,7 @@ Só os recursos de IA e a lista de apoiadores em «Apoiar o autor» acessam a re
 
 ### Perguntas frequentes
 
-- **Quais formatos?** EPUB e TXT de imediato; mobi, azw3, fb2, quadrinhos e PDF no Pro.
+- **Quais formatos?** EPUB, TXT e visualizações .base de imediato; mobi, azw3, fb2, quadrinhos e PDF no Pro.
 - **Conflita com outros plugins?** O leitor é uma view nativa do Obsidian e o sumário é uma aba do painel lateral esquerdo. Os destaques podem ser copiados como links Markdown com posição que voltam ao trecho exato — nenhum índice separado é criado.
 - **Troquei de computador?** O cofre leva a estante, o progresso e as anotações. Informe a chave de licença de novo no novo aparelho.
 - **Preciso pagar de novo no celular?** Não. Uma única compilação cobre desktop e celular.

@@ -62,39 +62,28 @@ export class OcrSplitView {
   private activeLine: HTMLElement | null = null;
 
   constructor(protected readonly deps: OcrSplitDeps) {
-    const doc = deps.stage.ownerDocument || document;
-    this.root = doc.createElement('aside');
-    this.root.className = 'bzr-ocr-split';
+    this.root = createEl('aside', { cls: 'bzr-ocr-split' });
 
-    const head = doc.createElement('div');
-    head.className = 'bzr-ocr-split-head';
-    const title = doc.createElement('span');
-    title.className = 'bzr-ocr-split-title';
-    title.textContent = t('pdf.ocrSplit.title');
-    this.pageLabel = doc.createElement('span');
-    this.pageLabel.className = 'bzr-ocr-split-page';
-    const close = doc.createElement('button');
+    const head = createDiv({ cls: 'bzr-ocr-split-head' });
+    const title = createSpan({ cls: 'bzr-ocr-split-title', text: t('pdf.ocrSplit.title') });
+    this.pageLabel = createSpan({ cls: 'bzr-ocr-split-page' });
+    const close = createEl('button', { cls: 'bzr-ocr-split-close' });
     close.type = 'button';
-    close.className = 'bzr-ocr-split-close';
-    const closeLabel = doc.createElement('span');
-    closeLabel.className = 'bzs-sr-only';
-    closeLabel.textContent = t('pdf.ocrSplit.close');
+    const closeLabel = createSpan({ cls: 'bzs-sr-only', text: t('pdf.ocrSplit.close') });
     close.textContent = '×';
     close.appendChild(closeLabel);
     head.append(title, this.pageLabel, close);
 
-    this.scroll = doc.createElement('div');
-    this.scroll.className = 'bzr-ocr-split-scroll';
+    this.scroll = createDiv({ cls: 'bzr-ocr-split-scroll' });
     const total = Math.max(1, Math.floor(deps.totalPages) || 1);
     for (let page = 1; page <= total; page += 1) {
-      const sec = doc.createElement('section');
-      sec.className = 'bzr-ocr-page is-placeholder';
+      const sec = createEl('section', { cls: 'bzr-ocr-page is-placeholder' });
       sec.dataset.ocrPage = String(page);
-      const label = doc.createElement('div');
-      label.className = 'bzr-ocr-page-label';
-      label.textContent = t('pdf.ocrSplit.page', { n: String(page) });
-      const body = doc.createElement('div');
-      body.className = 'bzr-ocr-page-body';
+      const label = createDiv({
+        cls: 'bzr-ocr-page-label',
+        text: t('pdf.ocrSplit.page', { n: String(page) }),
+      });
+      const body = createDiv({ cls: 'bzr-ocr-page-body' });
       sec.append(label, body);
       this.sections.push(sec);
       this.scroll.appendChild(sec);
@@ -181,24 +170,19 @@ export class OcrSplitView {
     if (!body) return;
     if (!force && this.rendered.has(page)) return;
     const ocr = this.deps.ocrOf(page);
-    const doc = sec.ownerDocument;
     this.rendered.add(page);
     sec.classList.remove('is-placeholder');
     sec.dataset.rendered = '1';
     body.replaceChildren();
 
     const empty = (text: string, button: boolean): void => {
-      const box = doc.createElement('div');
-      box.className = 'bzr-ocr-empty';
-      const span = doc.createElement('span');
-      span.textContent = text;
+      const box = createDiv({ cls: 'bzr-ocr-empty' });
+      const span = createSpan({ text });
       box.appendChild(span);
       if (button) {
-        const btn = doc.createElement('button');
+        const btn = createEl('button', { cls: 'bzr-ocr-rec-btn', text: t('pdf.ocrSplit.recognize') });
         btn.type = 'button';
-        btn.className = 'bzr-ocr-rec-btn';
         btn.dataset.page = String(page);
-        btn.textContent = t('pdf.ocrSplit.recognize');
         box.appendChild(btn);
       }
       body.appendChild(box);
@@ -215,13 +199,11 @@ export class OcrSplitView {
 
     const lines = splitLinesOf(ocr, this.deps.rotation());
     if (lines.length) {
-      const frag = doc.createDocumentFragment();
+      const frag = createFragment();
       lines.forEach((line, index) => {
-        const btn = doc.createElement('button');
+        const btn = createEl('button', { cls: 'bzr-ocr-line', text: line.text });
         btn.type = 'button';
-        btn.className = 'bzr-ocr-line';
         btn.dataset.lineIndex = String(index);
-        btn.textContent = line.text;
         frag.appendChild(btn);
       });
       body.appendChild(frag);
@@ -230,9 +212,7 @@ export class OcrSplitView {
 
     const text = String(ocr.text ?? '').trim();
     if (text) {
-      const box = doc.createElement('div');
-      box.className = 'bzr-ocr-text';
-      box.textContent = text;
+      const box = createDiv({ cls: 'bzr-ocr-text', text });
       body.appendChild(box);
       return;
     }
@@ -245,7 +225,7 @@ export class OcrSplitView {
     if (this.destroyed) return;
     if (this.guardSide === 'left' && performance.now() < this.guardUntil) return;
     if (this.raf) return;
-    this.raf = requestAnimationFrame(() => {
+    this.raf = window.requestAnimationFrame(() => {
       this.raf = 0;
       if (!this.destroyed) this.syncFromLeft();
     });
@@ -298,7 +278,7 @@ export class OcrSplitView {
     if (this.destroyed) return;
     if (this.guardSide === 'right' && performance.now() < this.guardUntil) return;
     if (this.raf) return;
-    this.raf = requestAnimationFrame(() => {
+    this.raf = window.requestAnimationFrame(() => {
       this.raf = 0;
       if (!this.destroyed) this.syncFromRight();
     });

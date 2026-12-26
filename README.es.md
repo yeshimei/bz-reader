@@ -86,6 +86,7 @@ Mientras la revisión esté pendiente, o si la búsqueda no lo encuentra, añade
 |  | E Ink: blanco y negro más nítido, sin parpadeo al pasar página | — | ✓ |
 | **Importar** | Familia Kindle (MOBI / AZW3), FB2, cómics en CBZ, PDF | — | ✓ |
 |  | Clipbook a EPUB: encuaderna los artículos recortados en un EPUB | ✓ | ✓ |
+|  | Vistas .base como libro | ✓ | ✓ |
 | **Lectura de PDF** | Leer un PDF: zoom, rotación, una o dos páginas, desplazamiento | — | ✓ |
 |  | Miniaturas: encontrar una página en un libro largo | — | ✓ |
 |  | Copiar enlaces de página: página, vista, incrustación, anotación | — | ✓ |
@@ -229,7 +230,7 @@ Solo las funciones de IA y la lista de mecenas de «Apoyar al autor» se conecta
 
 ### Preguntas frecuentes
 
-- **¿Qué formatos?** EPUB y TXT de serie; mobi, azw3, fb2, cómic y PDF con Pro.
+- **¿Qué formatos?** EPUB, TXT y vistas .base de serie; mobi, azw3, fb2, cómic y PDF con Pro.
 - **¿Choca con otros plugins?** El lector es una vista nativa de Obsidian y el índice una pestaña del panel lateral izquierdo. Los subrayados se copian como enlaces Markdown con posición que vuelven al pasaje exacto: no se construye ningún índice aparte.
 - **¿Cambio de ordenador?** La bóveda se lleva la estantería, el progreso y las anotaciones. Vuelve a introducir la clave de licencia en el nuevo dispositivo.
 - **¿Pago otra vez en el móvil?** No. Una sola compilación cubre escritorio y móvil.

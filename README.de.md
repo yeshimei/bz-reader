@@ -86,6 +86,7 @@ Solange die Prüfung läuft oder die Suche nichts findet: mit [BRAT](https://git
 |  | E Ink: klareres Schwarzweiß, kein Flackern beim Blättern | — | ✓ |
 | **Import** | Kindle-Familie (MOBI / AZW3), FB2, CBZ-Comics, PDF | — | ✓ |
 |  | Clipbook als EPUB: geclippte Artikel in ein EPUB binden | ✓ | ✓ |
+|  | .base-Ansichten als Buch lesen | ✓ | ✓ |
 | **PDF lesen** | PDF lesen: zoomen, drehen, Einzel- / Doppelseite, Scrollen | — | ✓ |
 |  | Seitenminiaturen: auch in langen Büchern schnell finden | — | ✓ |
 |  | Seitenlinks kopieren: Seite, Ansicht, Einbettung, Anmerkung | — | ✓ |
@@ -229,7 +230,7 @@ Nur die KI-Funktionen und die Unterstützerliste in „Den Autor unterstützen�
 
 ### Häufige Fragen
 
-- **Welche Formate?** EPUB und TXT sofort; mobi, azw3, fb2, Comics und PDF mit Pro.
+- **Welche Formate?** EPUB, TXT und .base-Ansichten sofort; mobi, azw3, fb2, Comics und PDF mit Pro.
 - **Kollidiert es mit anderen Plugins?** Die Leseansicht ist eine native Obsidian-Ansicht, der Inhalt ein Tab in der linken Seitenleiste. Markierungen lassen sich als Markdown-Links mit Positionsangabe kopieren, die zur genauen Stelle zurückspringen — ein eigener Index wird nicht angelegt.
 - **Rechnerwechsel?** Der Vault nimmt Regal, Fortschritt und Anmerkungen mit. Den Lizenzschlüssel auf dem neuen Gerät erneut eingeben.
 - **Muss ich mobil noch einmal zahlen?** Nein. Ein Build deckt Desktop und Mobil ab.

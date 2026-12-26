@@ -293,7 +293,7 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
 /** 计算字节的 SHA-256 小写十六进制；环境没有 WebCrypto 时返回空串 */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   try {
-    const subtle = globalThis.crypto?.subtle;
+    const subtle = window.crypto?.subtle;
     if (!subtle) return '';
     const buf = toArrayBuffer(bytes);
     const digest = await subtle.digest('SHA-256', buf);
@@ -341,7 +341,7 @@ async function fetchBytes(
   for (const url of urls) {
     throwIfAborted(signal);
     try {
-      const res = await fetch(url, { signal, credentials: 'omit' });
+      const res = await window.fetch(url, { signal, credentials: 'omit' });
       if (!res.ok) {
         lastErr = new Error(`HTTP ${res.status}`);
         continue;

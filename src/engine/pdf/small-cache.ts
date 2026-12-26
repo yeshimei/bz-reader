@@ -36,9 +36,9 @@ export class SmallImageCache {
     this.map.set(key, value);
     const limit = Math.max(1, Math.floor(Number.isFinite(this.maxEntries) ? this.maxEntries : 1));
     while (this.map.size > limit) {
-      const oldest = this.map.keys().next().value;
-      if (oldest === undefined) break;
-      this.map.delete(oldest);
+      const oldest = this.map.keys().next();
+      if (oldest.done) break;
+      this.map.delete(oldest.value);
     }
   }
 

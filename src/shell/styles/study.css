@@ -289,6 +289,16 @@
   box-shadow: var(--shadow);
 }
 
+/* 继续阅读小封面：完整书名较长时收字号并强制在封面内换列。
+   max-height 用 em，不用百分比（正交书写模式下百分比会失效）。 */
+.bzs-cont2 .bzs-cov.is-basecov .ct {
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  max-height: 7.5em;
+  max-width: calc(100% - 12px);
+}
+
 .bzs-cont2 .ci {
   flex: 1;
   min-width: 0;
@@ -2524,9 +2534,10 @@
   font-family: var(--ui);
   font-size: 12px;
   color: var(--copper);
-  width: 52px;
+  width: 64px;
   text-align: right;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* 档位多的行（语言 9 档、强调色 8 档）：标签独占一行、控件吃满整宽。

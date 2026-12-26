@@ -38,6 +38,16 @@ export function buildRows(
   }));
 }
 
+/** 行尾信息：base 书显示来源类型，其余显示文件大小（不足 1 KB 不写 0 KB）。 */
+export function importRowMeta(row: Pick<ImportRow, 'format' | 'size'>): string {
+  if (row.format === 'base') return 'BASE';
+  const bytes = row.size;
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return '<1 KB';
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export function matchesKeyword(row: ImportRow, keyword: string): boolean {
   if (!keyword) return true;
   const k = keyword.toLowerCase();

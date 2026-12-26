@@ -108,7 +108,7 @@ import { pickFolder } from '../core/folder-pick';
 import { REPO_URL, can, capLabel, type Cap } from '../data/entitlement';
 import { currentBzrData, purchaseUrlFor } from '../data/bzr-data';
 import { userFacingActionIds, isMobileHiddenAction, type HeaderActionId } from '../view/header-actions';
-import { isBaseUnsupportedAction } from '../data/base-features';
+import { BASE_ACTIVE_READER_SELECTOR, isBaseUnsupportedAction } from '../data/base-features';
 import { moveHeaderAction, fillHeaderOrder } from './header-order';
 import type { ReaderPrefs } from '../data/prefs';
 import { TYPOGRAPHY_KEYS, type BookTypography, type TypographyKey } from '../data/book-layout';
@@ -1636,11 +1636,12 @@ export function closeStudyMoreMenu(): void {
   document.querySelectorAll<HTMLElement>('.bzs-more-btn.is-open').forEach((b) => b.removeClass('is-open'));
 }
 
-function isActiveBaseBook(): boolean {
+/** 导出给回归测试：活动叶不是 bz reader 阅读视图时不能按 base 书拦截。 */
+export function isActiveBaseBook(): boolean {
   try {
     /* 只有阅读视图正处于活动状态才按 base 门控；设置、统计等 study 页
        不因后台恰有一本 base 书打开而误伤全局入口。 */
-    if (typeof document !== 'undefined' && !document.querySelector('.workspace-leaf.mod-active .bzr-reader')) {
+    if (typeof document !== 'undefined' && !document.querySelector(BASE_ACTIVE_READER_SELECTOR)) {
       return false;
     }
     const source = getShellSource();

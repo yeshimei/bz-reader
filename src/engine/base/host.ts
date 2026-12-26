@@ -52,7 +52,8 @@ import type {
 } from '../host';
 import type { ReaderEngine } from '../reader-engine';
 import type { FoliateBook, FoliateTOCItem } from '../../types/foliate';
-import { t, type MsgKey } from '../../i18n';
+import { baseResolveErrorText } from './error-text';
+import { t } from '../../i18n';
 
 type MaybeVaultFile = {
   path: string;
@@ -147,12 +148,6 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function errorKey(stage: BaseResolveError['stage']): MsgKey {
-  if (stage === 'parse') return 'base.error.parse';
-  if (stage === 'structure') return 'base.error.structure';
-  if (stage === 'filter' || stage === 'formula') return 'base.error.filter';
-  return 'base.error.generic';
-}
 
 function rectOfEl(el: Element): { left: number; top: number; width: number; height: number } {
   const rect = typeof (el as HTMLElement).getBoundingClientRect === 'function'
@@ -194,7 +189,7 @@ export class BaseBookEngineHost implements ReaderEngine {
   private renderSeq = 0;
   private destroyed = false;
   private suppressScroll = false;
-  private selectionTimer: ReturnType<typeof setTimeout> | null = null;
+  private selectionTimer: number | null = null;
   private sourceByPath = new Map<string, string>();
   private nativeByPath = new Map<string, NativeHighlight[]>();
   private pendingNativeSelection: BaseSelectionBlock[] | undefined;
@@ -248,8 +243,8 @@ export class BaseBookEngineHost implements ReaderEngine {
     return { files, now: Date.now() };
   }
 
-  private makeEl(doc: Document, tag: string, cls: string): HTMLElement {
-    const node = doc.createElement(tag);
+  private makeEl(_doc: Document, tag: 'div' | 'h1', cls: string): HTMLElement {
+    const node = tag === 'div' ? createDiv() : createEl('h1');
     node.className = cls;
     return node;
   }
@@ -281,14 +276,7 @@ export class BaseBookEngineHost implements ReaderEngine {
   }
 
   private renderResolveError(error: BaseResolveError): void {
-    const detail = [
-      error.property ? `${error.property}:` : '',
-      error.message,
-      error.expression && error.expression !== error.message ? `[${error.expression}]` : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
-    this.renderState('error', t('base.error.title'), t(errorKey(error.stage), { detail }));
+    this.renderState('error', t('base.error.title'), baseResolveErrorText(error));
   }
 
   private renderEmpty(): void {
@@ -361,7 +349,7 @@ export class BaseBookEngineHost implements ReaderEngine {
       target.removeEventListener('selectionchange', this.onSelectionChange, true);
     }
     if (this.selectionTimer !== null) {
-      clearTimeout(this.selectionTimer);
+      window.clearTimeout(this.selectionTimer);
       this.selectionTimer = null;
     }
   }
@@ -392,7 +380,7 @@ export class BaseBookEngineHost implements ReaderEngine {
     const head = doc.head ?? doc.documentElement;
     if (!head) return;
     if (!head.querySelector('style[data-bzr-base-reset]')) {
-      const reset = doc.createElement('style');
+      const reset = createEl('style');
       reset.setAttribute('data-bzr-base-reset', '');
       reset.textContent = 'html{height:100%}html,body{margin:0;padding:0}body{background:transparent}';
       head.appendChild(reset);
@@ -415,7 +403,7 @@ export class BaseBookEngineHost implements ReaderEngine {
 
   private ensureFrame(root: HTMLElement): void {
     if (this.frameEl?.isConnected && this.frameDoc) return;
-    const frame = root.ownerDocument.createElement('iframe');
+    const frame = createEl('iframe');
     frame.className = 'bzr-base-frame';
     root.appendChild(frame);
     /* about:blank 同源 iframe：contentDocument 同步可用，不加 sandbox
@@ -517,8 +505,8 @@ export class BaseBookEngineHost implements ReaderEngine {
 
   private readonly onSelectionChange = (): void => {
     if (this.destroyed) return;
-    if (this.selectionTimer !== null) clearTimeout(this.selectionTimer);
-    this.selectionTimer = setTimeout(() => {
+    if (this.selectionTimer !== null) window.clearTimeout(this.selectionTimer);
+    this.selectionTimer = window.setTimeout(() => {
       this.selectionTimer = null;
       if (!this.destroyed) this.emitSelection(false);
     }, 140);
@@ -576,8 +564,6 @@ export class BaseBookEngineHost implements ReaderEngine {
     root.style.setProperty('--bzr-base-page-margin', `${prefs.margin}px`);
     root.style.setProperty('--bzr-base-text-align', prefs.align);
     root.style.setProperty('--bzr-base-font-family', FONT_FAMILIES[prefs.fontFamily] ?? FONT_FAMILIES.obsidian);
-    root.style.setProperty('--bzr-base-bg', 'var(--bzr-surface-1, var(--background-primary))');
-    root.style.setProperty('--bzr-base-fg', 'var(--bzr-text-1, var(--text-normal))');
     doc?.body.classList.toggle('is-eink', prefs.eink === true);
   }
 
@@ -733,7 +719,7 @@ export class BaseBookEngineHost implements ReaderEngine {
        的原型上，iframe 元素上没有；MarkdownRenderer 必须在主文档里跑。
        渲染层挂在文档内（公式与宽度测量依赖布局）但移出视口，渲染完把成品
        节点搬进 iframe（appendChild 跨文档自动 adopt，不触发脚本）。 */
-    const stage = document.createElement('div');
+    const stage = createDiv();
     stage.className = 'bzr-base-render-stage';
     document.body.appendChild(stage);
     let rendered = true;
@@ -1082,7 +1068,7 @@ export class BaseBookEngineHost implements ReaderEngine {
     } catch {
       return null;
     }
-    const holder = doc.createElement('div');
+    const holder = createDiv();
     const component = new Component();
     component.load();
     try {
@@ -1092,6 +1078,13 @@ export class BaseBookEngineHost implements ReaderEngine {
       return null;
     }
     component.unload();
+    /* 旧版渲染器把 `==🔴文字==` 的色标当普通文字留在 <mark> 里；
+       搜索片段和定位串以正文可见文字为准，先把开头的色标剥掉。 */
+    for (const mark of Array.from(holder.getElementsByTagName('mark'))) {
+      const raw = mark.textContent ?? '';
+      const emoji = Object.keys(OBSIDIAN_HIGHLIGHT_EMOJIS).find((e) => raw.startsWith(e));
+      if (emoji) mark.textContent = raw.slice(emoji.length);
+    }
     return holder.textContent ?? '';
   }
 
@@ -1179,14 +1172,14 @@ export class BaseBookEngineHost implements ReaderEngine {
     const hits = nodes.filter((item) => item.end > start && item.start < end);
     const marks: HTMLElement[] = [];
     for (let i = hits.length - 1; i >= 0; i -= 1) {
-      const item = hits[i]!;
+      const item = hits[i];
       const s = Math.max(0, start - item.start);
       const e = Math.min(item.node.data.length, end - item.start);
       if (e <= s) continue;
       const range = doc.createRange();
       range.setStart(item.node, s);
       range.setEnd(item.node, e);
-      const mark = doc.createElement('mark');
+      const mark = doc.importNode(createEl('mark'), false);
       mark.className = className;
       if (cfi) mark.dataset.bzrCfi = cfi;
       if (color) mark.style.backgroundColor = color;
@@ -1246,7 +1239,7 @@ export class BaseBookEngineHost implements ReaderEngine {
     if (!found) return false;
     const marks = this.wrapTextRange(found.start, found.end, className, encodeBaseQuoteLocator(locator));
     if (!marks.length) return false;
-    this.scrollToEl(marks[0]!);
+    this.scrollToEl(marks[0]);
     return true;
   }
 
@@ -1568,8 +1561,8 @@ export class BaseBookEngineHost implements ReaderEngine {
     const leafSet = new Set<HTMLElement>();
     const open: HTMLElement[] = [];
     for (const el of blockEls) {
-      while (open.length && !open[open.length - 1]!.contains(el)) open.pop();
-      if (open.length) leafSet.delete(open[open.length - 1]!);
+      while (open.length && !open[open.length - 1].contains(el)) open.pop();
+      if (open.length) leafSet.delete(open[open.length - 1]);
       open.push(el);
       leafSet.add(el);
     }
@@ -1663,7 +1656,7 @@ export class BaseBookEngineHost implements ReaderEngine {
     this.opts?.onSelect?.(info, { release });
   }
 
-  async highlightQuery(kw: string, locator?: string): Promise<void> {
+  highlightQuery(kw: string, locator?: string): void {
     if (locator) {
       const quote = decodeBaseQuoteLocator(locator);
       if (quote) {
@@ -1672,7 +1665,7 @@ export class BaseBookEngineHost implements ReaderEngine {
           if (existing?.dataset.bzrCfi === locator) return;
         }
         this.clearSearch();
-        await this.goToCfi(locator);
+        void this.goToCfi(locator);
         return;
       }
     }

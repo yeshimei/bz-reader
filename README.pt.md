@@ -86,6 +86,7 @@ Enquanto a revisão estiver pendente, ou se a busca não encontrar, adicione est
 |  | E Ink: preto e branco mais nítido, sem piscar ao virar | — | ✓ |
 | **Importar** | Família Kindle (MOBI / AZW3), FB2, quadrinhos em CBZ, PDF | — | ✓ |
 |  | Clipbook em EPUB: encaderne os artigos recortados num EPUB | ✓ | ✓ |
+|  | Visualizações .base como livro | ✓ | ✓ |
 | **Leitura de PDF** | Ler um PDF: zoom, rotação, uma ou duas páginas, rolagem | — | ✓ |
 |  | Miniaturas: achar uma página num livro longo | — | ✓ |
 |  | Copiar links de página: página, vista, incorporação, anotação | — | ✓ |
@@ -229,7 +230,7 @@ Só os recursos de IA e a lista de apoiadores em «Apoiar o autor» acessam a re
 
 ### Perguntas frequentes
 
-- **Quais formatos?** EPUB e TXT de imediato; mobi, azw3, fb2, quadrinhos e PDF no Pro.
+- **Quais formatos?** EPUB, TXT e visualizações .base de imediato; mobi, azw3, fb2, quadrinhos e PDF no Pro.
 - **Conflita com outros plugins?** O leitor é uma view nativa do Obsidian e o sumário é uma aba do painel lateral esquerdo. Os destaques podem ser copiados como links Markdown com posição que voltam ao trecho exato — nenhum índice separado é criado.
 - **Troquei de computador?** O cofre leva a estante, o progresso e as anotações. Informe a chave de licença de novo no novo aparelho.
 - **Preciso pagar de novo no celular?** Não. Uma única compilação cobre desktop e celular.
