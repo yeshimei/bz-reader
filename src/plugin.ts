@@ -267,6 +267,43 @@ export function createPlugin(cfg: PluginConfig) {
           return '';
         }
       },
+      /** 跨插件联动（bz home 工作台）：按书号打开指定书；找不到返回 false */
+      openBookById: async (bookId: string): Promise<boolean> => {
+        const id = String(bookId ?? '').trim();
+        if (!id) return false;
+        const book = this.repo.byId(id);
+        if (!book) return false;
+        await this.openBook(book);
+        return true;
+      },
+      /** 继续读最近在读的一本 */
+      continueReader: async (): Promise<void> => {
+        await this.continueReading();
+      },
+      /** 打开书架（阅读器主界面） */
+      openShelf: (): void => {
+        this.openStudy();
+      },
+      /** 打开全库搜索 */
+      openSearchPanel: (): void => {
+        this.openSearch();
+      },
+      /** 朗读开关（当前打开的阅读视图；没开书时由命令侧提示先开书） */
+      ttsToggle: (): void => {
+        this.runCommandById('tts');
+      },
+      /** 朗读实时态：是否在播 + 当前书号（未开书时 speaking=false） */
+      ttsState: (): { speaking: boolean; bookId: string } => {
+        const st = this.activeReader()?.surfaceState();
+        return { speaking: !!st?.speaking, bookId: String(st?.bookId ?? '') };
+      },
+      /** 当前朗读语速（偏好值） */
+      getTtsRate: (): number => this.currentPrefs().ttsRate,
+      /** 修改朗读语速（写全局偏好并广播给已打开视图） */
+      setTtsRate: (rate: number): number => {
+        this.setPrefs({ ttsRate: Number(rate) });
+        return this.currentPrefs().ttsRate;
+      },
     };
 
     /* ───────────── Review 供货：EPUB 解析 ───────────── */
