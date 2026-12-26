@@ -11,6 +11,7 @@ vi.mock('obsidian', () => ({
   }),
 }));
 
+import { requestUrl } from 'obsidian';
 import { activateOnline, checkOnline, deactivateOnline, licenseApiMeta } from '../src/data/license-api';
 import { DEFAULT_LICENSE_API_BASE, _resetLicenseConfigForTests, setLicenseApiBase } from '../src/data/license-config';
 
@@ -49,5 +50,36 @@ describe('在线授权接口地址', () => {
     setLicenseApiBase('http://evil.example');
     await checkOnline('code', licenseApiMeta('install-1', '1.9.1'));
     expect(calls[0].url).toBe(`${DEFAULT_LICENSE_API_BASE}/v1/check`);
+  });
+
+  it('200 坏响应（缺 ok:true / 非 JSON）按 server_error，不冒充服务端成功结论', async () => {
+    const req = vi.mocked(requestUrl);
+    const meta = licenseApiMeta('install-1', '1.9.1');
+    req.mockResolvedValueOnce({ status: 200, text: '{}', json: {} } as never);
+    expect(await activateOnline('code', meta)).toMatchObject({ ok: false, error: 'server_error' });
+
+    req.mockResolvedValueOnce({
+      status: 200,
+      text: '<html>proxy</html>',
+      get json(): never {
+        throw new Error('not json');
+      },
+    } as never);
+    expect(await checkOnline('code', meta)).toMatchObject({ ok: false, error: 'server_error' });
+  });
+
+  it('200 + ok:true 才是成功；HTTP 403 的 revoked 仍透传业务错误', async () => {
+    const req = vi.mocked(requestUrl);
+    const meta = licenseApiMeta('install-1', '1.9.1');
+    req.mockResolvedValueOnce({
+      status: 403,
+      text: '{"ok":false,"error":"revoked","status":"revoked"}',
+      json: { ok: false, error: 'revoked', status: 'revoked' },
+    } as never);
+    expect(await activateOnline('code', meta)).toMatchObject({
+      ok: false,
+      error: 'revoked',
+      status: 'revoked',
+    });
   });
 });

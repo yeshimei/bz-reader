@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   deactivateOnline: vi.fn(),
   applyLocal: vi.fn(),
   legacyActivate: vi.fn(),
+  confirmActive: vi.fn(),
   refreshConfig: vi.fn(),
   base: 'https://baizai.xyz/lic',
   entitlementState: { license: '', licenseId: '', installId: 'install-test' } as Record<string, unknown>,
@@ -57,8 +58,9 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
   return {
     ...orig,
     entitlement: () => m.entitlementState,
-    activateLicenseLocal: (...args: unknown[]) => m.applyLocal(...args),
+    applyOnlineActivation: (...args: unknown[]) => m.applyLocal(...args),
     activateLicense: (...args: unknown[]) => m.legacyActivate(...args),
+    confirmLicenseActiveByServer: (...args: unknown[]) => m.confirmActive(...args),
   };
 });
 
@@ -72,7 +74,7 @@ function make(): any {
 }
 
 beforeEach(() => {
-  for (const fn of [m.activateOnline, m.backfillOnline, m.checkOnline, m.deactivateOnline, m.applyLocal, m.legacyActivate, m.refreshConfig]) {
+  for (const fn of [m.activateOnline, m.backfillOnline, m.checkOnline, m.deactivateOnline, m.applyLocal, m.legacyActivate, m.confirmActive, m.refreshConfig]) {
     fn.mockReset();
   }
   m.base = 'https://baizai.xyz/lic';
@@ -91,6 +93,8 @@ describe('在线接口不可用 → 退回旧版本地激活', () => {
     expect(res.ok).toBe(true);
     expect(m.legacyActivate).toHaveBeenCalledWith('BZR2.old.code');
     expect(m.applyLocal).not.toHaveBeenCalled();
+    expect(m.confirmActive).not.toHaveBeenCalled();
+    expect(plugin.cfg.licenseLastCheckAt).toBe(0);
     expect(plugin.flushCfg).toHaveBeenCalled();
   });
 
@@ -138,6 +142,8 @@ describe('在线接口不可用 → 退回旧版本地激活', () => {
     expect(m.activateOnline).toHaveBeenCalledTimes(2);
     expect(m.legacyActivate).not.toHaveBeenCalled();
     expect(m.applyLocal).toHaveBeenCalledWith('BZR2.new.code');
+    expect(m.confirmActive).toHaveBeenCalledOnce();
+    expect(plugin.cfg.licenseLastCheckAt).toBeGreaterThan(0);
     expect(m.refreshConfig).toHaveBeenCalledWith(expect.objectContaining({ gapMs: 0 }));
   });
 
@@ -187,5 +193,101 @@ describe('在线接口不可用 → 退回旧版本地激活', () => {
 
     expect(res).toEqual({ ok: false, message: '首次激活需要联网核对一次' });
     expect(plugin.flushCfg).not.toHaveBeenCalled();
+  });
+});
+
+describe('在线流程可用 → 绝不掺备用方案', () => {
+  it('在线激活成功：只走在线 → 本地复核，不碰旧本地激活 / 配置刷新', async () => {
+    m.activateOnline.mockResolvedValue({ ok: true, status: 'active' });
+    m.applyLocal.mockResolvedValue({ ok: true, message: '已激活' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.online.code');
+
+    expect(res.ok).toBe(true);
+    expect(m.activateOnline).toHaveBeenCalledOnce();
+    expect(m.backfillOnline).not.toHaveBeenCalled();
+    expect(m.applyLocal).toHaveBeenCalledWith('BZR2.online.code');
+    expect(m.confirmActive).toHaveBeenCalledOnce();
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(m.refreshConfig).not.toHaveBeenCalled();
+    expect(plugin.cfg.licenseLastCheckAt).toBeGreaterThan(0);
+  });
+
+  it('服务端返回 code_not_found → 在线 backfill 成功，仍然不走旧本地激活', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'code_not_found' });
+    m.backfillOnline.mockResolvedValue({ ok: true, status: 'active' });
+    m.applyLocal.mockResolvedValue({ ok: true, message: '已激活' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(true);
+    expect(m.backfillOnline).toHaveBeenCalledOnce();
+    expect(m.applyLocal).toHaveBeenCalledWith('BZR2.old.code');
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(m.refreshConfig).not.toHaveBeenCalled();
+  });
+
+  it('服务端明确 code_not_found 但 backfill 网络失败 → 直接失败，不退回旧本地激活', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'code_not_found' });
+    m.backfillOnline.mockResolvedValue({ ok: false, error: 'offline' });
+    m.legacyActivate.mockResolvedValue({ ok: true, message: 'legacy' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(false);
+    expect(res.message).toContain('联网');
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(m.applyLocal).not.toHaveBeenCalled();
+    /* 初始 /v1/activate 已经连上服务端，不是「服务器连不上」 */
+    expect(m.refreshConfig).not.toHaveBeenCalled();
+  });
+
+  it('换地址重试后拿到 code_not_found → 同样走在线 backfill，不退回旧本地激活', async () => {
+    m.activateOnline
+      .mockResolvedValueOnce({ ok: false, error: 'offline' })
+      .mockResolvedValueOnce({ ok: false, error: 'code_not_found' });
+    m.refreshConfig.mockResolvedValue({ ok: true, apiBase: 'https://new.example/lic' });
+    m.backfillOnline.mockResolvedValue({ ok: true, status: 'active' });
+    m.applyLocal.mockResolvedValue({ ok: true, message: '已激活' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(true);
+    expect(m.activateOnline).toHaveBeenCalledTimes(2);
+    expect(m.backfillOnline).toHaveBeenCalledOnce();
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+  });
+
+  it('在线激活成功但本地签名复核失败 → 返回本地失败，不退回旧本地激活', async () => {
+    m.activateOnline.mockResolvedValue({ ok: true, status: 'active' });
+    m.applyLocal.mockResolvedValue({ ok: false, message: '激活码验签失败：内容或签名被改过。' });
+    const plugin = make();
+
+    const res = await plugin.activateLicense('BZR2.tampered');
+
+    expect(res.ok).toBe(false);
+    expect(m.legacyActivate).not.toHaveBeenCalled();
+    expect(m.confirmActive).not.toHaveBeenCalled();
+    expect(plugin.cfg.licenseLastCheckAt).toBe(0);
+  });
+
+  it('备用本地激活不写在线核对时间、不叠加缓存的服务端策略', async () => {
+    m.activateOnline.mockResolvedValue({ ok: false, error: 'offline' });
+    m.refreshConfig.mockResolvedValue({ ok: false, apiBase: 'https://baizai.xyz/lic' });
+    m.legacyActivate.mockResolvedValue({ ok: true, message: '已激活' });
+    const plugin = make();
+    plugin.applyMinVersionPolicy = vi.fn();
+    plugin.applyOfflinePolicy = vi.fn();
+
+    const res = await plugin.activateLicense('BZR2.old.code');
+
+    expect(res.ok).toBe(true);
+    expect(plugin.cfg.licenseLastCheckAt).toBe(0);
+    expect(plugin.applyMinVersionPolicy).not.toHaveBeenCalled();
+    expect(plugin.applyOfflinePolicy).not.toHaveBeenCalled();
   });
 });

@@ -20,10 +20,12 @@ const m = vi.hoisted(() => ({
   markRevoked: vi.fn(),
   markRevokedChecked: vi.fn(),
   clearRevoked: vi.fn(),
+  clearRevokedByServer: vi.fn(),
   refreshRevoked: vi.fn(),
   revokedLastFailure: vi.fn(),
   noteRevoked: vi.fn(),
   clearRevokedMark: vi.fn(),
+  confirmActive: vi.fn(),
   base: 'https://baizai.xyz/lic',
   entitlementState: {
     license: 'BZR2.eyJ2IjoyLCJpZCI6IkJaUi1URVNULTExIn0.sig',
@@ -67,6 +69,7 @@ vi.mock('../src/data/revoked', () => ({
   markRevoked: m.markRevoked,
   markRevokedChecked: m.markRevokedChecked,
   clearRevoked: m.clearRevoked,
+  clearRevokedByServer: m.clearRevokedByServer,
   refreshRevoked: m.refreshRevoked,
   revokedLastFailure: m.revokedLastFailure,
   setRevokedBackend: vi.fn(),
@@ -79,6 +82,7 @@ vi.mock('../src/data/entitlement', async (importOriginal) => {
     entitlement: () => m.entitlementState,
     noteRevoked: m.noteRevoked,
     clearRevokedMark: m.clearRevokedMark,
+    confirmLicenseActiveByServer: (...args: unknown[]) => m.confirmActive(...args),
   };
 });
 
@@ -102,10 +106,12 @@ beforeEach(() => {
     m.markRevoked,
     m.markRevokedChecked,
     m.clearRevoked,
+    m.clearRevokedByServer,
     m.refreshRevoked,
     m.revokedLastFailure,
     m.noteRevoked,
     m.clearRevokedMark,
+    m.confirmActive,
   ]) {
     fn.mockReset();
   }
@@ -152,9 +158,9 @@ describe('服务端判停用 → 写本地停用标记（真降级）', () => {
 
     expect(res).toBe('clear');
     expect(m.markRevoked).not.toHaveBeenCalled();
-    expect(m.clearRevoked).toHaveBeenCalled();
-    expect(m.markRevokedChecked).toHaveBeenCalled();
-    expect(m.clearRevokedMark).toHaveBeenCalled();
+    expect(m.markRevokedChecked).not.toHaveBeenCalled();
+    expect(m.confirmActive).toHaveBeenCalledWith(expect.any(Number));
+    expect(m.clearRevokedMark).not.toHaveBeenCalled();
     expect(plugin.cfg.licenseLastCheckAt).toBeGreaterThan(0);
   });
 
@@ -217,8 +223,7 @@ describe('设置页「核对」先问在线服务', () => {
     const res = await plugin.recheckRevoked();
 
     expect(res).toBe('clear');
-    expect(m.clearRevoked).toHaveBeenCalled();
-    expect(m.clearRevokedMark).toHaveBeenCalled();
+    expect(m.confirmActive).toHaveBeenCalledWith(expect.any(Number));
     expect(m.refreshRevoked).not.toHaveBeenCalled();
   });
 
@@ -279,6 +284,63 @@ describe('设置页「核对」先问在线服务', () => {
     expect(m.checkOnline).toHaveBeenCalledTimes(2);
     expect(m.markRevoked).toHaveBeenCalledOnce();
     expect(m.refreshRevoked).not.toHaveBeenCalled();
+  });
+});
+
+describe('在线可用不掺旧名单；服务器连不上才用备用', () => {
+  it('reportLicenseCheck 在线正常：不触发旧停用名单看守，也不拉旧名单', async () => {
+    m.checkOnline.mockResolvedValue({ ok: true, known: true, status: 'active', revoked: false });
+    const plugin = make();
+    plugin.watchRevoked = vi.fn();
+
+    expect(await plugin.reportLicenseCheck()).toBe('clear');
+    expect(plugin.watchRevoked).not.toHaveBeenCalled();
+    expect(m.refreshRevoked).not.toHaveBeenCalled();
+  });
+
+  it('reportLicenseCheck 在线接口不可达：才触发旧名单备用核对，返回 unavailable', async () => {
+    m.checkOnline.mockResolvedValue({ ok: false, error: 'offline' });
+    const plugin = make();
+    plugin.watchRevoked = vi.fn();
+
+    expect(await plugin.reportLicenseCheck()).toBe('unavailable');
+    expect(plugin.watchRevoked).toHaveBeenCalledOnce();
+    expect(m.refreshRevoked).not.toHaveBeenCalled();
+  });
+
+  it('服务端有响应但业务校验失败：不退回旧名单，也不报核对成功', async () => {
+    m.checkOnline.mockResolvedValue({ ok: false, error: 'invalid_signature' });
+    const plugin = make();
+    plugin.watchRevoked = vi.fn();
+
+    expect(await plugin.recheckRevoked()).toBe('unknown');
+    expect(m.refreshRevoked).not.toHaveBeenCalled();
+    expect(plugin.watchRevoked).not.toHaveBeenCalled();
+    expect(m.confirmActive).not.toHaveBeenCalled();
+  });
+
+  it('服务端不认识老码 + backfill 成功：在线确认正常并清标记，不拉旧名单', async () => {
+    m.checkOnline.mockResolvedValue({ ok: true, known: false, status: 'unknown' });
+    m.backfillOnline.mockResolvedValue({ ok: true, status: 'active' });
+    const plugin = make();
+
+    expect(await plugin.reportLicenseCheck()).toBe('clear');
+    expect(m.backfillOnline).toHaveBeenCalledOnce();
+    expect(m.confirmActive).toHaveBeenCalledOnce();
+    expect(m.refreshRevoked).not.toHaveBeenCalled();
+  });
+
+  it('服务端不认识老码 + backfill 网络失败：不猜正常，也不退回旧名单', async () => {
+    m.checkOnline.mockResolvedValue({ ok: true, known: false, status: 'unknown' });
+    m.backfillOnline.mockResolvedValue({ ok: false, error: 'offline' });
+    const plugin = make();
+    plugin.watchRevoked = vi.fn();
+
+    expect(await plugin.reportLicenseCheck()).toBe('unknown');
+    expect(m.confirmActive).not.toHaveBeenCalled();
+    expect(m.refreshRevoked).not.toHaveBeenCalled();
+    expect(plugin.watchRevoked).not.toHaveBeenCalled();
+    expect(plugin.cfg.licenseLastCheckAt).toBe(0);
   });
 });
 

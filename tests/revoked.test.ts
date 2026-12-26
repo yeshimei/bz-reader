@@ -9,8 +9,10 @@ import {
   REVOKED_URLS,
   _resetRevokedForTests,
   _setRevokedHttpForTests,
+  builtinRevokedHit,
   checkRevoked,
   clearRevoked,
+  clearRevokedByServer,
   codeHash,
   markRevoked,
   markRevokedChecked,
@@ -563,6 +565,25 @@ describe.runIf(hasKey)('服务端封禁来源保护（2026-12-26 review）', () 
 
     expect(await checkRevoked(CODE)).toBe('clear');
     expect(revokedCode()).toBe('');
+  });
+
+  it('服务端确认有效能清掉停用标记并顶过内置快照', async () => {
+    const builtinCode = issue({ v: 2, id: 'BZR-AF-2026-0056', plan: 'lifetime' });
+    setHttp(() => ({ error: 'offline' }));
+    expect(await checkRevoked('BZR2.e30.c2ln', 10)).toBe('unknown');
+    expect(revokedLastFailure()).toBe('offline');
+
+    markRevoked(builtinCode, 1_700_000_000_000, 'server');
+    expect(builtinRevokedHit(builtinCode)).toBe(true);
+    const now = Date.now() + 5000;
+    clearRevokedByServer(now);
+
+    expect(revokedCode()).toBe('');
+    expect(revokedSource()).toBe('list');
+    expect(revokedSeenAt()).toBeGreaterThanOrEqual(BUILTIN_REVOKED_UPDATED_AT);
+    expect(builtinRevokedHit(builtinCode)).toBe(false);
+    expect(revokedCheckedAt()).toBe(now);
+    expect(revokedLastFailure()).toBeNull();
   });
 
   it('markRevokedChecked 更新核对时间并清掉失败原因（在线核对成功走它）', async () => {

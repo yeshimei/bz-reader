@@ -239,6 +239,27 @@ export function markRevokedChecked(now = Date.now()): void {
   writeState(next);
 }
 
+/**
+ * 在线授权服务明确确认「这枚码有效」：清掉停用标记，同时把内置快照的
+ * 版本闸门顶过去（服务端确认比随包快照更新），并记下核对时刻。
+ *
+ * 只有服务端给出的有效结论能走这里；旧名单的 checkRevoked 仍无权清除
+ * 来源为 server 的停用标记。
+ */
+export function clearRevokedByServer(now = Date.now()): void {
+  const cur = st();
+  const checkedAt = Number.isFinite(now) && now > 0 ? now : Date.now();
+  const next: State = {
+    code: '',
+    at: Math.max(cur.at, BUILTIN_REVOKED_UPDATED_AT),
+    checkedAt,
+    source: 'list',
+  };
+  lastFailure = null;
+  cached = next;
+  writeState(next);
+}
+
 /** 解封（名单里已经没有这枚码了）：清掉码，但版本号留着防重放 */
 export function clearRevoked(): void {
   const cur = st();

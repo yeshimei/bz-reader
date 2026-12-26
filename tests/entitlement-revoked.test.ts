@@ -5,8 +5,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   activateLicense,
+  applyOnlineActivation,
   can,
   clearLicense,
+  confirmLicenseActiveByServer,
   entitlement,
   revalidateLicense,
   setEntBackend,
@@ -19,6 +21,7 @@ import {
   clearRevoked,
   markRevoked,
   revokedCode,
+  revokedSource,
 } from '../src/data/revoked';
 
 /* ============================================================
@@ -86,6 +89,7 @@ function withLicense(code: string): void {
 beforeEach(() => {
   setProBuild(true);
   _resetRevokedForTests();
+  clearRevoked();
   setEntBackend(null);
   clearLicense();
 });
@@ -176,6 +180,44 @@ describe.runIf(hasKey)('判定与恢复', () => {
     expect(v.licenseId).toBeUndefined();
     expect(tierText(v)).toContain('停用');
     expect(tierText(v)).not.toContain('（');
+  });
+});
+
+describe.runIf(hasKey)('在线有效确认与备用路径边界', () => {
+  it('在线激活落盘不查本地停用列表：服务端确认后清除 server 标记并恢复高级版', async () => {
+    const code = issue({ v: 2, id: 'BZR-AF-2026-0021', plan: 'lifetime' });
+    markRevoked(code, 1_700_000_000_000, 'server');
+    _setRevokedHttpForTests(async () => {
+      throw new Error('online path should not call legacy list');
+    });
+
+    const res = await applyOnlineActivation(code);
+    expect(res.ok).toBe(true);
+    confirmLicenseActiveByServer(Date.now());
+    expect(revokedCode()).toBe('');
+    expect(entitlement().tier).toBe('paid');
+    expect(entitlement().revoked).toBe(false);
+  });
+
+  it('注销保留服务端封禁标记：断网走备用本地激活也贴不回被封的码', async () => {
+    const code = issue({ v: 2, id: 'BZR-AF-2026-0099', plan: 'lifetime' });
+    withLicense(code);
+    markRevoked(code, 1_700_000_000_000, 'server');
+    clearLicense();
+    expect(revokedCode()).toBe(code);
+    expect(revokedSource()).toBe('server');
+
+    _setRevokedHttpForTests(async () => null);
+    const res = await activateLicense(code);
+    expect(res.ok).toBe(false);
+    expect(res.revoked).toBe(true);
+  });
+
+  it('注销仍清掉旧名单来源标记（保持旧行为）', () => {
+    const code = issue({ v: 2, id: 'BZR-AF-2026-0021', plan: 'lifetime' });
+    markRevoked(code, 1_700_000_000_000);
+    clearLicense();
+    expect(revokedCode()).toBe('');
   });
 });
 

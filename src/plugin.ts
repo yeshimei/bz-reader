@@ -59,11 +59,11 @@ import { isDeferredViewOf } from './view/leaf-reuse';
 import { setShelfSource, setShelfProActions, notifyShelf } from './view/shelf-state';
 import { mountImport } from './ui/import-panel';
 import { releaseCovers } from './data/cover';
-import { activateLicense as activateLicenseLegacy, activateLicenseLocal as applyLicense, can, clearLicense, clearRevokedMark, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setMinVersionBlock, setOfflinePolicyBlock, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
+import { activateLicense as activateLicenseLegacy, applyOnlineActivation, can, clearLicense, clearRevokedMark, confirmLicenseActiveByServer, entitlement, noteRevoked, recordActivity, revalidateLicense, setEntBackend, setLatestVersion, setMinVersionBlock, setOfflinePolicyBlock, setPluginVersion, setProBuild, unlockModeFor } from './data/entitlement';
 import { activateOnline, backfillOnline, checkOnline, deactivateOnline, licenseApiMeta, type LicenseApiResult, type LicenseNotice, type LicensePolicy } from './data/license-api';
 import { DEFAULT_LICENSE_API_BASE, LICENSE_CONFIG_TTL_MS, currentLicenseApiBase, refreshLicenseApiConfig, setLicenseApiBase, type RefreshConfigOpts } from './data/license-config';
 import { compareVersions } from './core/version';
-import { clearRevoked, markRevoked, markRevokedChecked, refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
+import { markRevoked, markRevokedChecked, refreshRevoked, revokedLastFailure, setRevokedBackend } from './data/revoked';
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { applyEinkMode, einkActive } from './shell/eink';
 import { refreshPatrons } from './data/patrons';
@@ -502,12 +502,8 @@ export function createPlugin(cfg: PluginConfig) {
         console.warn('[bz-reader] license revalidate failed on startup:', e);
         notify(t('notice.license.checkFailed'), 'error');
       }
-      /* 停用名单（2026-11-22）：每次打开 Obsidian 后台拉一次，命中就把
-         高级功能关掉。**不 await**——两个源都挂时最多等 4 秒，不能拖慢启动
-         首帧。已经命中过的用户首帧就是基础版（`entitlement()` 同步读本地
-         标记），不会出现「先给用几秒再收回」。
-         拉不到 = 放行：离线用户不该被这道门卡住，见 data/revoked 文件头。 */
-      this.watchRevoked();
+      /* 停用名单（旧离线方案）不在启动时无条件拉：在线授权服务可用时，它不参与
+         任何判定。只有 reportLicenseCheck 确认在线接口不可达时，才退回这条备用核对。 */
       /* 离线宽限：只读缓存策略，不发网络；0=不限制时是空操作。 */
       this.applyOfflinePolicy();
       this.applyMinVersionPolicy(this.currentLicensePolicy());
@@ -2077,21 +2073,18 @@ export function createPlugin(cfg: PluginConfig) {
      *
      * 这个请求现在不只做统计：服务端返回 revoked 时立刻落本地停用标记、
      * 降基础版、弹定向公告；返回 policy / notices 时更新本地策略与公告。
-     * 网络失败仍静默——离线用户不该被这道门卡住。
      *
      * 返回 'hit'（服务端判停用）/ 'clear'（服务端确认正常）/ 'expired'
-     * （服务端确认码已过期）/ 'unknown'（接口不可达或没给出结论）给设置页
-     * 「核对」按钮复用。
+     * （服务端确认码已过期）/ 'unknown'（服务端回了但没给结论，或已关闭）/
+     * 'unavailable'（在线授权接口不可达）给设置页「核对」按钮复用。
      *
-     * 2026-12-24：验证地址不可用（断网 / 超时 / 5xx / 地址失效）时，先拉一次
-     * 在线配置看地址有没有换过；换过就按新地址重报一次。仍不可用就按之前的
-     * 方式静默放行（停用判定回到启动时的停用名单那条路，不降级已激活用户）。
-     *
-     * 2026-12-26：服务端判停用要写进 data/revoked 的本地标记（`markRevoked`，
-     * 来源记为 server），entitlement 的同步判定（`revokedCode() === license`）
-     * 只认那份标记；旧停用名单无权清掉它。自动核对改变了锁定态要重绘壳层。
+     * 2026-12-26：两条路严格分开——在线接口能连上时，只认服务端结论，
+     * 不碰旧停用名单；只有接口不可达（断网 / 超时 / 5xx / 地址失效）且
+     * 拉配置换地址重试仍失败时，才退回旧停用名单（legacyFallback）。
      */
-    private async reportLicenseCheck(): Promise<'hit' | 'clear' | 'expired' | 'unknown'> {
+    private async reportLicenseCheck(
+      opts: { legacyFallback?: boolean } = {},
+    ): Promise<'hit' | 'clear' | 'expired' | 'unknown' | 'unavailable'> {
       if (this.closed) return 'unknown';
       const ent = entitlement();
       if (!ent.license) return 'unknown';
@@ -2110,61 +2103,69 @@ export function createPlugin(cfg: PluginConfig) {
         }
       }
 
-      /* 接口本身不可用：不判定，启动 / 定时器这条路按旧口径静默放行。 */
+      /* 在线授权接口连不上：先按离线策略处理；只有这类情况才走旧停用名单备用核对。
+         在线接口已经给出响应时（包括业务拒绝 / unknown），绝不掺旧名单进来。 */
       if (this.licenseEndpointUnavailable(res)) {
         if (res.error === 'offline' || res.error === 'timeout') {
           if (this.applyOfflinePolicy()) uiChanged = true;
         } else {
           console.warn('[bz-reader] online license check:', res.error || 'failed');
         }
+        if (opts.legacyFallback !== false) this.watchRevoked();
         if (uiChanged) notifyShell();
-        return 'unknown';
+        return 'unavailable';
       }
 
-      if (res.revoked || res.error === 'revoked' || res.status === 'revoked') {
-        const at = Date.parse(res.serverTime || '') || Date.now();
-        markRevoked(ent.license, at, 'server');
-        markRevokedChecked(Date.now());
-        noteRevoked();
-        await this.flushCfg();
-        notify(t('notice.license.revoked', { id: res.codeId || ent.licenseId || '' }), 'error');
-        const ban = res.notice || (res.notices || []).find((n) => n.severity === 'error');
-        await this.maybeShowLicenseNotice(ban ? [ban] : res.notices);
-        notifyShell();
-        return 'hit';
-      }
-
-      /* 服务端不认识这枚码：老用户升级上来，走一次存量回填。 */
+      let effective = res;
+      /* 服务端不认识这枚码：老用户升级上来，走一次存量回填（仍属于在线流程）。
+         回填没成功就没有结论，不能当正常，也不退回旧名单。 */
       if (res.ok && res.known === false) {
         const policy = res.policy ?? this.currentLicensePolicy();
         if (policy?.backfillEnabled !== false) {
           const bf = await backfillOnline(ent.license, meta);
+          if (this.closed) return 'unknown';
           uiChanged = this.rememberLicensePolicy(bf.policy) || uiChanged;
-          if (!bf.ok && bf.error !== 'offline' && bf.error !== 'timeout') {
+          if (bf.ok || bf.revoked || bf.error === 'revoked' || bf.status === 'revoked') {
+            effective = bf;
+          } else if (!this.licenseEndpointUnavailable(bf)) {
             console.warn('[bz-reader] license backfill:', bf.error);
           }
         }
+        if (effective === res) {
+          if (uiChanged) notifyShell();
+          return 'unknown';
+        }
       }
 
-      if (res.ok) {
+      if (effective.revoked || effective.error === 'revoked' || effective.status === 'revoked') {
+        const at = Date.parse(effective.serverTime || '') || Date.now();
+        markRevoked(ent.license, at, 'server');
+        markRevokedChecked(Date.now());
+        noteRevoked();
+        await this.flushCfg();
+        notify(t('notice.license.revoked', { id: effective.codeId || ent.licenseId || '' }), 'error');
+        const ban = effective.notice || (effective.notices || []).find((n) => n.severity === 'error');
+        await this.maybeShowLicenseNotice(ban ? [ban] : effective.notices);
+        notifyShell();
+        return 'hit';
+      }
+
+      if (effective.ok) {
         const wasRevoked = entitlement().revoked;
         const wasBlocked = entitlement().offlineBlock;
-        /* 服务端说正常：清掉之前残留的本地停用标记（解封 / 误判后自动恢复）。
-           服务端不认识的老码不清，免得抹掉本地停用名单的结论。 */
-        if (res.known !== false) {
-          clearRevoked();
-          clearRevokedMark();
-          markRevokedChecked(Date.now());
+        /* 服务端确认有效：清掉残留的列表标记，顶过内置快照闸门并记核对时刻。 */
+        if (effective.known !== false) {
+          confirmLicenseActiveByServer(Date.now());
         }
         this.cfg.licenseLastCheckAt = Date.now();
         this.persistCfg();
         setOfflinePolicyBlock(false);
-        if (res.notices?.length) await this.maybeShowLicenseNotice(res.notices);
+        if (effective.notices?.length) await this.maybeShowLicenseNotice(effective.notices);
         if (uiChanged || wasRevoked || wasBlocked) notifyShell();
-        return res.status === 'expired' ? 'expired' : 'clear';
+        return effective.status === 'expired' ? 'expired' : 'clear';
       }
 
-      console.warn('[bz-reader] online license check:', res.error || 'failed');
+      console.warn('[bz-reader] online license check:', effective.error || 'failed');
       if (uiChanged) notifyShell();
       return 'unknown';
     }
@@ -2210,10 +2211,13 @@ export function createPlugin(cfg: PluginConfig) {
      *   3. 通过才写 entitlement，落盘。
      *
      * 服务端不可达时（2026-12-24 改）：先拉一次在线地址配置，地址换过就按
-     * 新地址重试一次；还是不可用就退回旧版本地激活（本地验签 + 停用名单 +
-     * 试用码最新版检查），不能因为域名 / 接口挂了把用户锁在门外。服务端给出
-     * 的业务结论（停用、设备上限、过期…）不退回，仍然直接生效。已激活用户
-     * 的离线宽限不在这里，见 policy。
+     * 新地址重试一次；还是连不上才退回旧版本地激活（本地验签 + 停用名单 +
+     * 试用码最新版检查）。
+     *
+     * 2026-12-26 再收紧：两条路严格二选一——只要 `/v1/activate` 连上并给出
+     * 响应，就完全按在线流程处理（包括老码 backfill），backfill 网络失败也
+     * 不退回旧本地激活；业务结论（停用、设备上限、过期、码不存在…）直接
+     * 生效。只有在线激活接口确实连不上时才走备用本地激活。
      */
     async activateLicense(code: string): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
       const clean = String(code || '').trim();
@@ -2223,29 +2227,37 @@ export function createPlugin(cfg: PluginConfig) {
       let online = await activateOnline(clean, meta);
       this.rememberLicensePolicy(online.policy);
 
-      /* 老码没回填过：服务端返回 code_not_found 时走一次 backfill。
-         backfill 仍然验签，不会把伪造码登记进去。 */
-      if (!online.ok && online.error === 'code_not_found') {
-        online = await backfillOnline(clean, meta);
-        this.rememberLicensePolicy(online.policy);
-      }
-
       /* 接口本身不可用（域名失效 / 断网 / 超时 / 5xx）：看在线配置有没有把
-         地址换过，换过就用新地址重试一次；还不行就退回旧版本地激活流程。 */
+         地址换过，换过就用新地址重试一次；还不行才退回旧版本地激活流程。 */
       if (this.licenseEndpointUnavailable(online)) {
         const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
         if (moved) {
           online = await activateOnline(clean, meta);
           this.rememberLicensePolicy(online.policy);
-          if (!online.ok && online.error === 'code_not_found') {
-            online = await backfillOnline(clean, meta);
-            this.rememberLicensePolicy(online.policy);
-          }
         }
         if (this.licenseEndpointUnavailable(online)) {
           console.warn('[bz-reader] online license unavailable, falling back to local activation:', online.error);
           return this.activateLicenseFallback(clean);
         }
+      }
+
+      /* 老码没回填过：服务端返回 code_not_found 时走一次 backfill。
+         backfill 仍属于在线流程（服务端验签 + 登记）；它失败就是失败，
+         不能再退回旧本地激活——备用方案只给「服务器连不上」用。 */
+      if (!online.ok && online.error === 'code_not_found') {
+        const bf = await backfillOnline(clean, meta);
+        this.rememberLicensePolicy(bf.policy);
+        if (this.licenseEndpointUnavailable(bf)) {
+          console.warn('[bz-reader] online license backfill unavailable:', bf.error);
+          return {
+            ok: false,
+            message:
+              bf.error === 'offline' || bf.error === 'timeout'
+                ? t('license.needOnline')
+                : t('license.sourceUnreachable'),
+          };
+        }
+        online = bf;
       }
 
       /* 服务端 /v1/activate 判停用返回 HTTP 403 + error/status='revoked'（不一定带
@@ -2286,9 +2298,13 @@ export function createPlugin(cfg: PluginConfig) {
         return { ok: false, message: t('license.invalid') };
       }
 
-      const local = await applyLicense(clean);
+      /* 在线验签通过：服务端已是唯一权威；本地只再复核签名与试用版版本。
+         不查本地停用标记 / 内置快照，成功后清掉历史离线标记。 */
+      const local = await applyOnlineActivation(clean);
       if (!local.ok) return local;
-      this.cfg.licenseLastCheckAt = Date.now();
+      const now = Date.now();
+      confirmLicenseActiveByServer(now);
+      this.cfg.licenseLastCheckAt = now;
       setOfflinePolicyBlock(false);
       /* setLicense 会清掉临时锁；新策略里若仍有最低版本要求，这里重新判定。 */
       this.applyMinVersionPolicy(this.currentLicensePolicy());
@@ -2303,18 +2319,16 @@ export function createPlugin(cfg: PluginConfig) {
     }
 
     /**
-     * 在线接口不可用时的退路：与在线接入前（master）一致的本地激活流程
+     * 在线接口连不上时的退路：与在线接入前（master）一致的纯本地激活流程
      * （本地验签 → 拉停用名单 → 试用码查最新版 → 落盘）。
+     *
+     * 不写在线核对时间，也不叠加缓存的服务端策略——备用方案不借用在线状态。
      */
     private async activateLicenseFallback(
       clean: string,
     ): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
       const res = await activateLicenseLegacy(clean);
       if (!res.ok) return res;
-      this.cfg.licenseLastCheckAt = Date.now();
-      setOfflinePolicyBlock(false);
-      /* setLicense 会清掉临时锁；缓存策略里若仍有最低版本要求，这里重新判定。 */
-      this.applyMinVersionPolicy(this.currentLicensePolicy());
       await this.flushCfg();
       /* 激活成功后立刻让存着的墨水屏开关生效，不用重开书架 */
       applyEinkMode(einkActive(this.currentPrefs()));
@@ -2377,22 +2391,21 @@ export function createPlugin(cfg: PluginConfig) {
     }
 
     /**
-     * 停用名单的后台看守（2026-11-22）。
+     * 旧停用名单的后台看守——**只作为备用方案**。
      *
-     * **只在启动时查一次**，而且 24 小时内不重复（节流在 data/revoked 里，
-     * 靠本地记下的 `checkedAt`）。反复启停、切库、插件重载都不会把两个
-     * CDN 当接口刷。
+     * 在线授权服务可用时不会调用它；只有 reportLicenseCheck 确认在线接口
+     * 不可达（断网 / 超时 / 5xx / 地址失效）后才退回这里。
      *
-     * 命中只做两件事：把「这枚码已停用」的人话提示出来（不弹窗、不打断
-     * 阅读），并让界面重绘（书架、设置页、解锁层立刻变成基础版）。码本身
-     * 不删——解封后下次启动自动恢复。
+     * force：这个时间点 `revokedCheckedAt()` 可能刚被在线核对刷新过，不能
+     * 让 24 小时节流把真正需要的备用核对挡掉。
      *
-     * 想立刻生效走设置页的「核对」按钮（`recheckRevoked`），那条路 force。
+     * 命中只做两件事：提示「这枚码已停用」，并让界面重绘（立刻变基础版）。
+     * 码本身不删——服务端确认解封后自动恢复。
      */
     private watchRevoked(): void {
       const code = entitlement().license;
       if (!code) return;
-      void refreshRevoked(code)
+      void refreshRevoked(code, { force: true })
         .then((verdict) => {
           if (this.closed) return;
           /* 命中 / 解封都记一笔给 bz 的探针：它读的是 data.json，读不到内存。
@@ -2423,7 +2436,7 @@ export function createPlugin(cfg: PluginConfig) {
       const code = entitlement().license;
       if (!code) return 'unknown';
 
-      const online = await this.reportLicenseCheck();
+      const online = await this.reportLicenseCheck({ legacyFallback: false });
       if (online === 'hit') return 'hit';
       if (online === 'expired') {
         const v = entitlement();
@@ -2440,6 +2453,12 @@ export function createPlugin(cfg: PluginConfig) {
         notify(t('notice.license.rechecked'));
         notifyShell();
         return 'clear';
+      }
+      if (online !== 'unavailable') {
+        /* 服务端能连上但没给出结论（非网络问题）：不退回旧名单，也不报正常。 */
+        notify(t('notice.license.recheckFailed'), 'error');
+        notifyShell();
+        return 'unknown';
       }
 
       const verdict = await refreshRevoked(code, { force: true });

@@ -184,19 +184,26 @@ async function post(path: string, body: unknown): Promise<LicenseApiResult> {
       }),
       8000,
     );
-    const raw: unknown = res.json;
+    let raw: unknown = null;
+    try {
+      raw = res.json;
+    } catch {
+      /* 2xx 但不是 JSON（反代错误页等）：按坏响应处理，不算成功 */
+      raw = null;
+    }
     const data: Record<string, unknown> =
       raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
     const ok2xx = res.status >= 200 && res.status < 300;
     let error = text(data.error).trim();
     if (!error && !ok2xx) error = res.status >= 500 ? 'server_error' : `http_${res.status}`;
-    if (!error && (data.ok === false || !raw || typeof raw !== 'object')) error = 'server_error';
+    /* 只有明确 ok:true 才是成功；200 的 {} / 无关 JSON 不能冒充服务端结论 */
+    if (!error && data.ok !== true) error = 'server_error';
     const status = text(data.status);
     const codeId = text(data.codeId);
     const plan = text(data.plan);
     const serverTime = text(data.serverTime);
     return {
-      ok: ok2xx && data.ok !== false && !error,
+      ok: ok2xx && data.ok === true && !error,
       error: error || undefined,
       status: status || undefined,
       known: typeof data.known === 'boolean' ? data.known : undefined,

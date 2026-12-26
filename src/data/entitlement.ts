@@ -40,7 +40,7 @@ import {
   type LicensePayload,
 } from './license';
 import { ensureLatestVersion } from './plugin-update';
-import { builtinRevokedHit, checkRevoked, clearRevoked, revokedCode, revokedLastFailure } from './revoked';
+import { builtinRevokedHit, checkRevoked, clearRevoked, clearRevokedByServer, revokedCode, revokedLastFailure, revokedSource } from './revoked';
 import { noteSeen, seedClock, trustedNow, clockSeenAt } from './trusted-clock';
 import type { BookFormat } from './schema';
 
@@ -686,6 +686,18 @@ export function clearRevokedMark(): void {
 }
 
 /**
+ * 在线授权服务明确确认有效：清本地停用标记、顶过内置快照版本闸门、记核对时刻。
+ *
+ * 服务端是在线流程的唯一权威；旧名单 / 内置快照都只是离线兜底，不能在
+ * 「服务端已放行」之后继续拦人。只在拿到服务端肯定结论后调用。
+ */
+export function confirmLicenseActiveByServer(now = Date.now()): void {
+  clearRevokedByServer(now);
+  clearRevokedMark();
+  refreshFacts();
+}
+
+/**
  * 记一次激活失败。传空串 = 清空（激活成功时调）。
  *
  * 只记分类，**绝不记码原文**：这份 data.json 会被同库的 bz 读走。
@@ -705,22 +717,17 @@ export function noteActivateFail(fail: string): void {
 }
 
 /**
- * 在线激活成功后的本地落盘：只验签 + 试用版版本检查，不再查停用名单。
+ * 在线激活成功后的本地落盘：只做签名复核 + 试用版版本检查。
  *
- * 2026-12-03 加。在线授权服务已经是停用 / 设备上限的权威来源；这里再走
- * `checkRevoked()` 会把 GitHub / 码云当第二道门，国内网络一抖就会把
- * 「服务端刚放行」的码又拦下来。本地仍查内置停用快照与 revokedCode，
- * 防的是断网时把已判死的码贴回来。
+ * 在线授权服务已经是激活 / 停用 / 设备上限的唯一权威；这里**不查任何
+ * 本地停用标记、内置快照，也不碰 GitHub / 码云旧名单**。调用方在成功后
+ * 调 `confirmLicenseActiveByServer()` 清掉历史离线标记。
+ * 备用本地激活（activateLicense）走自己的完整检查，两条路径不互相借用。
  */
-export async function activateLicenseLocal(
+export async function applyOnlineActivation(
   code: string,
 ): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
   const clean = code.trim();
-  if (revokedCode() === clean || builtinRevokedHit(clean)) {
-    noteActivateFail('revoked');
-    noteRevoked();
-    return { ok: false, message: t('license.revoked'), revoked: true };
-  }
   const res = await verifyLicense(clean, trustedNow());
   if (!res.ok) {
     noteActivateFail(res.reason === 'expired' ? 'expired' : res.reason === 'format' ? 'format' : 'invalid');
@@ -879,10 +886,11 @@ export function clearLicense(): boolean {
   offlineBlocked = false;
   minVersionBlocked = false;
   save();
-  /* 码没了，档位成因跟着变「没码」；停用标记也一并清干净。
-     本地 revoked 记的是码本身：换码 / 降级后不清，把同一枚已解封的码
-     贴回来会在联网成功前就被直接拦下。 */
-  clearRevoked();
+  /* 码没了，档位成因跟着变「没码」。
+     本地 revoked 记的是码本身：旧名单标记随注销清掉（与旧版一致）；服务端
+     封禁标记保留，避免注销后断网走备用激活又把同一枚被封的码贴回来。
+     服务端确认有效 / 在线解除封禁后由 confirmLicenseActiveByServer 清除。 */
+  if (revokedSource() === 'list') clearRevoked();
   clearRevokedMark();
   refreshFacts();
   return had;
