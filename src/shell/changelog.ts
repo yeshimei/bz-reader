@@ -89,8 +89,8 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
       {
         domain: { zh: '书单跳转', en: 'Base links' },
         text: {
-          zh: '书单正文里的标签与双链可以点，跳到对应笔记。',
-          en: 'Tags and wikilinks in a base book are clickable and jump to the linked note.',
+          zh: '书单正文里的标签与双链可以点：标签按标签搜索，双链直接跳到对应笔记。',
+          en: 'Tags in a base book open a tag search, and wikilinks jump straight to the linked note.',
         },
       },
       {

@@ -60,6 +60,10 @@ type MaybeVaultFile = {
   stat?: { size?: number; ctime?: number; mtime?: number };
 };
 
+type MaybeWorkspaceLeaf = {
+  setViewState?: (state: { type: string; state?: Record<string, unknown> }) => Promise<void> | void;
+};
+
 type MaybeApp = {
   vault?: {
     adapter?: { read(path: string): Promise<string>; write?: (path: string, data: string) => Promise<void> };
@@ -79,6 +83,8 @@ type MaybeApp = {
   };
   workspace?: {
     openLinkText?: (linktext: string, sourcePath: string, newLeaf: boolean) => Promise<void> | void;
+    getLeaf?: (where?: string | boolean) => MaybeWorkspaceLeaf | null;
+    setActiveLeaf?: (leaf: MaybeWorkspaceLeaf, eState?: unknown) => void;
   };
 };
 
@@ -565,7 +571,19 @@ export class BaseBookEngineHost implements ReaderEngine {
     if (!anchor || !body.contains(anchor)) return;
     const href = anchor.dataset.href || anchor.getAttribute('data-href') || anchor.getAttribute('href') || '';
     if (!href) return;
-    if (/^(?:https?:|mailto:|tel:|obsidian:)/i.test(href) || anchor.target === '_blank') return;
+    /* Obsidian 的 MarkdownRenderer 给标签也挂目标页式的锚点（class="tag"、href="#标签"），
+       它要的是按标签搜索，不能被当成当前笔记的标题子路径。 */
+    if (anchor.classList.contains('tag')) {
+      event.preventDefault();
+      event.stopPropagation();
+      void this.openTag(href);
+      return;
+    }
+    /* 外链才放给系统；内部链接（双链、未解析双链）即便 MarkdownRenderer 一并加了
+       target="_blank" 也必须拦下来自己跳，否则 iframe 里点了毫无反应。 */
+    const external = /^(?:https?:|mailto:|tel:|obsidian:)/i.test(href);
+    const internal = anchor.classList.contains('internal-link') || anchor.hasAttribute('data-href');
+    if (external || (anchor.target === '_blank' && !internal)) return;
     event.preventDefault();
     event.stopPropagation();
     void this.handleInternalLink(href);
@@ -1713,6 +1731,23 @@ export class BaseBookEngineHost implements ReaderEngine {
       quote,
     );
     this.markQuote(locatorObj, 'bzr-base-search-hit');
+  }
+
+  /** 书单正文里的 #标签：和 Obsidian 阅读视图一样，开一个标签搜索页看对应笔记。 */
+  private async openTag(raw: string): Promise<void> {
+    const tag = raw.startsWith('#') ? raw : `#${raw}`;
+    const ws = this.app.workspace;
+    try {
+      const leaf = ws?.getLeaf?.('tab') ?? null;
+      if (leaf?.setViewState) {
+        await leaf.setViewState({ type: 'search', state: { query: `tag:${tag}` } });
+        ws?.setActiveLeaf?.(leaf, { focus: true });
+        return;
+      }
+      await ws?.openLinkText?.(tag, '', true);
+    } catch {
+      await ws?.openLinkText?.(tag, '', true);
+    }
   }
 
   private async handleInternalLink(href: string): Promise<void> {

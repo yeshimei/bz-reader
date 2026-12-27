@@ -3153,6 +3153,10 @@ export function dispatchAction(
       const src = getShellSource();
       if (!src) break;
       const out = el.closest('.bzs-setgrp')?.querySelector<HTMLElement>('[data-role="umiocr-out"]') ?? null;
+      /* 与本地 OCR 下载同款：开跑立刻把入口切成「取消」，否则下载中按钮还写着
+         「下载」，再点一下会报 download in progress。 */
+      el.dataset.act = 'umicancel';
+      el.textContent = t('settings.pdfOcrLocal.cancel');
       if (out) out.textContent = t('settings.pdfOcrUmi.downloading', { p: '0' });
       runOcrDownload({
         out,

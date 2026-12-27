@@ -20,7 +20,9 @@ function renderInline(raw: string): string {
   html = html.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
   html = html.replace(/\[\[([^\]]+)\]\]/g, (_m, inner: string) => {
     const [target, label] = inner.split('|');
-    return `<a class="internal-link" data-href="${esc(target ?? '')}" href="${esc(target ?? '')}">${esc(label ?? target ?? '')}</a>`;
+    /* 与 Obsidian MarkdownRenderer 的真实输出一致：内部链接也带 target="_blank"
+       （真机上点 wikilink 不跳转就是漏了这个属性，见 1.10.0 真机验证） */
+    return `<a class="internal-link" data-href="${esc(target ?? '')}" href="${esc(target ?? '')}" target="_blank" rel="noopener nofollow">${esc(label ?? target ?? '')}</a>`;
   });
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
   html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -61,7 +63,11 @@ type AppExtra = {
   props?: Record<string, Record<string, unknown>>;
   cacheExtra?: Record<string, { tags?: Array<{ tag: string }>; links?: Array<{ link: string }> }>;
   dests?: Record<string, string>;
-  workspace?: { openLinkText?: ReturnType<typeof vi.fn> };
+  workspace?: {
+    openLinkText?: ReturnType<typeof vi.fn>;
+    getLeaf?: ReturnType<typeof vi.fn>;
+    setActiveLeaf?: ReturnType<typeof vi.fn>;
+  };
 };
 
 function makeApp(files: Record<string, string>, extra: AppExtra = {}): App {
@@ -99,7 +105,11 @@ function makeApp(files: Record<string, string>, extra: AppExtra = {}): App {
     getFirstLinkpathDest: (link: string) =>
       extra.dests?.[link] ? { path: extra.dests[link]! } : null,
   };
-  const workspace = { openLinkText: extra.workspace?.openLinkText ?? vi.fn() };
+  const workspace = {
+    openLinkText: extra.workspace?.openLinkText ?? vi.fn(),
+    getLeaf: extra.workspace?.getLeaf ?? vi.fn(() => null),
+    setActiveLeaf: extra.workspace?.setActiveLeaf ?? vi.fn(),
+  };
   return { vault, metadataCache, workspace } as unknown as App;
 }
 
@@ -365,6 +375,32 @@ describe('base 书引擎 · 书内/书外链接（05）', () => {
     clickHref('Missing');
     await flush();
     expect(openLinkText).toHaveBeenCalledWith('Missing', 'Books/a.md', true);
+    expect(host.currentChapterTitle()).toBe('a');
+  });
+
+  it('点标签按 Obsidian 的标签搜索打开，不跳当前笔记标题', async () => {
+    const setViewState = vi.fn(async () => undefined);
+    const getLeaf = vi.fn(() => ({ setViewState }));
+    const setActiveLeaf = vi.fn();
+    const app = makeApp(
+      { 'Books/index.base': ALL_BOOKS, 'Books/a.md': '# 标题\n\n正文' },
+      { workspace: { getLeaf, setActiveLeaf } },
+    );
+    const host = new BaseBookEngineHost(app);
+    await host.mount(container, 'Books/index.base', mountOpts() as never);
+    await host.start();
+
+    const tag = frameDoc(container).createElement('a');
+    tag.className = 'tag';
+    tag.setAttribute('href', '#读书笔记/围城');
+    tag.setAttribute('target', '_blank');
+    frameDoc(container).querySelector('.bzr-base-chapter-body')!.appendChild(tag);
+    tag.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(getLeaf).toHaveBeenCalledWith('tab');
+    expect(setViewState).toHaveBeenCalledWith({ type: 'search', state: { query: 'tag:#读书笔记/围城' } });
+    expect(setActiveLeaf).toHaveBeenCalled();
     expect(host.currentChapterTitle()).toBe('a');
   });
 });
