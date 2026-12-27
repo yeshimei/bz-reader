@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildInlineWorkerScript,
   buildWorkerScript,
   canUseRealWorker,
   createPdfWorker,
@@ -85,5 +88,45 @@ describe('PDF Worker 装配', () => {
     await installFakePdfWorker(loader);
     expect(loader).toHaveBeenCalledTimes(1);
     expect((globalThis as { pdfjsWorker?: unknown }).pdfjsWorker).toBe(mod);
+  });
+
+  it('buildInlineWorkerScript：去掉 export、替换 import.meta 后可作普通脚本执行', () => {
+    const script = buildInlineWorkerScript(
+      'const base = import.meta.url; globalThis.pdfjsWorker = { WorkerMessageHandler: { base } }; export { WorkerMessageHandler };',
+      'app://obsidian.md/index.html',
+    );
+    expect(script).not.toContain('export {');
+    expect(script).not.toContain('import.meta');
+    const sandbox: Record<string, unknown> = { console, setTimeout, clearTimeout };
+    sandbox.window = sandbox;
+    runInNewContext(script, sandbox);
+    const mod = sandbox.pdfjsWorker as { WorkerMessageHandler?: { base?: string } };
+    expect(mod.WorkerMessageHandler?.base).toBe('app://obsidian.md/index.html');
+  });
+
+  it('buildInlineWorkerScript：真实的 pdf.worker 源码执行后能拿到 WorkerMessageHandler', () => {
+    const script = buildInlineWorkerScript(undefined, 'app://obsidian.md/index.html');
+    const sandbox: Record<string, unknown> = {
+      console,
+      setTimeout,
+      clearTimeout,
+      URL,
+      Blob,
+      TextDecoder,
+      TextEncoder,
+      WebAssembly,
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    runInNewContext(script, sandbox);
+    const mod = sandbox.pdfjsWorker as { WorkerMessageHandler?: unknown };
+    expect(typeof mod?.WorkerMessageHandler).toBe('function');
+  });
+
+  it('假 Worker 不再二次打包 pdf.worker.min.mjs（main.js 只保留一份内联源码）', () => {
+    const raw = readFileSync(new URL('../src/engine/pdf/pdf-worker.ts', import.meta.url), 'utf8');
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(src.match(/pdf\.worker\.min\.mjs\?raw/g)).toHaveLength(1);
+    expect(src).not.toMatch(/import\(\s*['"]pdfjs-dist\/build\/pdf\.worker\.min\.mjs['"]\s*\)/);
   });
 });

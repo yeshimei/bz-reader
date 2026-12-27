@@ -135,8 +135,55 @@ export function createPdfWorker(lib: unknown, env: RealWorkerEnv = {}): PdfWorke
 /** 假 Worker 模块加载器（测试可替换） */
 export type FakeWorkerLoader = () => Promise<unknown>;
 
-const defaultFakeWorkerLoader: FakeWorkerLoader = () =>
-  import('pdfjs-dist/build/pdf.worker.min.mjs');
+/**
+ * 执行内联的 `pdf.worker.min.mjs` 源码，供主线程假 Worker 使用。
+ *
+ * 真 Worker 和假 Worker 必须共用同一份 `?raw` 源码：如果假 Worker 再
+ * `import('pdfjs-dist/build/pdf.worker.min.mjs')` 一次，esbuild 会把 1.2MB
+ * 的 worker 在 main.js 里打两份，直接把包推到 5MB 社区上限以上。
+ *
+ * worker 源码是 ESM 模块，不能直接当普通脚本插入：去掉末尾的
+ * `export { WorkerMessageHandler }`，把 `import.meta.url` 换成当前页面地址，
+ * 包进严格模式 IIFE 后作为内联 `<script>` 追加执行。脚本末尾会自己写
+ * `globalThis.pdfjsWorker = { WorkerMessageHandler }`。
+ */
+export function buildInlineWorkerScript(
+  source: string = workerSource,
+  baseHref?: string,
+): string {
+  const href =
+    baseHref ?? (typeof window !== 'undefined' && window.location ? window.location.href : '');
+  const body = source
+    .replace(/export\s*\{\s*WorkerMessageHandler\s*\};?\s*$/, '')
+    .replace(/import\.meta\.url/g, JSON.stringify(href));
+  return `(function(){"use strict";\n${body}\n}).call(window);`;
+}
+
+/** 把内联 worker 脚本挂进页面执行一次，返回它写到 window 上的模块对象 */
+function loadInlineWorkerModule(): unknown {
+  const script = document.head.createEl('script');
+  script.textContent = buildInlineWorkerScript();
+  try {
+    document.head.appendChild(script);
+  } finally {
+    script.remove();
+  }
+  return (window as { pdfjsWorker?: unknown }).pdfjsWorker ?? {};
+}
+
+let defaultWorkerModule: Promise<unknown> | null = null;
+
+const defaultFakeWorkerLoader: FakeWorkerLoader = () => {
+  if (!defaultWorkerModule) {
+    defaultWorkerModule = Promise.resolve()
+      .then(() => loadInlineWorkerModule())
+      .catch((err: unknown) => {
+        defaultWorkerModule = null;
+        throw err;
+      });
+  }
+  return defaultWorkerModule;
+};
 
 /**
  * 安装假 Worker：把 worker 模块挂到 `globalThis.pdfjsWorker`。

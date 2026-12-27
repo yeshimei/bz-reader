@@ -3,6 +3,7 @@ import fs from "fs";
 import { createRequire } from "module";
 import path from "path";
 import { cssProblems } from "./scripts/css-balance.mjs";
+import { bundleProblems } from "./scripts/check-bundle.mjs";
 
 // 只出一个包：完整功能版（等价于原来的 pro）。
 // 功能是否可用由激活码在运行期判定（can() → entitlement().unlocked），
@@ -257,9 +258,29 @@ const rawTextPlugin = {
   },
 };
 
+/* 社区目录预审的两条红线在发布构建（production）就拦住：main.js ≤ 5 MB、不出现 Node.js fs 访问。
+   拦不住就直接让本次构建失败，不把带警告的包同步到 vault / 仓库根。 */
+function bundleGuardPlugin(outfile) {
+  return {
+    name: "bundle-guard",
+    setup(build) {
+      build.onEnd((result) => {
+        if (result.errors.length || !fs.existsSync(outfile)) return;
+        const bytes = fs.statSync(outfile).size;
+        const text = fs.readFileSync(outfile, "utf8");
+        const problems = bundleProblems(bytes, text);
+        if (!problems.length) return;
+        for (const p of problems) console.error(`✗ [bundle-guard] ${p}`);
+        throw new Error(`main.js 未过社区产物闸：${problems.join("；")}`);
+      });
+    },
+  };
+}
+
 for (const target of TARGETS) {
   const outDir = path.join(DIST, target);
   fs.mkdirSync(outDir, { recursive: true });
+  const outfile = path.join(outDir, "main.js");
 
   const ctx = await esbuild.context({
     /* 入口也用 ROOT 拼：相对路径按 cwd 解析，从别的目录调用会直接
@@ -267,7 +288,7 @@ for (const target of TARGETS) {
        这一处不钉就等于要求必须在仓库根跑。 */
     entryPoints: [path.join(ROOT, "src/entry", `${target}.ts`)],
     bundle: true,
-    plugins: [rawTextPlugin],
+    plugins: [rawTextPlugin, ...(prod ? [bundleGuardPlugin(outfile)] : [])],
     external: ["obsidian", "electron", "@codemirror/*", "os", "node:fs", "node:path"],
     format: "cjs",
     // foliate 的 mobi loader 用 BigInt 字面量，es2018 编不过；Obsidian 跑在近两年的
@@ -287,7 +308,7 @@ for (const target of TARGETS) {
       __BZ_DEV__: DEV ? "true" : "false",
       __BZ_BUILD_TAG__: JSON.stringify(BUILD_TAG),
     },
-    outfile: path.join(outDir, "main.js"),
+    outfile,
   });
   contexts.push({ ctx, outDir, target });
 }
