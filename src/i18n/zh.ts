@@ -1043,18 +1043,22 @@ export const ZH = {
   'license.summaryPaid': '当前已激活{who}：{until}。',
 
   /* ── 设置页：分组标题 ────────────────────────────────────── */
-  'settings.grp.ui': '界面',
-  'settings.grp.layout': '版式',
+  'settings.grp.ui': '界面与外观',
+  'settings.grp.layout': '阅读版式',
+  'settings.grp.read': '阅读交互',
+  'settings.grp.ctl': '界面控件',
   'settings.grp.look': '外观',
   'settings.grp.eink': '墨水屏',
   'settings.grp.header': '阅读页图标',
   'settings.grp.tts': '朗读',
-  'settings.grp.marks': '标注',
+  'settings.grp.marks': '划词与标注',
+  'settings.grp.export': '导出与模板',
   'settings.grp.ai': 'AI 助手',
   'settings.grp.lic': '授权',
   'settings.grp.data': '数据',
   'settings.grp.keys': '快捷键',
   'settings.grp.pdf': 'PDF',
+  'settings.grp.ocr': '扫描页识别',
   'settings.grp.manga': '漫画',
   'settings.grp.bz': 'bz',
   'settings.grp.review': 'bz review',
@@ -1063,8 +1067,11 @@ export const ZH = {
 
   /* ── 设置页：折叠组（2026-12-02） ───────────────────────────
      收起一行也要交代「这一组有几项、现在是什么值」。项数用同一个模板，
-     阅读页图标与快捷键共用。 */
+     阅读页图标与快捷键共用；2026-12-28 起两块同住「界面控件」组，组头
+     合并报「图标 N 项 · 快捷键 K 项」。 */
   'settings.fold.items': '{n} 项',
+  'settings.fold.ctlIcons': '图标 {n} 项',
+  'settings.fold.ctlSummary': '图标 {n} 项 · 快捷键 {k} 项',
 
   /* ── 设置页：组内分区标题（2026-11-17） ─────────────────────
      只给 6 行以上的大组用；行数少的组不切，切了反而是噪音。

@@ -203,7 +203,7 @@ describe('设置页：手机上只收快捷键', () => {
     expect(html).not.toContain('data-k="columns"');
   });
 
-  it('手机：别的组照旧（版式、外观、PDF、标注、数据、AI、授权）', () => {
+  it('手机：别的组照旧（阅读版式、界面与外观、PDF、导出与模板、数据、AI、授权）', () => {
     const html = settingsHtml(true);
     expect(html).toContain('data-k="fontSize"');
     expect(html).toContain('data-k="lineHeight"');
@@ -221,10 +221,12 @@ describe('设置页：手机上只收快捷键', () => {
     expect(html).toContain('data-act="headermove" data-k="tts"');
   });
 
-  it('桌面：朗读、分栏、快捷键都还在', () => {
+  it('桌面：朗读、分栏、快捷键表都还在', () => {
     const html = settingsHtml(false);
-    /* hotkeys 传的是空数组，所以按键行本身不渲染；组标题在就说明整组还在 */
-    expect(html).toContain('<h3>快捷键</h3>');
+    /* hotkeys 传的是空数组，所以按键行本身不渲染；快捷键表容器在就说明整块
+       还在（2026-12-28 分组重排后它与阅读页图标同住「界面控件」组） */
+    expect(html).toContain('<h3>界面控件</h3>');
+    expect(html).toContain('class="bzs-keys"');
     expect(html).toContain('data-k="ttsRate"');
     expect(html).toContain('data-k="columns"');
     expect(html).toContain('data-act="headermove" data-k="para"');
@@ -249,7 +251,7 @@ describe('命令面板：手机上朗读命令也注册', () => {
  * 不该收成 3 颗）。
  */
 describe('手机形态（桌面 force-mobile 验收）也要收起', () => {
-  it('设置页：不带 mobile 参数时收起快捷键组与分栏，朗读组照常', () => {
+  it('设置页：不带 mobile 参数时收起快捷键表与分栏，朗读组照常', () => {
     flags.shell = true;
     const html = viewSettings({
       prefs: DEFAULT_PREFS,
@@ -261,7 +263,7 @@ describe('手机形态（桌面 force-mobile 验收）也要收起', () => {
     expect(html).toContain('data-k="ttsRate"');
     expect(html).toContain('data-k="ttsFollow"');
     expect(html).not.toContain('data-k="columns"');
-    expect(html).not.toContain('<h3>快捷键</h3>');
+    expect(html).not.toContain('class="bzs-keys"');
   });
 
   it('排版浮层：不带 mobile 参数时按手机形态收起「栏数」', () => {

@@ -2335,4 +2335,10 @@ export const DE: Record<MsgKey, string> = {
   'base.book.meta.label': 'BASE-Liste',
   'base.book.meta.notes': 'BASE · {count} Notizen',
   'license.minVersion': 'Diese Plugin-Version ist zu alt. Bitte aktualisiere das Plugin, bevor du Pro-Funktionen nutzt.',
+  'settings.grp.read': '[TODO] settings.grp.read',
+  'settings.grp.ctl': '[TODO] settings.grp.ctl',
+  'settings.grp.export': '[TODO] settings.grp.export',
+  'settings.grp.ocr': '[TODO] settings.grp.ocr',
+  'settings.fold.ctlSummary': '[TODO] settings.fold.ctlSummary {n} {k}',
+  'settings.fold.ctlIcons': '[TODO] settings.fold.ctlIcons {n}',
 };

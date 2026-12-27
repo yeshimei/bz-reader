@@ -2329,4 +2329,10 @@ export const JA: Record<MsgKey, string> = {
   'base.book.meta.label': 'BASE リスト',
   'base.book.meta.notes': 'BASE · {count} 件のノート',
   'license.minVersion': 'プラグインバージョンが古すぎます。プロ機能を使う前にプラグインを更新してください。',
+  'settings.grp.read': '[TODO] settings.grp.read',
+  'settings.grp.ctl': '[TODO] settings.grp.ctl',
+  'settings.grp.export': '[TODO] settings.grp.export',
+  'settings.grp.ocr': '[TODO] settings.grp.ocr',
+  'settings.fold.ctlSummary': '[TODO] settings.fold.ctlSummary {n} {k}',
+  'settings.fold.ctlIcons': '[TODO] settings.fold.ctlIcons {n}',
 };

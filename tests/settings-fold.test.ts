@@ -46,7 +46,7 @@ describe('设置页折叠组', () => {
 
   it('每个组头都能点：data-act="setfold" + 组名 + 项数 + 箭头', () => {
     const out = html();
-    for (const id of ['ui', 'layout', 'look', 'eink', 'marks', 'data', 'pdf', 'tts', 'ai', 'bz', 'review', 'lic', 'header', 'keys']) {
+    for (const id of ['ui', 'layout', 'read', 'ctl', 'marks', 'export', 'pdf', 'ocr', 'manga', 'tts', 'ai', 'bz', 'review', 'home', 'data', 'lic']) {
       const g = foldOf(out, id);
       expect(g, id).toContain('data-act="setfold"');
       expect(g, id).toContain(`data-k="${id}"`);
@@ -55,12 +55,12 @@ describe('设置页折叠组', () => {
     }
   });
 
-  it('项数是组内设置行数：版式组 7 行（字体 / 字号 / 行高 / 边距 / 对齐 / 方向 / 分栏之外还有三颗开关）', () => {
+  it('项数是组内设置行数：阅读版式组 8 行（字体 / 字号 / 行高 / 段间距 / 边距 / 对齐 / 方向 / 分栏）', () => {
     const out = html();
     const g = foldOf(out, 'layout');
     const rows = (g.match(/class="bzs-setrow"/g) ?? []).length;
     expect(g).toContain(`bzs-foldnum">${rows}<`);
-    expect(rows).toBeGreaterThanOrEqual(7);
+    expect(rows).toBe(8);
   });
 
   it('默认全部收起：组头 aria-expanded=false，组体不露', () => {
@@ -92,16 +92,16 @@ describe('设置页折叠组', () => {
     expect(g).toContain(DEFAULT_PREFS.lineHeight.toFixed(1));
   });
 
-  it('摘要取真值：授权组报身份，阅读页图标报项数', () => {
+  it('摘要取真值：授权组报身份，界面控件报图标与快捷键项数', () => {
     const out = html();
     expect(foldOf(out, 'lic')).toContain('高级版已激活');
-    const head = foldOf(out, 'header');
-    expect(head).toMatch(/bzs-foldsum">\d+ 项/);
+    expect(foldOf(out, 'ctl')).toContain('图标 16 项 · 快捷键 0 项');
   });
 
-  it('手机上不渲染快捷键组，但其余组照旧', () => {
+  it('手机上不渲染快捷键表，但界面控件与其余组照旧', () => {
     const out = html(true);
-    expect(out).not.toContain('id="bz-set-keys"');
+    expect(out).not.toContain('class="bzs-keys"');
+    expect(out).toContain('id="bz-set-ctl"');
     expect(out).toContain('id="bz-set-layout"');
   });
 });
@@ -133,5 +133,123 @@ describe('关于条（品牌头）', () => {
     for (const act of ['aboutgithub', 'aboutvideo', 'copygroup', 'support', 'changelog']) {
       expect(g, act).toContain(`data-act="${act}"`);
     }
+  });
+});
+
+/**
+ * 设置页分组重排（2026-12-28）：按定稿原型把原有设置项归成 16 组，
+ * 只调分组与顺序，不加用户可编辑分组 / 改名 / 拖动。
+ */
+describe('设置页分组重排', () => {
+  const render = (
+    over: { prefs?: Partial<typeof DEFAULT_PREFS>; settings?: Partial<typeof DEFAULT_SETTINGS>; mobile?: boolean } = {},
+  ): string =>
+    viewSettings({
+      prefs: { ...DEFAULT_PREFS, ...over.prefs },
+      settings: { ...DEFAULT_SETTINGS, ...over.settings },
+      pen: 'amber',
+      hotkeys: [{ id: 'bz-reader:page-next', label: '下一页', keys: [], builtin: '→' }],
+      version: '1.10.0',
+      mobile: over.mobile === true,
+    });
+
+  const idsOf = (out: string): string[] =>
+    [...out.matchAll(/data-act="setfold" data-k="([a-z]+)"/g)].map((m) => m[1]);
+
+  it('16 个折叠组按定稿顺序排好，外观 / 墨水屏 / 阅读页图标 / 快捷键不再独立成组', () => {
+    const out = render();
+    expect(idsOf(out)).toEqual([
+      'ui',
+      'layout',
+      'read',
+      'ctl',
+      'marks',
+      'export',
+      'pdf',
+      'ocr',
+      'manga',
+      'tts',
+      'ai',
+      'bz',
+      'review',
+      'home',
+      'data',
+      'lic',
+    ]);
+    for (const gone of ['look', 'eink', 'header', 'keys']) {
+      expect(out, gone).not.toContain(`id="bz-set-${gone}"`);
+    }
+  });
+
+  it('界面与外观：语言、强调色、墨水屏同组；摘要报语言 · 强调色，墨水屏开着报墨水屏', () => {
+    const g = foldOf(render(), 'ui');
+    expect(g).toContain('data-act="setlang"');
+    expect(g).toContain('data-k="accent"');
+    expect(g).toContain('data-act="preftoggle" data-k="eink"');
+    expect(g).toContain('bzs-foldsum">跟随 Obsidian · 铜金</span>');
+    const eink = foldOf(render({ prefs: { eink: true } }), 'ui');
+    expect(eink).not.toContain('data-k="accent"');
+    expect(eink).toContain('data-act="preftoggle" data-k="eink"');
+    expect(eink).toContain('bzs-foldsum">跟随 Obsidian · 墨水屏</span>');
+  });
+
+  it('阅读交互：四颗阅读开关 + 页码 / 章节小标 / 脚注；摘要报页码档位', () => {
+    const g = foldOf(render(), 'read');
+    for (const k of ['desktopTapTurn', 'pageAnimation', 'imageZoom', 'keepAwake', 'chapterLabel']) {
+      expect(g, k).toContain(`data-k="${k}"`);
+    }
+    expect(g).toContain('data-k="pageLabel"');
+    expect(g).toContain('data-k="footnote"');
+    expect(g).toContain('bzs-foldsum">阅读页页码 · 全书</span>');
+  });
+
+  it('界面控件：工具条 + 阅读页图标 + 快捷键同组；摘要报图标与快捷键项数，手机只报图标', () => {
+    const g = foldOf(render(), 'ctl');
+    expect(g).toContain('data-k="toolbarStyle"');
+    expect(g).toContain('class="bzs-icrows"');
+    expect(g).toContain('class="bzs-keys"');
+    expect(g).toContain('bzs-foldsum">图标 16 项 · 快捷键 1 项</span>');
+    /* 组头右端的项数把工具条每行、16 枚图标与快捷键都算进去，不能只剩 1 行 */
+    const rows = (g.match(/class="(?:bzs-setrow|bzs-tbrow|bzs-icrow|bzs-keyrow)(?=[" ])/g) ?? []).length;
+    expect(rows).toBeGreaterThan(16);
+    expect(g).toContain(`bzs-foldnum">${rows}<`);
+    const mobile = foldOf(render({ mobile: true }), 'ctl');
+    expect(mobile).toContain('class="bzs-icrows"');
+    expect(mobile).not.toContain('class="bzs-keys"');
+    expect(mobile).toMatch(/bzs-foldsum">图标 \d+ 项<\/span>/);
+  });
+
+  it('导出与模板：导出目录、带想法、两套模板搬出标注组', () => {
+    const out = render();
+    const exp = foldOf(out, 'export');
+    for (const m of ['data-act="pickexportdir"', 'data-k="exportComments"', 'data-act="setlinktpl"', 'data-act="setcopytpl"']) {
+      expect(exp, m).toContain(m);
+    }
+    const marks = foldOf(out, 'marks');
+    expect(marks).toContain('data-act="setpen"');
+    expect(marks).not.toContain('pickexportdir');
+    expect(marks).not.toContain('setlinktpl');
+  });
+
+  it('扫描页识别独立成组、排在 PDF 后面：识别方式与测试都在，不受 PDF 锁影响', () => {
+    const out = render();
+    const pdf = foldOf(out, 'pdf');
+    const ocr = foldOf(out, 'ocr');
+    expect(pdf).not.toContain('pdfOcrEngine');
+    expect(ocr).toContain('data-k="pdfOcrEngine"');
+    expect(ocr).toContain('data-act="ocrtest"');
+    expect(ocr).not.toContain('data-act="unlock"');
+    expect(ocr).not.toContain('data-act="pdftut"');
+    expect(ocr).toContain('bzs-foldsum">DeepSeek 看图</span>');
+    expect(out.indexOf('id="bz-set-ocr"')).toBeGreaterThan(out.indexOf('id="bz-set-pdf"'));
+    expect(out.indexOf('id="bz-set-manga"')).toBeGreaterThan(out.indexOf('id="bz-set-ocr"'));
+  });
+
+  it('数据组只留目录 / 备份 / 排查，摘要报数据目录末段', () => {
+    const g = foldOf(render(), 'data');
+    expect(g).toContain('data-act="pickimportdir"');
+    expect(g).toContain('data-act="pickdatadir"');
+    expect(g).not.toContain('data-act="pickexportdir"');
+    expect(g).toMatch(/bzs-foldsum">[^<]+<\/span>/);
   });
 });

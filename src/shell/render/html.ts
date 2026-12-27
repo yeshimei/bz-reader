@@ -69,6 +69,11 @@ export function ico(name: string, cls = ''): string {
        没有地方写字。网格/列表/勾选列表是这三种动作最通用的形状。 */
     grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.6 6h.01M3.6 12h.01M3.6 18h.01"/>',
+    /* 设置页分组重排（2026-12-28）：扫描页识别与数据两组各一枚。
+       scan = 四角取景框 + 三行字（OCR 的通用形）；database = 三层圆柱。 */
+    scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8.5h10M7 12h10M7 15.5h6"/>',
+    database:
+      '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v6.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V5.5"/><path d="M4.5 12v6.5c0 1.55 3.36 2.8 7.5 2.8s7.5-1.25 7.5-2.8V12"/>',
     /* 多选：三行勾选列表。原来那枚「方框里一个勾」更像「确定 / 全选」，
        用户看不懂是进多选模式。 */
     listchecks: '<path d="M13 5h8M13 12h8M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',

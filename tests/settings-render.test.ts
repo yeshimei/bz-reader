@@ -208,7 +208,7 @@ describe('设置页渲染', () => {
 
   it('阅读页图标可以排序与收起', () => {
     const out = html();
-    expect(out).toContain('<h3>阅读页图标</h3>');
+    expect(out).toContain('class="bzs-icrows"');
     expect(out).toContain('data-act="headertoggle"');
     expect(out).toContain('data-act="headermove"');
   });
@@ -217,10 +217,11 @@ describe('设置页渲染', () => {
      用户没法把「目录」和那颗 list 图标对上，所以每行标题前补一枚同款图标。 */
   it('每个图标行标题前都挂一枚与头栏同款的图标', () => {
     const out = html();
-    /* 只数「阅读页图标」这一组：划词工具条的自定义行也带 bzs-hicon，
-       混在全页里会把 16 数成 24（2026-11-29）。 */
-    const start = out.indexOf('<h3>阅读页图标</h3>');
-    const end = out.indexOf('<h3>', start + 1);
+    /* 只数「阅读页图标」这一块：划词工具条的自定义行也带 bzs-hicon，
+       混在全页里会把 16 数成 24（2026-11-29）。2026-12-28 起两块同在
+       「界面控件」组，按 .bzs-icrows 容器切。 */
+    const start = out.indexOf('class="bzs-icrows"');
+    const end = out.indexOf('class="bzs-keys"', start + 1);
     const group = out.slice(start, end < 0 ? undefined : end);
     const slots = [...group.matchAll(/<span class="bzs-hicon" data-icon="([^"]+)"><\/span>/g)].map((m) => m[1]);
     expect(slots).toHaveLength(16);
@@ -267,11 +268,11 @@ describe('设置页渲染', () => {
     ]) {
       expect(out, k).toContain(`data-k="${k}"`);
     }
-    /* 这六项不该还留在「外观」组里 */
-    const start = out.indexOf('<h3>外观</h3>');
-    const lookGroup = out.slice(start, out.indexOf('<h3>', start + 1));
-    expect(lookGroup).not.toContain('data-k="pdfAutoLink"');
-    expect(lookGroup).not.toContain('data-k="pdfZoom"');
+    /* 这六项不该还留在「界面与外观」组里 */
+    const start = out.indexOf('<h3>界面与外观</h3>');
+    const uiGroup = out.slice(start, out.indexOf('<h3>', start + 1));
+    expect(uiGroup).not.toContain('data-k="pdfAutoLink"');
+    expect(uiGroup).not.toContain('data-k="pdfZoom"');
   });
 
   it('基础版：PDF 组整组灰化，点击弹高级功能说明', () => {
@@ -318,13 +319,17 @@ describe('设置页渲染', () => {
     expect(row).not.toContain('bzs-seg-pdf4');
   });
 
-  /* 「阅读页图标」是阅读页外观的一部分，但与快捷键同属「调完马上去用」的
-     细项：收在页尾、紧挨快捷键上面，滚到底一次就能把两边都调完。 */
-  it('分组顺序：阅读页图标紧挨在快捷键上方', () => {
+  /* 界面控件（2026-12-28 分组重排）：工具条、阅读页图标与快捷键同住一组，
+     排在阅读交互之后，滚到页面上半段就能一次把阅读页上的按钮都调完。 */
+  it('界面控件排在第四组：工具条、阅读页图标与快捷键同组', () => {
     const out = html();
     const order = [...out.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
-    expect(order[order.length - 1]).toBe('快捷键');
-    expect(order[order.length - 2]).toBe('阅读页图标');
+    expect(order.indexOf('界面控件')).toBe(4);
+    const start = out.indexOf('<h3>界面控件</h3>');
+    const ctlGroup = out.slice(start, out.indexOf('<h3>', start + 1));
+    expect(ctlGroup).toContain('data-k="toolbarStyle"');
+    expect(ctlGroup).toContain('data-act="headertoggle"');
+    expect(ctlGroup).toContain('class="bzs-keys"');
   });
 
   it('收起的去向写明是 Obsidian 自带的 ⋮，不是插件自己的菜单', () => {
@@ -471,7 +476,7 @@ describe('关于组', () => {
 
   it('是设置页第一组，且横跨两栏', () => {
     const out = html();
-    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(out.indexOf('<h3>版式</h3>'));
+    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(out.indexOf('<h3>阅读版式</h3>'));
     expect(out).toMatch(/<div class="[^"]*\bwide\b[^"]*">\s*<h3>关于<\/h3>/);
   });
 
@@ -554,7 +559,7 @@ describe('数据组 · 说明文字', () => {
 
   it('入口搬到了「关于」组，全页仍只有一个', () => {
     const out = html();
-    expect(out.slice(0, out.indexOf('<h3>版式</h3>'))).toContain('data-act="changelog"');
+    expect(out.slice(0, out.indexOf('<h3>阅读版式</h3>'))).toContain('data-act="changelog"');
     expect((out.match(/data-act="changelog"/g) ?? []).length).toBe(1);
   });
 });
@@ -651,32 +656,32 @@ describe('设置页 · 单列折叠顺序', () => {
     const order = [...out.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
     expect(order).toEqual([
       '关于',
-      '界面',
-      '版式',
-      '外观',
-      '墨水屏',
-      '标注',
-      '数据',
+      '界面与外观',
+      '阅读版式',
+      '阅读交互',
+      '界面控件',
+      '划词与标注',
+      '导出与模板',
       'PDF',
+      '扫描页识别',
       '漫画',
       '朗读',
       'AI 助手',
       'bz',
       'bz review',
       'bz home',
+      '数据',
       '授权',
-      '阅读页图标',
-      '快捷键',
     ]);
-    /* 扫描页识别并进 PDF 之后不再单独成组（2026-11-17） */
-    expect(order).not.toContain('扫描页识别');
+    /* 2026-12-28 分组重排：扫描页识别从 PDF 里拆出来单独成组，直接排在 PDF 下面 */
+    expect(order.indexOf('扫描页识别')).toBe(order.indexOf('PDF') + 1);
   });
 
-  it('关于条排在第一组之前，阅读页图标与快捷键是页尾两组', () => {
+  it('关于条排在第一组之前，数据在 bz 系列之后、授权收尾', () => {
     const out = html();
-    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(out.indexOf('<h3>界面</h3>'));
-    expect(out.indexOf('<h3>阅读页图标</h3>')).toBeGreaterThan(out.indexOf('<h3>授权</h3>'));
-    expect(out.indexOf('<h3>快捷键</h3>')).toBeGreaterThan(out.indexOf('<h3>阅读页图标</h3>'));
+    expect(out.indexOf('<h3>关于</h3>')).toBeLessThan(out.indexOf('<h3>界面与外观</h3>'));
+    expect(out.indexOf('<h3>数据</h3>')).toBeGreaterThan(out.indexOf('<h3>bz home</h3>'));
+    expect(out.indexOf('<h3>授权</h3>')).toBeGreaterThan(out.indexOf('<h3>数据</h3>'));
   });
 
   it('不再有单独的「插件」组（已拆成 bz / bz review）', () => {
@@ -691,10 +696,10 @@ describe('设置页 · 单列折叠顺序', () => {
  * 就生效，占着一行反而让人以为有个开关可调。整行删掉，语言包里的词条
  * 留着（八个包的 key 集合必须一致）。
  */
-describe('标注组 · 不再有摘录链接说明', () => {
-  /** 截出「标注」组那一段：只看组内，不误判别的组 */
+describe('划词与标注组 · 不再有摘录链接说明', () => {
+  /** 截出「划词与标注」组那一段：只看组内，不误判别的组 */
   function marksGroup(out: string): string {
-    const start = out.indexOf('<h3>标注</h3>');
+    const start = out.indexOf('<h3>划词与标注</h3>');
     const next = out.indexOf('<h3>', start + 1);
     return out.slice(start, next < 0 ? undefined : next);
   }
@@ -705,11 +710,16 @@ describe('标注组 · 不再有摘录链接说明', () => {
     expect(out).not.toContain('反链面板也看得见');
   });
 
-  it('同组其余项没被误删：画笔、导出目录、带想法', () => {
+  /* 2026-12-28 分组重排：导出目录、带想法与双链模板搬去「导出与模板」，
+     划词与标注组只留画笔、自动划线、划线排序。 */
+  it('同组其余项没被误删：画笔与划线排序还在，导出项已搬走', () => {
     const g = marksGroup(html());
-    for (const marker of ['data-act="setpen"', 'data-act="pickexportdir"', 'data-k="exportComments"']) {
+    for (const marker of ['data-act="setpen"', 'data-k="markSort"']) {
       expect(g, marker).toContain(marker);
     }
+    expect(g).not.toContain('data-act="pickexportdir"');
+    expect(g).not.toContain('data-k="exportComments"');
+    expect(g).not.toContain('data-act="setlinktpl"');
   });
 });
 
@@ -735,10 +745,11 @@ describe('多档位选项 · 窄窗按格子下限排行', () => {
 
   it('语言（9 档）、强调色（8 档）、笔色（5 档）都带 bzs-seg-wrap', () => {
     const out = html();
+    /* 2026-12-28 分组重排：语言与强调色同在「界面与外观」，笔色在「划词与标注」 */
     const cases: Array<[string, string]> = [
-      ['界面', 'data-act="setlang"'],
-      ['外观', 'data-k="accent"'],
-      ['标注', 'data-act="setpen"'],
+      ['界面与外观', 'data-act="setlang"'],
+      ['界面与外观', 'data-k="accent"'],
+      ['划词与标注', 'data-act="setpen"'],
     ];
     for (const [title, marker] of cases) {
       const g = group(out, title);
@@ -746,15 +757,15 @@ describe('多档位选项 · 窄窗按格子下限排行', () => {
       expect(g, title).toContain(marker);
     }
     /* 档位数量没变：wrap 只是排版，不许顺手删档 */
-    expect((group(out, '界面').match(/data-act="setlang"/g) ?? []).length).toBe(9);
-    expect((group(out, '外观').match(/data-act="setpref" data-k="accent"/g) ?? []).length).toBe(
+    expect((group(out, '界面与外观').match(/data-act="setlang"/g) ?? []).length).toBe(9);
+    expect((group(out, '界面与外观').match(/data-act="setpref" data-k="accent"/g) ?? []).length).toBe(
       ACCENT_OPTIONS.length,
     );
-    expect((group(out, '标注').match(/data-act="setpen"/g) ?? []).length).toBe(HIGHLIGHT_COLORS.length);
+    expect((group(out, '划词与标注').match(/data-act="setpen"/g) ?? []).length).toBe(HIGHLIGHT_COLORS.length);
   });
 
   it('两档的单行分段不挂 wrap：两端 / 居左仍平分一行', () => {
-    const g = group(html(), '版式');
+    const g = group(html(), '阅读版式');
     const alignRow = g.slice(g.indexOf('>对齐<'), g.indexOf('>方向<'));
     expect(alignRow).not.toContain('bzs-seg-wrap');
     expect(alignRow).toContain('class="bzs-seg"');
@@ -763,7 +774,7 @@ describe('多档位选项 · 窄窗按格子下限排行', () => {
   /* 2026-12-02：字体四档是例外——手机窄栏里 flex 会排成「3 + 1」，
      改挂 wrap + bzs-seg-2，宽栏一行四档、窄栏 2×2。 */
   it('字体四档挂 bzs-seg-2：窄栏 2×2，不再挤成 3 + 1', () => {
-    const g = group(html(), '版式');
+    const g = group(html(), '阅读版式');
     const fontRow = g.slice(g.indexOf('>字体<'), g.indexOf('>字号<'));
     expect(fontRow).toContain('bzs-seg-wrap bzs-seg-2');
   });
@@ -1053,20 +1064,20 @@ describe('设置页 · 2026-11-17 重排', () => {
     expect(folds).toEqual([
       'ui',
       'layout',
-      'look',
-      'eink',
+      'read',
+      'ctl',
       'marks',
-      'data',
+      'export',
       'pdf',
+      'ocr',
       'manga',
       'tts',
       'ai',
       'bz',
       'review',
       'home',
+      'data',
       'lic',
-      'header',
-      'keys',
     ]);
     for (const id of folds) expect(src, id).toContain(`id="bz-set-${id}"`);
   });
@@ -1080,22 +1091,30 @@ describe('设置页 · 2026-11-17 重排', () => {
   it('大组切成小分区，行数少的组保持平铺', () => {
     const src = out();
     const subs = (title: string): number => (groupOf(src, title).match(/class="bzs-sub[ "]/g) ?? []).length;
-    expect(subs('版式'), '版式').toBe(2); // 文字 / 页面
+    expect(subs('界面与外观'), '界面与外观').toBe(0);
+    expect(subs('阅读版式'), '阅读版式').toBe(2); // 文字 / 页面
+    expect(subs('阅读交互'), '阅读交互').toBe(0);
+    /* 划词工具条（2026-11-29）：预览 + 八行三态，单独成一小节；阅读页图标与
+       快捷键各占一小节（2026-12-28 起三者同住界面控件组） */
+    expect(subs('界面控件'), '界面控件').toBe(3);
+    expect(subs('划词与标注'), '划词与标注').toBe(0);
+    expect(subs('导出与模板'), '导出与模板').toBe(0);
     expect(subs('数据'), '数据').toBe(3); // 目录 / 备份与恢复 / 排查
-    expect(subs('PDF'), 'PDF').toBe(3); // 阅读 / 导出与链接 / 扫描页识别
+    expect(subs('PDF'), 'PDF').toBe(2); // 阅读 / 导出与链接
+    expect(subs('扫描页识别'), '扫描页识别').toBe(1); // 识别方式与连接测试
     expect(subs('朗读'), '朗读').toBe(3); // 连接 / 播放 / 缓存与离线
     expect(subs('AI 助手'), 'AI 助手').toBe(4); // 连接 / 模型配置 / 共享 / 问答
-    expect(subs('标注'), '标注').toBe(0);
-    /* 划词工具条（2026-11-29）：预览 + 八行三态，单独成一小节 */
-    expect(subs('外观'), '外观').toBe(1);
     expect(subs('授权'), '授权').toBe(0);
   });
 
-  it('扫描页识别并进 PDF：识别方式与密钥都在 PDF 组里', () => {
-    const pdf = groupOf(out(), 'PDF');
+  it('扫描页识别单独成组、排在 PDF 后面：识别方式与密钥都在这一组里', () => {
+    const src = out();
+    const ocr = groupOf(src, '扫描页识别');
     for (const k of ['pdfOcrEngine', 'pdfOcr.apiKey', 'pdfOcrProbe']) {
-      expect(pdf, k).toContain(k === 'pdfOcrProbe' ? 'data-act="ocrtest"' : `data-k="${k}"`);
+      expect(ocr, k).toContain(k === 'pdfOcrProbe' ? 'data-act="ocrtest"' : `data-k="${k}"`);
     }
+    expect(groupOf(src, 'PDF')).not.toContain('pdfOcrEngine');
+    expect(src.indexOf('>扫描页识别</h3>')).toBeGreaterThan(src.indexOf('>PDF</h3>'));
   });
 
   it('PDF 与 AI 的标题右侧各有一颗「看教程」', () => {
@@ -1176,8 +1195,10 @@ describe('设置页 · 2026-11-17 重排', () => {
     expect((src.match(/class="bzs-setrow is-stack"/g) ?? []).length).toBe(8);
   });
 
-  it('标注组里有两套对称的双链模板 UI：导出四档 + 复制四档 + 各自的变量与预览', () => {
-    const src = out();
+  it('导出与模板组里有两套对称的双链模板 UI：导出四档 + 复制四档 + 各自的变量与预览', () => {
+    const src = groupOf(out(), '导出与模板');
+    expect(src).toContain('data-act="pickexportdir"');
+    expect(src).toContain('data-k="exportComments"');
     expect(src).toContain('data-act="setlinktpl" data-v="simple"');
     expect(src).toContain('data-act="setlinktpl" data-v="quote"');
     expect(src).toContain('data-act="setlinktpl" data-v="detail"');
@@ -1318,11 +1339,11 @@ describe('设置页 · 插件组三态', () => {
   });
 
   /* 内嵌复习做成能力卡，和 bz 组的剪藏本同一套边框；位置在 bz review
-     状态卡下面，不在「界面」组。 */
-  it('内嵌复习卡在 bz review 组、状态卡下面，不在「界面」组', () => {
+     状态卡下面，不在「界面与外观」组。 */
+  it('内嵌复习卡在 bz review 组、状态卡下面，不在「界面与外观」组', () => {
     const src = pluginHtml('missing', 'enabled', true);
     const review = groupOf(src, 'bz review');
-    const ui = groupOf(src, '界面');
+    const ui = groupOf(src, '界面与外观');
     expect(review).toContain('data-k="embedReview"');
     expect(review).toContain('<b>书架内显示复习</b>');
     expect(ui).not.toContain('data-k="embedReview"');

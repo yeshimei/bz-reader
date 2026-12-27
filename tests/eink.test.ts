@@ -104,7 +104,7 @@ describe('body 类名', () => {
   });
 });
 
-describe('设置页 · 墨水屏分组', () => {
+describe('设置页 · 墨水屏并入界面与外观组', () => {
   const settingsHtml = (eink: boolean): string =>
     viewSettings({
       prefs: normalizePrefs({ eink }),
@@ -122,16 +122,18 @@ describe('设置页 · 墨水屏分组', () => {
     return out.slice(start, next < 0 ? undefined : next);
   }
 
-  it('单独成组，开关不再挂在外观组下', () => {
+  /* 2026-12-28 设置页分组重排：墨水屏从 2026-12-09 起单独成组，现在并回
+     「界面与外观」，与语言、强调色同一组。 */
+  it('并进界面与外观组，不再单独成组', () => {
     const out = settingsHtml(true);
-    expect(groupOf(out, 'eink')).toContain('data-act="preftoggle" data-k="eink"');
-    expect(groupOf(out, 'look')).not.toContain('data-act="preftoggle" data-k="eink"');
+    expect(out).not.toContain('id="bz-set-eink"');
+    expect(groupOf(out, 'ui')).toContain('data-act="preftoggle" data-k="eink"');
   });
 
-  it('组头摘要报开 / 关，展开后有一句边界说明', () => {
-    expect(groupOf(settingsHtml(true), 'eink')).toContain('bzs-foldsum">开</span>');
-    expect(groupOf(settingsHtml(false), 'eink')).toContain('bzs-foldsum">关</span>');
-    expect(groupOf(settingsHtml(false), 'eink')).toContain('零动效');
+  it('组头摘要报语言 · 强调色或墨水屏，展开后有一句边界说明', () => {
+    expect(groupOf(settingsHtml(true), 'ui')).toContain('bzs-foldsum">跟随 Obsidian · 墨水屏</span>');
+    expect(groupOf(settingsHtml(false), 'ui')).toContain('bzs-foldsum">跟随 Obsidian · 铜金</span>');
+    expect(groupOf(settingsHtml(false), 'ui')).toContain('零动效');
   });
 });
 

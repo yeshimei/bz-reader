@@ -207,26 +207,32 @@ function prefToggle(k: string, on: boolean, label: string): string {
 
 /**
  * 折叠组的图标（2026-12-02）：每组头前一枚内置描边图标，形状对应「这组
- * 管什么」，与原型 v4 定的分配一致。全部取自 html.ts 的 ico()，不引外部
- * 图标集——插件在离线环境里也要画得出来。
+ * 管什么」。全部取自 html.ts 的 ico()，不引外部图标集——插件在离线环境
+ * 里也要画得出来。
+ *
+ * 2026-12-28 分组重排：16 组各一枚，与定稿原型同一套分配
+ * （界面与外观 theme / 阅读版式 read / 阅读交互 sparkle / 界面控件 list /
+ * 划词与标注 pen / 导出与模板 folder / PDF note / 扫描页识别 scan /
+ * 漫画 grid / 朗读 cloud / AI ai / bz shelf / review review / home home /
+ * 数据 database / 授权 seal）。
  */
 const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
   ui: 'theme',
   layout: 'read',
-  look: 'sparkle',
-  eink: 'eink',
+  read: 'sparkle',
+  ctl: 'list',
   marks: 'pen',
-  data: 'folder',
+  export: 'folder',
   pdf: 'note',
+  ocr: 'scan',
   manga: 'grid',
   tts: 'cloud',
   ai: 'ai',
   bz: 'shelf',
   review: 'review',
   home: 'home',
+  data: 'database',
   lic: 'seal',
-  header: 'list',
-  keys: 'board',
 };
 
 /**
@@ -262,7 +268,11 @@ function grp(
   body: string,
   opts: { tut?: string; wide?: boolean; cls?: string; attr?: string; summary?: string } = {},
 ): string {
-  const rows = (body.match(/class="bzs-setrow|class="bzs-cap[ "]/g) ?? []).length;
+  /* 组内项数：普通设置行数，外加划词工具条的每行按钮、阅读页图标与快捷键
+     这类「一行一项」的自定义列表——2026-12-28 起同住「界面控件」组，
+     只数 setrow 的话这组会显示「1 项」，与旁边「图标 16 项 · 快捷键 28 项」
+     的摘要对不上。 */
+  const rows = (body.match(/class="(?:bzs-setrow|bzs-cap|bzs-tbrow|bzs-icrow|bzs-keyrow)(?=[" ])/g) ?? []).length;
   const open = FOLD_OPEN.has(id);
   const cls = ['bzs-setgrp', 'bzs-fold', open ? 'is-open' : '', opts.wide ? 'wide' : '', opts.cls || '']
     .filter(Boolean)
@@ -400,7 +410,21 @@ export function viewSettings(v: SettingsView): string {
     ['auto', t('settings.language.auto')],
     ...LOCALES.map((l) => [l, LOCALE_NAMES[l]] as [string, string]),
   ];
-  const languageGrp = grp(
+  const langLabel = s.language === 'auto' ? t('settings.language.auto') : LOCALE_NAMES[s.language];
+  /* 强调色：底色与文字跟随 Obsidian，不再有皮肤可挑。第一档是「跟随
+     Obsidian」，用户换主题或切明暗时它自己跟着变。八档同样独占一行
+     （见 .bzs-setrow.is-stack）。2026-12-28 起与语言、墨水屏同住
+     「界面与外观」组。 */
+  const accentBtns = ACCENT_OPTIONS.map(
+    (a) =>
+      `<button class="${p.accent === a.value ? 'on' : ''}" data-act="setpref" data-k="accent" data-v="${a.value}"><span class="dot" style="background:${
+        a.css || 'var(--interactive-accent)'
+      }"></span>${accentLabel(a.value)}</button>`,
+  ).join('');
+  /* 墨水屏打开后强调色不再生效（书页与壳层都按到墨色），所以仍先收起那一
+     行，免得留一个「选了没反应」的假开关；关掉即恢复。墨水屏原先单独成组
+     （2026-12-09），2026-12-28 分组重排并回「界面与外观」。 */
+  const uiGrp = grp(
     'ui',
     t('settings.grp.ui'),
     `<div class="bzs-setrow is-stack"><label>${t('settings.language')}</label><div class="bzs-seg bzs-seg-wrap">${languageOpts
@@ -408,8 +432,20 @@ export function viewSettings(v: SettingsView): string {
         (o) =>
           `<button class="${String(s.language) === o[0] ? 'on' : ''}" data-act="setlang" data-k="language" data-v="${o[0]}">${o[1]}</button>`,
       )
-      .join('')}</div></div>`,
-    { summary: s.language === 'auto' ? t('settings.language.auto') : LOCALE_NAMES[s.language] },
+      .join('')}</div></div>
+    ${
+      p.eink === true
+        ? ''
+        : `<div class="bzs-setrow is-stack"><label>${t('settings.accent')}</label><div class="bzs-seg bzs-seg-wrap">${accentBtns}</div></div>`
+    }
+    ${prefToggle('eink', p.eink === true, t('settings.eink'))}
+    <div class="bzs-mini" style="margin-top:2px">${t('settings.eink.hint')}</div>`,
+    {
+      summary:
+        p.eink === true
+          ? `${langLabel} · ${t('settings.grp.eink')}`
+          : `${langLabel} · ${accentLabel(p.accent)}`,
+    },
   );
 
   /* 版式分两块：文字（字号 / 行高 / 边距 / 对齐）与页面（方向 / 分栏 / 翻页）。
@@ -463,28 +499,11 @@ export function viewSettings(v: SettingsView): string {
               ],
               String(p.columns),
             )}</div>`
-      }
-      ${
-        /* 桌面点正文翻页：默认关（正文点下去是选字 / 点链接，不是翻页）。
-           只有桌面有这一项——手机那儿点按就是唯一的翻页手势，没有开关可关。 */
-        mobile ? '' : prefToggle('desktopTapTurn', p.desktopTapTurn === true, t('settings.desktopTapTurn'))
-      }
-      ${prefToggle('pageAnimation', p.pageAnimation === true, t('settings.pageAnimation'))}
-      ${prefToggle('imageZoom', p.imageZoom === true, t('settings.imageZoom'))}
-      ${prefToggle('keepAwake', p.keepAwake === true, t('settings.keepAwake'))}`,
+      }`,
       ),
     { summary: `${fontLabel(p.fontFamily)} · ${p.fontSize}px · ${p.lineHeight.toFixed(1)}` },
   );
 
-  /* 外观只剩强调色一项：底色与文字跟随 Obsidian，不再有皮肤可挑。
-     第一档是「跟随 Obsidian」，用户换主题或切明暗时它自己跟着变。
-     八档同样独占一行（见 .bzs-setrow.is-stack）。 */
-  const accentBtns = ACCENT_OPTIONS.map(
-    (a) =>
-      `<button class="${p.accent === a.value ? 'on' : ''}" data-act="setpref" data-k="accent" data-v="${a.value}"><span class="dot" style="background:${
-        a.css || 'var(--interactive-accent)'
-      }"></span>${accentLabel(a.value)}</button>`,
-  ).join('');
   /* 工具条样式：文字 / 图标。默认文字（老用户升级后外观不变）；
      图标模式下按钮只剩一枚宿主图标，窄屏能省出一截。 */
   const toolbarStyleBtns = seg(
@@ -495,16 +514,41 @@ export function viewSettings(v: SettingsView): string {
     ],
     p.toolbarStyle,
   );
-  /* 阅读页页码：关（默认）/ 本章 / 全书。正文上一行小字，不占高度；
-     默认关是老用户的界面不该变，想要的人自己开。 */
-  const pageLabelBtns = seg(
-    'pageLabel',
-    [
-      ['off', t('settings.pageLabel.off')],
-      ['chapter', t('settings.pageLabel.chapter')],
-      ['book', t('settings.pageLabel.book')],
-    ],
-    p.pageLabel,
+  /* 阅读页页码：关 / 本章 / 全书。正文上一行小字，不占高度；
+     默认全书是老用户的界面不该变，想要的人自己关。 */
+  const pageLabelOpts: Array<[string, string]> = [
+    ['off', t('settings.pageLabel.off')],
+    ['chapter', t('settings.pageLabel.chapter')],
+    ['book', t('settings.pageLabel.book')],
+  ];
+  const pageLabelBtns = seg('pageLabel', pageLabelOpts, p.pageLabel);
+  const pageLabelText = pageLabelOpts.find(([val]) => val === p.pageLabel)?.[1] ?? '';
+  /* 阅读交互（2026-12-28 分组重排）：原先散在「版式」（页面那块的翻页开关）
+     与「外观」（页码 / 章节小标 / 脚注）里的阅读行为项，按「读的时候会发生
+     什么」归到一组。 */
+  const readGrp = grp(
+    'read',
+    t('settings.grp.read'),
+    `${
+      /* 桌面点正文翻页：默认关（正文点下去是选字 / 点链接，不是翻页）。
+         只有桌面有这一项——手机那儿点按就是唯一的翻页手势，没有开关可关。 */
+      mobile ? '' : prefToggle('desktopTapTurn', p.desktopTapTurn === true, t('settings.desktopTapTurn'))
+    }
+    ${prefToggle('pageAnimation', p.pageAnimation === true, t('settings.pageAnimation'))}
+    ${prefToggle('imageZoom', p.imageZoom === true, t('settings.imageZoom'))}
+    ${prefToggle('keepAwake', p.keepAwake === true, t('settings.keepAwake'))}
+    <div class="bzs-setrow"><label>${t('settings.pageLabel')}</label>${pageLabelBtns}</div>
+    ${prefToggle('chapterLabel', p.chapterLabel !== false, t('settings.chapterLabel'))}
+    <div class="bzs-setrow"><label>${t('settings.footnote')}</label>${seg(
+      'footnote',
+      // 浮窗已并入基础版：两个选项都是真实可用的
+      [
+        ['popup', t('settings.footnote.popup')],
+        ['jump', t('settings.footnote.jump')],
+      ],
+      p.footnote,
+    )}</div>`,
+    { summary: `${t('settings.pageLabel')} · ${pageLabelText}` },
   );
 
   /**
@@ -554,46 +598,39 @@ export function viewSettings(v: SettingsView): string {
       <div class="bzs-tbreset"><button class="bzs-btn sm" data-act="tbreset">${t('settings.toolbar.reset')}</button></div>`,
   );
 
-  const lookGrp = grp(
-    'look',
-    t('settings.grp.look'),
-    /* 墨水屏模式已独立成组（2026-12-09）。它打开后强调色不再生效
-       （书页与壳层都按到墨色），所以本组仍先收起那一行，免得留一个
-       「选了没反应」的假开关；关掉即恢复。 */
-    `${p.eink === true ? '' : `<div class="bzs-setrow is-stack"><label>${t('settings.accent')}</label><div class="bzs-seg bzs-seg-wrap">${accentBtns}</div></div>`}
-      <div class="bzs-setrow"><label>${t('settings.toolbarStyle')}</label>${toolbarStyleBtns}</div>
-      ${tbBlock}
-      <div class="bzs-setrow"><label>${t('settings.pageLabel')}</label>${pageLabelBtns}</div>
-      ${prefToggle('chapterLabel', p.chapterLabel !== false, t('settings.chapterLabel'))}
-      <div class="bzs-setrow"><label>${t('settings.footnote')}</label>${seg(
-        'footnote',
-        // 浮窗已并入基础版：两个选项都是真实可用的
+  /* 划词与标注（2026-12-28 分组重排）：只留能动手的三项——画笔、自动划线、
+     划线排序。「摘录链接」那一行没有任何控件，讲的双链能力在复制书摘时本来
+     就有，2026-11-05 整行去掉。笔色五档走 bzs-seg-wrap：与语言、强调色同一
+     套格子下限，窄窗不会叠字。2026-11-17：说明行去掉（用户定稿），色点本身
+     就是「上次用的那个」。 */
+  const marksGrp = grp(
+    'marks',
+    t('settings.grp.marks'),
+    `<div class="bzs-setrow"><label>${t('settings.pen')}</label><div class="bzs-seg bzs-seg-wrap">${HIGHLIGHT_COLORS.map(
+      (c) =>
+        `<button class="${v.pen === c.value ? 'on' : ''}" data-act="setpen" data-v="${c.value}"><span class="dot" style="background:${c.css}"></span>${colorLabel(c.value)}</button>`,
+    ).join('')}</div></div>
+      ${
+        /* 选中自动划线（2026-11-29）：只在桌面端给这一行——移动端选中之后
+           还要拖两端手柄扩选，没有「松手」这个终点，一落线就把扩选打断 */
+        mobile ? '' : prefToggle('autoMark', p.autoMark === true, t('settings.autoMark'))
+      }
+      <div class="bzs-setrow"><label>${t('settings.markSort')}</label>${seg(
+        'markSort',
         [
-          ['popup', t('settings.footnote.popup')],
-          ['jump', t('settings.footnote.jump')],
+          ['time', t('settings.markSort.time')],
+          ['text', t('settings.markSort.text')],
         ],
-        p.footnote,
+        p.markSort,
       )}</div>`,
-    { summary: p.eink === true ? '' : accentLabel(p.accent) },
+    { summary: colorLabel(v.pen) },
   );
 
-  /* 墨水屏单独成组（2026-12-09）：它是整套渲染约束，不是强调色旁边的
-     又一颗附属开关。组里只放开关和一句边界说明，收起时摘要报开 / 关。 */
-  const einkGrp = grp(
-    'eink',
-    t('settings.grp.eink'),
-    `${prefToggle('eink', p.eink === true, t('settings.eink'))}
-      <div class="bzs-mini" style="margin-top:2px">${t('settings.eink.hint')}</div>`,
-    { summary: p.eink === true ? t('settings.eink.on') : t('settings.eink.off') },
-  );
-
-  /* 标注组只剩能动手的三项：画笔、导出目录、带想法。「摘录链接」那一行没有
-     任何控件，讲的双链能力在复制书摘时本来就有，2026-11-05 整行去掉。
-     笔色五档走 bzs-seg-wrap：与语言、强调色同一套格子下限，窄窗不会叠字。
-     2026-11-17：说明行去掉（用户定稿），色点本身就是「上次用的那个」。 */
-  /* 双链模板（2026-11-23）：导出与复制各一套四档，档位、标签、变量、预览
-     全部相同——都是多行 Markdown / callout；只有配置与 action 分开。
-     预览用固定示例数据，不随时间变；切换档位 / 输入正文时局部刷新。 */
+  /* 导出与模板（2026-12-28 分组重排）：原来塞在「标注」里的导出目录、
+     带想法与两套双链模板，按「把摘录带出书」归到一组。导出与复制各一套
+     四档（2026-11-23）：档位、标签、变量、预览全部相同——都是多行
+     Markdown / callout；只有配置与 action 分开。预览用固定示例数据，
+     不随时间变；切换档位 / 输入正文时局部刷新。 */
   const templateBlock = (kind: 'export' | 'copy'): string => {
     const isExport = kind === 'export';
     const id: string = isExport ? s.exportTemplate ?? 'simple' : s.copyTemplate ?? 'simple';
@@ -632,33 +669,16 @@ export function viewSettings(v: SettingsView): string {
   };
   const tplBlock = templateBlock('export') + templateBlock('copy');
 
-  const marksGrp = grp(
-    'marks',
-    t('settings.grp.marks'),
-    `<div class="bzs-setrow"><label>${t('settings.pen')}</label><div class="bzs-seg bzs-seg-wrap">${HIGHLIGHT_COLORS.map(
-      (c) =>
-        `<button class="${v.pen === c.value ? 'on' : ''}" data-act="setpen" data-v="${c.value}"><span class="dot" style="background:${c.css}"></span>${colorLabel(c.value)}</button>`,
-    ).join('')}</div></div>
-      ${
-        /* 选中自动划线（2026-11-29）：只在桌面端给这一行——移动端选中之后
-           还要拖两端手柄扩选，没有「松手」这个终点，一落线就把扩选打断 */
-        mobile ? '' : prefToggle('autoMark', p.autoMark === true, t('settings.autoMark'))
-      }
-      <div class="bzs-setrow"><label>${t('settings.markSort')}</label>${seg(
-        'markSort',
-        [
-          ['time', t('settings.markSort.time')],
-          ['text', t('settings.markSort.text')],
-        ],
-        p.markSort,
-      )}</div>
-      <div class="bzs-setrow"><label>${t('settings.exportDir')}</label>
+  const exportGrp = grp(
+    'export',
+    t('settings.grp.export'),
+    `<div class="bzs-setrow"><label>${t('settings.exportDir')}</label>
         <button class="bzs-pickdir" data-act="pickexportdir"><span class="bzs-sr-only">${t('settings.pickFromList')}</span>
           <span>${esc(exportDirOf(s))}/</span>${ico('folder') || ''}<i>${t('settings.pick')}</i>
         </button></div>
       ${toggle('exportComments', s.exportComments, t('settings.exportComments'))}
       ${tplBlock}`,
-    { summary: colorLabel(v.pen) },
+    { summary: exportDirOf(s).replace(/\/+$/, '').split('/').pop() || '/' },
   );
 
   /* 数据组分三块：目录 / 备份与恢复 / 排查。
@@ -696,13 +716,13 @@ export function viewSettings(v: SettingsView): string {
           <button class="bzs-btn sm" data-act="debugcopy">${t('settings.debugLog.copy')}</button>
         </div>`,
       ),
-    { summary: exportDirOf(s).replace(/\/+$/, '').split('/').pop() || '/' },
+    { summary: dir.replace(/\/+$/, '').split('/').pop() || '/' },
   );
 
-  /* PDF 单独一组：翻页 / 单双页 / 缩放 / 批注 / 反链 / 导出倍率 / 自动复制 /
-     链接别名，2026-11-17 起扫描页识别也并进来（它是 PDF 的一个子话题）。
-     PDF 整本都属高级版：锁定只包住「阅读」与「导出与链接」两块，**扫描页
-     识别照旧可点**——它本来就不在付费门里，整卡上锁会把它一起关掉。
+  /* PDF 单独一组（2026-12-28 分组重排：扫描页识别拆出去单独成组，
+     排在本组正下方）。翻页 / 单双页 / 缩放 / 批注 / 反链 / 导出倍率 /
+     自动复制 / 链接别名。PDF 整本都属高级版：锁定只包住「阅读」与
+     「导出与链接」两块，扫描页识别不在付费门里，不能整卡上锁把它一起关掉。
      2026-11-10：PDF 在对照表里单独成段，锁标指向那一小段（cap 'pdf'），
      不再借用「更多格式」那一行。 */
   const pdfUnlocked = can('pdf');
@@ -879,10 +899,25 @@ export function viewSettings(v: SettingsView): string {
       )}</div>`,
         pdfLock,
         pdfLockAttr,
-      ) +
-      sub(
-        t('settings.grp.pdfOcr'),
-        `<div class="bzs-setrow is-segrow"><label>${t('settings.pdfOcrEngine')}</label>${seg(
+      ),
+    { tut: tutBtn('pdftut', 'settings.bz.tut'), cls: 'bzs-setgrp-pdf', summary: p.pdfFlow === 'paged' ? t('pdf.layout.paged') : t('pdf.layout.scroll') },
+  );
+
+  /* 扫描页识别（2026-12-28 从 PDF 拆出来单独成组）：它本来就不在付费门里，
+     单独成组后更不用借 PDF 的锁定子块；组体沿用 PDF 组的窄栏两行布局
+     （bzs-setgrp-pdf），手机上分段控件照样吃满整行。 */
+  const ocrEngineText =
+    s.pdfOcr.engine === 'local'
+      ? t('settings.pdfOcrEngine.local')
+      : s.pdfOcr.engine === 'http'
+        ? t('settings.pdfOcrEngine.http')
+        : t('settings.pdfOcrEngine.deepseek');
+  const ocrGrp = grp(
+    'ocr',
+    t('settings.grp.ocr'),
+    sub(
+      t('settings.grp.pdfOcr'),
+      `<div class="bzs-setrow is-segrow"><label>${t('settings.pdfOcrEngine')}</label>${seg(
           'pdfOcrEngine',
           /* 手机上不列要连电脑 127.0.0.1 的外部 OCR 服务：连不上，列了只会
              让人填一个永远不通的地址（本地 TTS 早就是这个口径） */
@@ -937,8 +972,8 @@ export function viewSettings(v: SettingsView): string {
         <button class="bzs-btn sm" data-act="ocrtest">${t('settings.pdfOcrProbe.run')}</button>
         <span class="bzs-mini" data-role="ocrprobe-out" style="margin-left:8px"></span>
       </div>`,
-      ),
-    { tut: tutBtn('pdftut', 'settings.bz.tut'), cls: 'bzs-setgrp-pdf', summary: p.pdfFlow === 'paged' ? t('pdf.layout.paged') : t('pdf.layout.scroll') },
+    ),
+    { cls: 'bzs-setgrp-pdf', summary: ocrEngineText },
   );
 
   /* 漫画（2026-11-15 转正）：这里是全局默认，正在读的那本可以单独覆盖，
@@ -1047,17 +1082,8 @@ export function viewSettings(v: SettingsView): string {
       </div>`;
     })
     .join('');
-  const headerGrp = grp(
-    'header',
-    t('settings.grp.header'),
-    `<div class="bzs-mini bzs-subnote">${t('settings.header.hint')}</div>
-      <div class="bzs-icrows">${headerRows}</div>`,
-    {
-      wide: true,
-      cls: 'bzs-setgrp-header',
-      summary: t('settings.fold.items', { n: String(listed.length) }),
-    },
-  );
+  const headerRowsHtml = `<div class="bzs-mini bzs-subnote">${t('settings.header.hint')}</div>
+      <div class="bzs-icrows">${headerRows}</div>`;
 
   /* 朗读（2026-11-14 二轮重做）：三张引擎卡，选中哪张只展开那张的字段。
      以前三档 seg 把所有字段堆在一起，换引擎要在一屏里找哪几行属于自己；
@@ -1661,20 +1687,34 @@ export function viewSettings(v: SettingsView): string {
     })
     .join('');
 
-  /* 手机没有物理键盘、也没有那一页设置，整组收起。 */
-  const keysGrp = mobile
-    ? ''
-    : grp('keys', t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`, {
-        wide: true,
-        summary: t('settings.fold.items', { n: String(v.hotkeys.length) }),
-      });
+  /* 界面控件（2026-12-28 分组重排）：工具条样式、划词工具条自定义（预览 +
+     八行三态 + 恢复默认）、阅读页图标与快捷键同组——都是「阅读页上那些
+     按钮」的摆放。手机没有物理键盘、也没有那一页设置，快捷键这一块收起。 */
+  const ctlGrp = grp(
+    'ctl',
+    t('settings.grp.ctl'),
+    `<div class="bzs-setrow"><label>${t('settings.toolbarStyle')}</label>${toolbarStyleBtns}</div>
+      ${tbBlock}
+      ${sub(t('settings.grp.header'), headerRowsHtml)}
+      ${mobile ? '' : sub(t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`)}`,
+    {
+      wide: true,
+      cls: 'bzs-setgrp-header',
+      summary: mobile
+        ? t('settings.fold.ctlIcons', { n: String(listed.length) })
+        : t('settings.fold.ctlSummary', { n: String(listed.length), k: String(v.hotkeys.length) }),
+    },
+  );
 
   /* 单列折叠（2026-12-02）：原来是「两条列流 + 顶部胶囊索引」——15 个组
      各占一屏，索引条自己又长得像第二排页签。现在改成一列折叠组：组头一行
      交代「叫什么、现在是什么值、有几项」，点开才铺内容；组与组之间只隔
      8px，一屏能扫完所有组名。
-     顺序沿用原型 v4：本机怎么显示 → 读什么格式 → 接什么服务 → 页尾杂项。 */
-  const folds = `${languageGrp}${layoutGrp}${lookGrp}${einkGrp}${marksGrp}${dataGrp}${pdfGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${homeGrp}${licGrp}${headerGrp}${keysGrp}`;
+     2026-12-28 分组重排：按定稿原型归成 16 组，顺序是
+     本机显示与外观 → 怎么排版 → 读的时候怎么动 → 界面上的按钮 → 划词与
+     导出 → 各格式（PDF / 扫描页识别 / 漫画）→ 服务（朗读 / AI / bz 系列）
+     → 数据与授权。 */
+  const folds = `${uiGrp}${layoutGrp}${readGrp}${ctlGrp}${marksGrp}${exportGrp}${pdfGrp}${ocrGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${homeGrp}${dataGrp}${licGrp}`;
 
   return `<div class="bzs-set-page">${aboutBar(v.version || '', paid, ent.patron, ent.name)}<div class="bzs-set-folds">${folds}</div></div>`;
 }

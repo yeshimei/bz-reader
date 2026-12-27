@@ -2326,4 +2326,10 @@ export const ZH_TW: Record<MsgKey, string> = {
   'base.book.meta.label': 'BASE 書單',
   'base.book.meta.notes': 'BASE · {count} 篇筆記',
   'license.minVersion': '目前外掛版本過低，請先更新外掛後再使用進階功能。',
+  'settings.grp.read': '[TODO] settings.grp.read',
+  'settings.grp.ctl': '[TODO] settings.grp.ctl',
+  'settings.grp.export': '[TODO] settings.grp.export',
+  'settings.grp.ocr': '[TODO] settings.grp.ocr',
+  'settings.fold.ctlSummary': '[TODO] settings.fold.ctlSummary {n} {k}',
+  'settings.fold.ctlIcons': '[TODO] settings.fold.ctlIcons {n}',
 };
