@@ -315,7 +315,7 @@ export class OcrSplitView {
     this.updateHead();
     const lines = splitLinesOf(this.deps.ocrOf(page), this.deps.rotation());
     if (lines.length) {
-      const lineEls = Array.from(sec.querySelectorAll<HTMLElement>('.bzr-ocr-line'));
+      const lineEls = Array.from(sec.findAll('.bzr-ocr-line'));
       let chosen = lineEls.length ? lineEls[0] : null;
       for (const el of lineEls) {
         const bottom = this.scrollOffsetOf(el) + el.offsetHeight;

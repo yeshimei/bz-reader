@@ -73,6 +73,7 @@ import {
   downloadUmiOcr,
   refreshLocalOcrStatus,
   refreshUmiOcrStatus,
+  type LocalOcrProgress,
 } from '../data/local-ocr';
 import { clearVoiceCache, currentVoiceOf, loadVoices, setVoiceOf } from './voice-store';
 import { reconcileVoice } from '../core/tts-voices';
@@ -1653,6 +1654,39 @@ export function isActiveBaseBook(): boolean {
   }
 }
 
+interface OcrDownloadRun {
+  /** 进度写回的状态行（没有就不写） */
+  out: HTMLElement | null;
+  progressText: (info: LocalOcrProgress) => string;
+  run: (onProgress: (info: LocalOcrProgress) => void) => Promise<unknown>;
+  successText: string;
+  failText: (why: string) => string;
+  /** 成功回调里先做完的附带动作（如自动填默认服务地址 / 刷新状态），再做成功提示 */
+  onDone?: () => void | Promise<void>;
+  repaint: () => void;
+}
+
+/** 本地 OCR / Umi-OCR 两个一键下载的共同外壳：进度写状态行，成功 / 取消 / 失败各提示一次后重画 */
+function runOcrDownload(opts: OcrDownloadRun): void {
+  void opts
+    .run((info) => {
+      if (opts.out) opts.out.textContent = opts.progressText(info);
+    })
+    .then(async () => {
+      await opts.onDone?.();
+      notify(opts.successText, 'success');
+      opts.repaint();
+    })
+    .catch((e: unknown) => {
+      if ((e as Error)?.name === 'AbortError') {
+        notify(t('notice.pdf.ocrLocalCanceled'), 'info');
+      } else {
+        notify(opts.failText((e as Error)?.message || String(e)), 'error');
+      }
+      opts.repaint();
+    });
+}
+
 export function dispatchAction(
   act: string,
   el: HTMLElement,
@@ -3085,35 +3119,21 @@ export function dispatchAction(
     case 'localocrdownload': {
       const src = getShellSource();
       if (!src) break;
-      const out = el.closest('.bzs-setgrp')?.querySelector<HTMLElement>('[data-role="localocr-out"]');
+      const out = el.closest('.bzs-setgrp')?.querySelector<HTMLElement>('[data-role="localocr-out"]') ?? null;
       el.dataset.act = 'localocrcancel';
       el.textContent = t('settings.pdfOcrLocal.cancel');
       if (out) out.textContent = t('settings.pdfOcrLocal.downloading', { p: '0' });
-      void downloadLocalOcr(src.app, {
-        onProgress: (info) => {
-          if (!out) return;
-          out.textContent =
-            info.phase === 'verifying'
-              ? t('settings.pdfOcrLocal.verifying')
-              : t('settings.pdfOcrLocal.downloading', { p: String(info.percent) });
-        },
-      })
-        .then(() => {
-          notify(t('notice.pdf.ocrLocalDownloaded'), 'success');
-          repaint();
-        })
-        .catch((e: unknown) => {
-          const name = (e as Error)?.name;
-          if (name === 'AbortError') {
-            notify(t('notice.pdf.ocrLocalCanceled'), 'info');
-          } else {
-            notify(
-              t('notice.pdf.ocrLocalDownloadFailed', { why: (e as Error)?.message || String(e) }),
-              'error',
-            );
-          }
-          repaint();
-        });
+      runOcrDownload({
+        out,
+        progressText: (info) =>
+          info.phase === 'verifying'
+            ? t('settings.pdfOcrLocal.verifying')
+            : t('settings.pdfOcrLocal.downloading', { p: String(info.percent) }),
+        run: (onProgress) => downloadLocalOcr(src.app, { onProgress }),
+        successText: t('notice.pdf.ocrLocalDownloaded'),
+        failText: (why) => t('notice.pdf.ocrLocalDownloadFailed', { why }),
+        repaint,
+      });
       break;
     }
     case 'localocrcancel': {
@@ -3132,33 +3152,23 @@ export function dispatchAction(
     case 'umidownload': {
       const src = getShellSource();
       if (!src) break;
-      const out = el.closest('.bzs-setgrp')?.querySelector<HTMLElement>('[data-role="umiocr-out"]');
+      const out = el.closest('.bzs-setgrp')?.querySelector<HTMLElement>('[data-role="umiocr-out"]') ?? null;
       if (out) out.textContent = t('settings.pdfOcrUmi.downloading', { p: '0' });
-      void downloadUmiOcr(src.app, {
-        onProgress: (info) => {
-          if (out) out.textContent = t('settings.pdfOcrUmi.downloading', { p: String(info.percent) });
-        },
-      })
-        .then(async () => {
+      runOcrDownload({
+        out,
+        progressText: (info) => t('settings.pdfOcrUmi.downloading', { p: String(info.percent) }),
+        run: (onProgress) => downloadUmiOcr(src.app, { onProgress }),
+        successText: t('notice.pdf.ocrUmiDownloaded'),
+        failText: (why) => t('notice.pdf.ocrUmiDownloadFailed', { why }),
+        onDone: async () => {
           const cur = shellSettings().pdfOcr;
           if (!cur.url.trim()) {
             src.setSettings({ pdfOcr: { ...cur, url: 'http://127.0.0.1:1224/api/ocr' } });
           }
           await refreshUmiOcrStatus(src.app);
-          notify(t('notice.pdf.ocrUmiDownloaded'), 'success');
-          repaint();
-        })
-        .catch((e: unknown) => {
-          if ((e as Error)?.name === 'AbortError') {
-            notify(t('notice.pdf.ocrLocalCanceled'), 'info');
-          } else {
-            notify(
-              t('notice.pdf.ocrUmiDownloadFailed', { why: (e as Error)?.message || String(e) }),
-              'error',
-            );
-          }
-          repaint();
-        });
+        },
+        repaint,
+      });
       break;
     }
     case 'umicancel': {

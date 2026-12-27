@@ -69,6 +69,115 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.10.0',
+    date: '2026-12-27',
+    added: [
+      {
+        domain: { zh: 'BASE 书单', en: 'BASE books' },
+        text: {
+          zh: '把 .base 文件当书打开，按第一视图把匹配的笔记列成章节，筛选、排序与公式都会算。',
+          en: 'Open a .base file as a book: the first view becomes a chapter list of matching notes, with filters, sorting and formulas all evaluated.',
+        },
+      },
+      {
+        domain: { zh: '书单高亮', en: 'Base highlights' },
+        text: {
+          zh: '在书单正文里选中文字就能划线高亮，直接写回原笔记的 Markdown 高亮。',
+          en: 'Select text in a base book to highlight it; highlights are written straight back to the note’s Markdown.',
+        },
+      },
+      {
+        domain: { zh: '书单跳转', en: 'Base links' },
+        text: {
+          zh: '书单正文里的标签与双链可以点，跳到对应笔记。',
+          en: 'Tags and wikilinks in a base book are clickable and jump to the linked note.',
+        },
+      },
+      {
+        domain: { zh: '章节连续读', en: 'Chapter scroll' },
+        text: {
+          zh: '书单读到章尾继续往下滚，直接切到下一章。',
+          en: 'Scroll past the end of a base-book chapter to move on to the next one.',
+        },
+      },
+      {
+        domain: { zh: '内置 OCR', en: 'Built-in OCR' },
+        text: {
+          zh: '扫描页识别新增「内置离线」引擎，设置页下载约 26 MB 的本地模型后离线识别。',
+          en: 'Scanned-page OCR gains a built-in offline engine — download the ~26 MB model from settings and recognize pages offline.',
+        },
+      },
+      {
+        domain: { zh: 'Umi-OCR', en: 'Umi-OCR' },
+        text: {
+          zh: 'Windows 桌面上能一键下载 Umi-OCR，解压运行后当作外部 OCR 服务。',
+          en: 'On Windows, download Umi-OCR in one click and run it as an external OCR service.',
+        },
+      },
+      {
+        domain: { zh: '分屏对照', en: 'Split view' },
+        text: {
+          zh: 'PDF 的识别文字可以分屏对照，桌面左图右文、手机上下排，两边滚动同步。',
+          en: 'Recognized PDF text opens in a split view: image left, text right on desktop, stacked on mobile, with the two sides scrolling in sync.',
+        },
+      },
+      {
+        domain: { zh: '段间距', en: 'Paragraph spacing' },
+        text: {
+          zh: '排版设置新增「段间距」，段落之间空多少自己定，默认沿用原文。',
+          en: 'Typography settings gain paragraph spacing: set the gap between paragraphs yourself; the default keeps the source as-is.',
+        },
+      },
+    ],
+    improved: [
+      {
+        domain: { zh: 'PDF 滚动', en: 'PDF scrolling' },
+        text: {
+          zh: '大扫描 PDF 的整页解码图用完即还、当前页先画完，内存从约 1.3 GB 降到约 0.9 GB。',
+          en: 'For large scanned PDFs, decoded page bitmaps are released as soon as they leave the screen and the current page is drawn first; memory drops from about 1.3 GB to about 0.9 GB.',
+        },
+        qq: 'https://pd.qq.com/s/d59xb2etr1',
+      },
+      {
+        domain: { zh: '启动速度', en: 'Startup speed' },
+        text: {
+          zh: '书籍格式一次注册、启动期磁盘检查并行跑，打开插件更快。',
+          en: 'Book formats register in one pass and startup disk checks run in parallel, so the plugin opens faster.',
+        },
+      },
+      {
+        domain: { zh: '书单封面', en: 'Base covers' },
+        text: {
+          zh: '占位封面显示完整书名，长书名不再被截断。',
+          en: 'Placeholder covers show the full base-book title; long titles are no longer cut off.',
+        },
+      },
+      {
+        domain: { zh: '授权核对', en: 'License checks' },
+        text: {
+          zh: '激活与启动时联网核对激活码状态，被停用的码真正降回基础版，接口不可用时会退回本地验签。',
+          en: 'License keys are checked online on activation and startup; a revoked code now really drops to the free edition, and the check falls back to local verification when the service is unreachable.',
+        },
+      },
+    ],
+    fixed: [
+      {
+        domain: { zh: '存为名词', en: 'Save as term' },
+        text: {
+          zh: '点「存为名词」「存为段落」只打开 bz 录入框，保存成功后才划线，取消不再留线。',
+          en: 'Choosing “Save as term” or “Save as paragraph” now only opens the bz entry box; a highlight is added only after the save succeeds, and cancelling leaves no line behind.',
+        },
+      },
+      {
+        domain: { zh: '书单划词', en: 'Base selection' },
+        text: {
+          zh: '书单里点到暂不支持的功能会给出中文提示，不再没有反应。',
+          en: 'Features not yet available in base books give a clear notice instead of doing nothing.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.9.1',
     date: '2026-12-21',
     added: [

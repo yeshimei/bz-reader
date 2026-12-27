@@ -114,8 +114,28 @@ const FONT_FAMILIES: Record<ReaderPrefs['fontFamily'], string> = {
 export const BASE_EDGE_SWITCH_LOCK_MS = 450;
 
 /** 选区映射认的块级元素：遍历与 occurrence 判定共用这一份 */
-const BASE_BLOCK_SELECTOR =
-  'p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, table, td, th, .callout-title, .callout-content';
+const BASE_BLOCK_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'PRE', 'BLOCKQUOTE', 'TABLE', 'TD', 'TH']);
+const BASE_BLOCK_CLASSES = ['callout-title', 'callout-content'];
+
+function isBaseBlock(el: HTMLElement): boolean {
+  if (BASE_BLOCK_TAGS.has(el.tagName)) return true;
+  return BASE_BLOCK_CLASSES.some((c) => el.classList.contains(c));
+}
+
+/**
+ * 跨 realm 的 iframe body 里按条件收集元素：社区目录扫描把 querySelectorAll /
+ * getElementsByTagName 都标弃用，iframe 文档又拿不到主 realm 原型上的 findAll；
+ * createTreeWalker 是标准 DOM 方法、跨 realm 稳且不弃用。文档顺序由 walker 保证。
+ */
+function frameElementsMatching(body: HTMLElement, match: (el: HTMLElement) => boolean): HTMLElement[] {
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_ELEMENT);
+  const out: HTMLElement[] = [];
+  while (walker.nextNode()) {
+    const el = walker.currentNode as HTMLElement;
+    if (match(el)) out.push(el);
+  }
+  return out;
+}
 
 /** 叶子块的文本缓存：同一次渲染只全量读一遍，拖选防抖里反复复用 */
 interface BaseLeafTexts {
@@ -386,7 +406,10 @@ export class BaseBookEngineHost implements ReaderEngine {
       head.appendChild(reset);
     }
     if (!head.querySelector('[data-bzr-base-clone]')) {
-      for (const node of Array.from(document.head.querySelectorAll('link[rel="stylesheet"], style'))) {
+      /* 标准 DOM（children + matches）：真机主文档有 findAll、测试 jsdom 没有；
+         社区目录又把 querySelectorAll 标成弃用，两处都不用。 */
+      for (const node of Array.from(document.head.children)) {
+        if (!node.matches('link[rel="stylesheet"], style')) continue;
         try {
           const clone = node.cloneNode(true) as HTMLElement;
           clone.setAttribute('data-bzr-base-clone', '');
@@ -1133,7 +1156,8 @@ export class BaseBookEngineHost implements ReaderEngine {
   clearSearch(): void {
     const body = this.bodyEl;
     if (body) {
-      for (const mark of Array.from(body.querySelectorAll<HTMLElement>('mark.bzr-base-search-hit'))) {
+      const hits = frameElementsMatching(body, (el) => el.tagName === 'MARK' && el.classList.contains('bzr-base-search-hit'));
+      for (const mark of hits) {
         unwrap(mark);
       }
       body.normalize();
@@ -1209,14 +1233,17 @@ export class BaseBookEngineHost implements ReaderEngine {
     let target: Element | null = null;
     if (needle.startsWith('^')) {
       const id = needle.slice(1);
-      for (const el of Array.from(body.querySelectorAll<HTMLElement>('[id], [data-block-id]'))) {
+      for (const el of frameElementsMatching(body, (node) => node.hasAttribute('id') || node.hasAttribute('data-block-id'))) {
         if (el.id === needle || el.id === id || el.dataset.blockId === id) {
           target = el;
           break;
         }
       }
     } else {
-      for (const el of Array.from(body.querySelectorAll<HTMLElement>('[data-heading], h1, h2, h3, h4, h5, h6'))) {
+      for (const el of frameElementsMatching(
+        body,
+        (node) => node.hasAttribute('data-heading') || /^H[1-6]$/.test(node.tagName),
+      )) {
         const heading = el.dataset.heading ?? el.textContent ?? '';
         if (heading.trim() === needle || heading.trim().toLowerCase() === needle.toLowerCase()) {
           target = el;
@@ -1258,7 +1285,7 @@ export class BaseBookEngineHost implements ReaderEngine {
    * emoji，并记下色名，保证 DOM 可见文字与源码解析（侧栏、选区映射）一致。
    */
   private normalizeHighlightMarks(body: HTMLElement): void {
-    for (const mark of Array.from(body.querySelectorAll<HTMLElement>('mark'))) {
+    for (const mark of frameElementsMatching(body, (el) => el.tagName === 'MARK')) {
       if (mark.classList.contains('bzr-base-search-hit') || mark.classList.contains('bzr-base-hl')) continue;
       let color = OBSIDIAN_HIGHLIGHT_ATTRS[(mark.getAttribute('data-highlight') ?? '').toLowerCase()];
       const first = firstTextNode(mark);
@@ -1290,7 +1317,7 @@ export class BaseBookEngineHost implements ReaderEngine {
     if (mark.closest('pre, table, td, th, .callout-title, .internal-embed, .math, .math-block, mjx-container')) {
       return false;
     }
-    const marks = Array.from(body.querySelectorAll<HTMLElement>('mark')).filter(
+    const marks = frameElementsMatching(body, (el) => el.tagName === 'MARK').filter(
       (m) =>
         !m.classList.contains('bzr-base-search-hit') &&
         !m.classList.contains('bzr-base-hl') &&
@@ -1557,7 +1584,7 @@ export class BaseBookEngineHost implements ReaderEngine {
   private leafTextsOf(body: HTMLElement): BaseLeafTexts {
     const cached = this.leafTextsCache;
     if (cached && cached.seq === this.renderSeq && cached.body === body) return cached;
-    const blockEls = Array.from(body.querySelectorAll<HTMLElement>(BASE_BLOCK_SELECTOR));
+    const blockEls = frameElementsMatching(body, isBaseBlock);
     const leafSet = new Set<HTMLElement>();
     const open: HTMLElement[] = [];
     for (const el of blockEls) {

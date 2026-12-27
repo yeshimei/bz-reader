@@ -80,49 +80,54 @@ export function createPdfWorker(lib: unknown, env: RealWorkerEnv = {}): PdfWorke
   if (typeof PdfWorkerCtor !== 'function') return null;
   let url: string | null = null;
   let port: Worker | null = null;
+  let destroyWorker: (() => unknown) | null = null;
+  /** 释放三样东西（pdf.js worker / 线程 / blob URL），各步独立容错、可重复调用 */
+  const release = (): void => {
+    if (destroyWorker) {
+      const destroy = destroyWorker;
+      destroyWorker = null;
+      try {
+        destroy();
+      } catch {
+        /* 已经销毁过就算了 */
+      }
+    }
+    if (port) {
+      const thread = port;
+      port = null;
+      try {
+        thread.terminate();
+      } catch {
+        /* 线程已经不在 */
+      }
+    }
+    if (url) {
+      const blobUrl = url;
+      url = null;
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {
+        /* 忽略 */
+      }
+    }
+  };
   try {
     const blob = new Blob([buildWorkerScript()], { type: 'text/javascript' });
     url = URL.createObjectURL(blob);
     port = new Worker(url, { type: 'module' });
     const pdfWorker = new PdfWorkerCtor({ port });
+    destroyWorker = () => (pdfWorker as { destroy?: () => unknown })?.destroy?.();
     let done = false;
     return {
       worker: pdfWorker,
       terminate: () => {
         if (done) return;
         done = true;
-        try {
-          (pdfWorker as { destroy?: () => unknown })?.destroy?.();
-        } catch {
-          /* 已经销毁过就算了 */
-        }
-        try {
-          port?.terminate();
-        } catch {
-          /* 线程已经不在 */
-        }
-        if (url) {
-          try {
-            URL.revokeObjectURL(url);
-          } catch {
-            /* 忽略 */
-          }
-        }
+        release();
       },
     };
   } catch {
-    try {
-      port?.terminate();
-    } catch {
-      /* 忽略 */
-    }
-    if (url) {
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        /* 忽略 */
-      }
-    }
+    release();
     return null;
   }
 }

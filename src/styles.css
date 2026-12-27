@@ -1266,7 +1266,7 @@ body.bzr-immersive .workspace-leaf-content[data-type='bzr-reader-view'] .view-co
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 9px/1.4 var(--font-monospace, monospace);
+  font: 9px/1.4 var(--font-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   color: var(--text-faint);
   background: color-mix(in srgb, var(--background-primary) 78%, transparent);
   padding: 2px 5px;
@@ -2475,7 +2475,7 @@ body.bzr-immersive .bzr-pdf-toolbar {
  * ============================================================ */
 
 .bzs-ocr-path {
-  font-family: var(--font-monospace, monospace);
+  font-family: var(--font-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 11px;
   color: var(--text-faint);
   margin: -4px 0 6px 0;

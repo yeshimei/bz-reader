@@ -112,8 +112,10 @@ export interface LocalOcrJob {
 /* ─────────── Umi-OCR（Windows 桌面一键下载） ─────────── */
 
 export const UMI_OCR_SUBDIR = 'umi-ocr';
-export const UMI_OCR_EXE = 'Umi-OCR_Rapid_v2.1.5.7z.exe';
-export const UMI_OCR_URL = `https://github.com/hiroi-sora/Umi-OCR/releases/download/v2.1.5/${UMI_OCR_EXE}`;
+/** 升级 Umi-OCR 只改这三行：版本号一处，文件名与 URL 跟着推 */
+const UMI_OCR_VERSION = '2.1.5';
+export const UMI_OCR_EXE = `Umi-OCR_Rapid_v${UMI_OCR_VERSION}.7z.exe`;
+export const UMI_OCR_URL = `https://github.com/hiroi-sora/Umi-OCR/releases/download/v${UMI_OCR_VERSION}/${UMI_OCR_EXE}`;
 /** Rapid 版的发布包大小（GitHub Release 实测） */
 export const UMI_OCR_BYTES = 103_369_422;
 
