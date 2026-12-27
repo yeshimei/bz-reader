@@ -540,7 +540,11 @@ export class ReaderStore {
   async load(): Promise<ReaderData> {
     const adapter = this.app.vault.adapter;
     const file = this.filePath();
-    await adapter.mkdir(storageDirOf(this.app)).catch(() => undefined);
+    /* 建目录和下面问「在不在」互不依赖：先起 mkdir、和 exists 并行等（慢盘上省一次
+       磁盘往返）。目录仍必须在任何写盘之前建好，所以问完存在性马上 await 它。 */
+    const dirReady = Promise.resolve()
+      .then(() => adapter.mkdir(storageDirOf(this.app)))
+      .catch(() => undefined);
 
     let text: string | null = null;
     let missing = false;
@@ -559,6 +563,7 @@ export class ReaderStore {
     } catch {
       /* 问不出来就按老路读一次，让 catch 分支判 */
     }
+    await dirReady;
     if (!missing) {
       try {
         text = await adapter.read(file);

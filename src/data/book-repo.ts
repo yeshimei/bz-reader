@@ -17,6 +17,21 @@ import { isClipBookRecord } from './clip-book-entry';
 export const BASE_FORMATS: BookFormat[] = ['epub', 'txt', 'base'];
 export const PRO_FORMATS: BookFormat[] = ['epub', 'txt', 'mobi', 'azw3', 'fb2', 'cbz', 'pdf', 'base'];
 
+/**
+ * 可以交给 Obsidian 注册成「阅读视图」默认打开方式的格式。
+ *
+ * - txt 原生是纯文本笔记、base 原生是 Obsidian Bases 界面，不抢；
+ * - 已经被别的插件（或宿主）占走的格式要提前滤掉：宿主的
+ *   `viewRegistry.registerExtensions` 是整批校验，只要有一个被占就整批抛错，
+ *   先滤掉才能把剩下的一次性注册完。
+ */
+export function registrableBookFormats(
+  formats: readonly BookFormat[],
+  isTaken: (fmt: string) => boolean,
+): BookFormat[] {
+  return formats.filter((fmt) => fmt !== 'txt' && fmt !== 'base' && !isTaken(fmt));
+}
+
 /** 给文案用的格式枚举：「EPUB / TXT」 */
 export function BOOK_FORMATS_LABEL(formats: BookFormat[]): string {
   return formats.map((f) => f.toUpperCase()).join(' / ');

@@ -29,7 +29,7 @@ import { debugEnabled, flushDebugLog, installDebugHook, startDebugLog, stopDebug
 import { isMobileEnv, isMobileShell } from './core/mobile';
 import { closeAllModals } from './core/ui/modal';
 import { notify } from './core/notice';
-import { BookRepo, BASE_FORMATS, PRO_FORMATS, formatOf, planRelocations, scanVault } from './data/book-repo';
+import { BookRepo, BASE_FORMATS, PRO_FORMATS, formatOf, planRelocations, registrableBookFormats, scanVault } from './data/book-repo';
 import { backfillFingerprints, fillBookMetas, readFingerprint, needsFingerprintRecheck, upgradeFingerprints } from './data/book-scan';
 import { registerShelfFileMenu } from './ui/shelf-file-menu';
 import { ReaderStore, verifyCopiedJson } from './data/store';
@@ -461,6 +461,11 @@ export function createPlugin(cfg: PluginConfig) {
          链接、图片才能跟着插件一起释放。必须在任何一处 AI 输出之前装好。 */
       installAiMarkdown(this.app, this);
 
+      /* 默认数据目录的兜底探测（resolveDataDir 要用）只依赖默认路径，和读 data.json
+         并行问掉：默认目录的用户不用为它单等一次磁盘往返（同步盘 / 慢盘上一次几百毫秒）。 */
+      const defaultDirProbe = Promise.resolve()
+        .then(() => this.app.vault.adapter.exists(`${DEFAULT_DATA_DIR}/bz-reader.json`))
+        .catch(() => false);
       /* 配置先读：设置、授权、数据目录全在 data.json 里，而且 store 要知道
          数据目录在哪才能 load()。顺序反了就会「设置读到了、书架是空的」。
          读盘结果先留一份原始值：`null` 才是真新装（更新日志据此只记账不弹）。 */
@@ -496,7 +501,7 @@ export function createPlugin(cfg: PluginConfig) {
       setDataDir(this.cfg.dataDir);
       /* 指针可能是空的（清过缓存 / 只拷了书没带 .obsidian）：扫一遍库根找回来，
          否则下面 load() 会另建一份空库，用户以为书全丢了。 */
-      await this.resolveDataDir();
+      await this.resolveDataDir(defaultDirProbe);
 
       /* 调试日志：先装 vendor 用的全局钩子（首次开书前就位），再按配置起停。
          默认关；关着时 debugEvent 自己就是空操作，钩子常驻没有代价。 */
@@ -573,6 +578,12 @@ export function createPlugin(cfg: PluginConfig) {
       this.warnTrialRemaining();
       loadShellState();
 
+      /* 书架「对话」页的真实记录（2026-11-16）：读 <数据目录>/ai-sessions.json，
+         灌进 data/ai-session 的内存列表。文件不存在 / 读坏都降级成空列表，
+         不能让一份聊天记录把书架带崩——它只是回看用的附加数据。
+         跟 store.load() 互不依赖，先起读、和书架数据并行，两次串行的磁盘往返
+         压成一次（慢盘 / 同步盘上每次往返都要几百毫秒）；取用点仍在原处。 */
+      const aiLogTask = loadAiLog(this.app).catch(() => []);
       this.store = new ReaderStore(this.app);
       await this.store.load();
       /* 强杀恢复（2026-12-08）：上次没走完关书流程的会话草稿，这里补成正式
@@ -592,10 +603,8 @@ export function createPlugin(cfg: PluginConfig) {
         },
       });
       this.surface.start();
-      /* 书架「对话」页的真实记录（2026-11-16）：读 <数据目录>/ai-sessions.json，
-         灌进 data/ai-session 的内存列表。文件不存在 / 读坏都降级成空列表，
-         不能让一份聊天记录把书架带崩——它只是回看用的附加数据。 */
-      await loadAiLog(this.app);
+      /* 对话记录在进入 onload 时已起读（与 store.load 并行），这里只等结果灌进内存。 */
+      await aiLogTask;
       /* 剪藏本（2026-11-13）：设置开关决定书架里那本固定入口在不在。
          开过又关掉的，记录只是归档，进度与每章时长都还在。 */
       this.syncClipBookEntry();
@@ -1625,10 +1634,14 @@ export function createPlugin(cfg: PluginConfig) {
       pairs.push({ from: LEGACY_KB_DIR, to: rootSubdir('kb'), kind: 'kb' });
       pairs.push({ from: LEGACY_OFFLINE_DIR, to: rootSubdir('offline'), kind: 'offline' });
 
-      for (const p of pairs) {
-        if (p.from === p.to) continue;
-        const hasFrom = await this.app.vault.adapter.exists(p.from).catch(() => false);
-        if (!hasFrom) continue;
+      /* 先并行问一遍哪些旧目录真的在：正常用户一个都不在，以前要对每个候选
+         串行等一次磁盘往返，慢盘 / 同步盘上每次都是几百毫秒，全耗在启动里。 */
+      const present = await Promise.all(
+        pairs.map((p) => (p.from === p.to ? Promise.resolve(false) : this.app.vault.adapter.exists(p.from).catch(() => false))),
+      );
+      for (let i = 0; i < pairs.length; i += 1) {
+        const p = pairs[i];
+        if (!p || !present[i]) continue;
         const moved = await this.moveVaultFolder(p.from, p.to, p.kind === 'notes' || p.kind === 'books');
         if (moved && p.kind === 'books') this.remapBookPaths(p.from, p.to);
         /* 目标目录已经在了：不整目录改名，改成逐个文件并进去。
@@ -1680,10 +1693,15 @@ export function createPlugin(cfg: PluginConfig) {
      * 只在当前是**默认目录**时才猜：用户显式设过别的目录，说明他知道自己
      * 在干什么，扫出来的东西不一定是他要的。
      */
-    private async resolveDataDir(): Promise<void> {
+    private async resolveDataDir(defaultDirProbe?: Promise<boolean>): Promise<void> {
       if (dataDirOf() !== DEFAULT_DATA_DIR) return;
       const adapter = this.app.vault.adapter;
-      if (await adapter.exists(`${DEFAULT_DATA_DIR}/bz-reader.json`).catch(() => false)) return;
+      /* onload 会把「默认目录里有没有数据文件」的探测和 loadData 并行发出，
+         这里直接用那一次的结果；单独调用（没传）时自己问一次。 */
+      const hasDefault = defaultDirProbe
+        ? await defaultDirProbe
+        : await adapter.exists(`${DEFAULT_DATA_DIR}/bz-reader.json`).catch(() => false);
+      if (hasDefault) return;
       const found = (await findDataDirs(this.app)).filter((d) => d && d !== DEFAULT_DATA_DIR);
       if (!found.length) return; // 全新用户，正常
       /* 多候选不能盲选（A-30）：数组顺序由 `list('/')` 决定，挑错就等于
@@ -2927,16 +2945,37 @@ export function createPlugin(cfg: PluginConfig) {
      *
      * **`.txt` 故意不绑**：Obsidian 原生就把它当纯文本笔记编辑，抢过来会让用户
      * 所有 txt 笔记一打开就变阅读器。txt 书的双链在阅读视图里照样由
-     * post-processor 接管，只是 Live Preview 里点不到。
+     * post-processor 接管，只是 Live Preview 里点不到。`.base` 同理（Obsidian
+     * Bases 界面），base 书只通过「加入书架」/导入面板扫描入库。
      *
-     * 其余扩展名逐个 try：也可能被别的阅读器插件先注册，抢占时
-     * `registerExtensions` 会抛，跳过一个不影响其余。
+     * **一次性批量注册**（启动提速）：宿主每注册一次扩展名都会广播
+     * `extensions-updated`，文件列表跟着整页重刷；以前逐个格式注册 = 连刷 5 次，
+     * 实测占掉启动 150ms 上下。现在先问宿主注册表把已被占用的格式滤掉，剩下的
+     * 一次交给 `registerExtensions`（宿主只广播一次）。宿主的批量注册是整批校验，
+     * 真碰上「问完到注册之间被别的插件抢了」会整批抛错——那就退回逐个注册，
+     * 冲突的跳过，其余照常登记。
      */
     private registerBookFileExtensions(): void {
-      for (const fmt of PRO_FORMATS) {
-        /* .txt 原生是纯文本笔记；.base 原生是 Obsidian Bases 界面。抢注哪一个都会
-           让用户失去原来的打开方式：base 书只通过「加入书架」/导入面板扫描入库。 */
-        if (fmt === 'txt' || fmt === 'base') continue;
+      /* 注册表不在 Obsidian 的公开类型里，老版本也可能没有这个方法：问不到就当没被占。
+         被别的插件占走的格式走 obsidian:// 那条路，Live Preview 里点不到而已。 */
+      const registry = (this.app as unknown as { viewRegistry?: { isExtensionRegistered?: (ext: string) => boolean } })
+        .viewRegistry;
+      const isTaken = (fmt: string): boolean => {
+        try {
+          return registry?.isExtensionRegistered?.(fmt) === true;
+        } catch {
+          return false;
+        }
+      };
+      const free = registrableBookFormats(PRO_FORMATS, isTaken);
+      if (!free.length) return;
+      try {
+        this.registerExtensions(free, VIEW_TYPE_READER);
+        return;
+      } catch {
+        /* 批量被拒：退回逐个注册（下面每一条自己兜住冲突） */
+      }
+      for (const fmt of free) {
         try {
           this.registerExtensions([fmt], VIEW_TYPE_READER);
         } catch {
