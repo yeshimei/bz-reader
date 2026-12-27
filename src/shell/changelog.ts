@@ -70,7 +70,7 @@ export interface ChangelogRelease {
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
     version: '1.10.0',
-    date: '2026-12-27',
+    date: '2026-12-28',
     added: [
       {
         domain: { zh: 'BASE 书单', en: 'BASE books' },
@@ -133,8 +133,8 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
       {
         domain: { zh: 'PDF 滚动', en: 'PDF scrolling' },
         text: {
-          zh: '大扫描 PDF 的整页解码图用完即还、当前页先画完，内存从约 1.3 GB 降到约 0.9 GB。',
-          en: 'For large scanned PDFs, decoded page bitmaps are released as soon as they leave the screen and the current page is drawn first; memory drops from about 1.3 GB to about 0.9 GB.',
+          zh: '大扫描 PDF 的整页解码图用完即还、当前页先画完，内存占用明显降低。',
+          en: 'For large scanned PDFs, decoded page images are released as soon as they are no longer needed and the current page is drawn first, noticeably lowering memory use.',
         },
         qq: 'https://pd.qq.com/s/d59xb2etr1',
       },
@@ -146,36 +146,14 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
         },
       },
       {
-        domain: { zh: '书单封面', en: 'Base covers' },
-        text: {
-          zh: '占位封面显示完整书名，长书名不再被截断。',
-          en: 'Placeholder covers show the full base-book title; long titles are no longer cut off.',
-        },
-      },
-      {
-        domain: { zh: '授权核对', en: 'License checks' },
-        text: {
-          zh: '激活与启动时联网核对激活码状态，被停用的码真正降回基础版，接口不可用时会退回本地验签。',
-          en: 'License keys are checked online on activation and startup; a revoked code now really drops to the free edition, and the check falls back to local verification when the service is unreachable.',
-        },
-      },
-    ],
-    fixed: [
-      {
         domain: { zh: '存为名词', en: 'Save as term' },
         text: {
           zh: '点「存为名词」「存为段落」只打开 bz 录入框，保存成功后才划线，取消不再留线。',
           en: 'Choosing “Save as term” or “Save as paragraph” now only opens the bz entry box; a highlight is added only after the save succeeds, and cancelling leaves no line behind.',
         },
       },
-      {
-        domain: { zh: '书单划词', en: 'Base selection' },
-        text: {
-          zh: '书单里点到暂不支持的功能会给出中文提示，不再没有反应。',
-          en: 'Features not yet available in base books give a clear notice instead of doing nothing.',
-        },
-      },
     ],
+    fixed: [],
   },
   {
     version: '1.9.1',
