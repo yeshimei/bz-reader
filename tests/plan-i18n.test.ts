@@ -87,7 +87,7 @@ describe('交流群入口', () => {
   it('TRIAL_ACTIVE 仍为 false：试用只由群里人工发，插件不自己发', () => {
     expect(TRIAL_ACTIVE).toBe(false);
     const html = groupButtonHtml();
-    expect(html).toContain('进群领试用');
+    expect(html).toContain('进群领优惠');
     expect(html).toContain(GROUP_ID);
   });
 });

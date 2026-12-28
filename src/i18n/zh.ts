@@ -1404,7 +1404,7 @@ export const ZH = {
   'unlock.buy': '去购买',
   'unlock.buy.cn': '中国大陆',
   'unlock.buy.intl': '其他地区',
-  'unlock.group': 'QQ交流群 {id} 进群领试用',
+  'unlock.group': 'QQ交流群 {id} 进群领优惠',
 
   /* ── 设置页：数据 ────────────────────────────────────────── */
   'settings.importDir': '书籍导入位置',

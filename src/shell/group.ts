@@ -16,14 +16,14 @@ import { currentQqGroupNumber } from '../data/bzr-data';
 /**
  * 解锁弹层里的群按钮。
  *
- * 2026-11-22 起文案在群号后加「进群领试用」：试用不在插件里发
- * （`TRIAL_ACTIVE` 仍为 false），由管理员在群里人工给码，所以这五个字
- * 是进群理由而不是功能承诺。动作与设置页「关于」条那颗共用（`copygroup`），
+ * 2026-11-22 起文案在群号后加进群理由（2026-12-28 改为「进群领优惠」）：
+ * 试用不在插件里发（`TRIAL_ACTIVE` 仍为 false），由管理员在群里人工给码，
+ * 所以这几个字是进群理由而不是功能承诺。动作与设置页「关于」条那颗共用（`copygroup`），
  * 两处点下去说同一句话。
  */
 export function groupButtonHtml(): string {
   /* 非简体中文没有 QQ 生态：海外用户没 QQ，繁体人群也不常用；
-     这颗「进群领试用」对他们既看不懂也用不了，整颗收掉。 */
+     这颗「进群领优惠」对他们既看不懂也用不了，整颗收掉。 */
   return isChineseUI()
     ? `<button class="bzs-btn" data-act="copygroup">${t('unlock.group', { id: currentQqGroupNumber() })}</button>`
     : '';

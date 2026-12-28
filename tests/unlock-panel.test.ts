@@ -51,13 +51,13 @@ describe('解锁弹层 · 交流群入口', () => {
     expect(html).toContain('QQ');
   });
 
-  it('群号后面写「进群领试用」，但试用仍不由插件发放', () => {
-    /* 2026-11-22：这五个字是进群理由——码由管理员在群里给，
-       不是插件自己会发的那套 7 天试用。TRIAL_ACTIVE 必须继续关着，
-       否则两套试用会同时存在。 */
+  it('群号后面写「进群领优惠」，但试用仍不由插件发放', () => {
+    /* 2026-12-28：文案由「进群领试用」改为「进群领优惠」——码由管理员
+       在群里给，不是插件自己会发的那套 7 天试用。TRIAL_ACTIVE 必须继续
+       关着，否则两套试用会同时存在。 */
     expect(TRIAL_ACTIVE).toBe(false);
-    expect(groupButtonHtml()).toContain('进群领试用');
-    expect(overlayUnlock()).toContain('进群领试用');
+    expect(groupButtonHtml()).toContain('进群领优惠');
+    expect(overlayUnlock()).toContain('进群领优惠');
   });
 
   it('按钮挂着设置页那条复制动作，不是单独的试用分支', () => {
