@@ -15,7 +15,7 @@
  *   · 其余各家统一走 aiApiKeys[id] / modelOverrides[id] 等 per-provider 表。
  *
  * 请求解析 resolveAiConfig 是纯函数：设置 + provider id → 一组请求参数，
- * 供 AI 调用层与设置页共用；上限取「面板覆盖 > 模型官方档 > 注册表默认」。
+ * 供 AI 调用层与设置页共用；上限与思考档位统一走模型默认，不接受面板覆盖。
  * ============================================================ */
 import { resolveModelLimits } from '../core/model-limits';
 import { parseExtraHeaders } from './ai-headers';
@@ -402,15 +402,9 @@ export function resolveAiConfig(s: AiSettingsLike, providerId?: string): Resolve
   const apiKey = String(custom ? s.apiKey || '' : s.apiKeys?.[desc.id] ?? '').trim();
   const model = String(custom ? s.model || '' : s.modelOverrides?.[desc.id] || desc.model || '').trim();
 
-  // 上限：面板覆盖 > 模型官方档 / 注册表护栏 > 注册表兜底档；覆盖值受护栏封顶
+  /* 2026-12-28：设置页不再暴露「最大输出 token / 思考档位」，统一用模型默认：
+     上限取官方护栏 / 注册表默认档，思考参数不注入（由服务商默认决定）。 */
   const cap = maxOutputCapOf(desc.id, model);
-  const requested = Number(s.maxTokensOverrides?.[desc.id]);
-  const maxTokens =
-    requested > 0
-      ? cap === undefined
-        ? requested
-        : Math.min(requested, cap)
-      : cap ?? desc.defaultMaxTokens;
 
   return {
     id: desc.id,
@@ -418,8 +412,8 @@ export function resolveAiConfig(s: AiSettingsLike, providerId?: string): Resolve
     endpoint,
     apiKey,
     model,
-    maxTokens,
-    thinkingBody: thinkingBodyFor(desc.id, s.thinkingOverrides?.[desc.id]),
+    maxTokens: cap ?? desc.defaultMaxTokens,
+    thinkingBody: null,
     /* 附加头只对自定义通道生效：注册表里的 18 家端点与鉴权都清楚，
        用户在手填的地址那一档才可能需要会话头 / 网关要求的别的头。 */
     extraHeaders: custom ? parseExtraHeaders(String(s.customHeaders || '')) : {},

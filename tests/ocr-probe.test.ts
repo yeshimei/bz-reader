@@ -36,10 +36,16 @@ describe('还没填配置就直接说去哪填', () => {
     expect(r.message).toContain('地址');
   });
 
-  it('DeepSeek 没密钥', async () => {
-    const r = await ocrProbe(withOcr({ engine: 'deepseek', apiKey: '' }), async () => null);
+  it('AI 视觉没配置：指向 AI 助手', async () => {
+    const r = await ocrProbe(withOcr({ engine: 'deepseek' }), async () => null);
     expect(r.level).toBe('fail');
-    expect(r.message).toContain('密钥');
+    expect(r.message).toContain('AI 助手');
+  });
+
+  it('关掉复用、自定义三件套没填：也说去哪填', async () => {
+    const r = await ocrProbe(withOcr({ engine: 'deepseek', useAi: false, apiKey: '' }), async () => null);
+    expect(r.level).toBe('fail');
+    expect(r.message).toContain('AI 助手');
   });
 });
 

@@ -15,7 +15,10 @@ import {
   splitLinesOf,
   type SplitLineInfo,
 } from '../engine/pdf/ocr-split-sync';
+import { endpointToCharOffset } from '../engine/pdf/char-offset';
+import { encodePdfLocator } from '../engine/pdf/locator';
 import type { OcrPage } from '../engine/pdf/ocr';
+import type { SelectionInfo } from '../engine/host';
 
 export interface OcrSplitDeps {
   /** 放分屏面板的舞台（.bzs-stage），面板会插在 .bzr-pdf 后面 */
@@ -36,6 +39,11 @@ export interface OcrSplitDeps {
   onRecognize: (page: number) => void | Promise<void>;
   /** 点关闭 */
   onClose: () => void;
+  /**
+   * 选中右栏识别文字：与左侧 PDF 文字层同一条回传通道（划词工具条、
+   * 想法 / 书摘 / 划线 / AI / 双链等全功能共用 2026-12-28）。
+   */
+  onSelect?: (info: SelectionInfo | null, opts?: { release?: boolean }) => void;
 }
 
 const RENDER_RADIUS = 1;
@@ -60,6 +68,8 @@ export class OcrSplitView {
   private guardSide: 'left' | 'right' | null = null;
   private guardUntil = 0;
   private activeLine: HTMLElement | null = null;
+  private selTimer: number | null = null;
+  private ownsSelection = false;
 
   constructor(protected readonly deps: OcrSplitDeps) {
     this.root = createEl('aside', { cls: 'bzr-ocr-split' });
@@ -92,7 +102,10 @@ export class OcrSplitView {
     deps.stage.appendChild(this.root);
 
     this.root.addEventListener('click', this.onClick);
+    this.root.addEventListener('pointerup', this.onPointerUp);
+    this.root.addEventListener('keyup', this.onKeyUp);
     this.scroll.addEventListener('scroll', this.onRightScroll, { passive: true });
+    document.addEventListener('selectionchange', this.onDocumentSelectionChange);
     this.unwatch = deps.watchScroll(() => this.onLeftScroll());
 
     const anchor = deps.anchor();
@@ -106,11 +119,24 @@ export class OcrSplitView {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    if (this.selTimer !== null) {
+      window.clearTimeout(this.selTimer);
+      this.selTimer = null;
+    }
+    if (this.ownsSelection) {
+      this.ownsSelection = false;
+      const sel = document.getSelection();
+      if (sel && this.selectionInRoot(sel)) sel.removeAllRanges();
+      this.deps.onSelect?.(null);
+    }
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.unwatch?.();
     this.root.removeEventListener('click', this.onClick);
+    this.root.removeEventListener('pointerup', this.onPointerUp);
+    this.root.removeEventListener('keyup', this.onKeyUp);
     this.scroll.removeEventListener('scroll', this.onRightScroll);
+    document.removeEventListener('selectionchange', this.onDocumentSelectionChange);
     this.root.remove();
     this.activeLine = null;
   }
@@ -131,6 +157,7 @@ export class OcrSplitView {
   /** 整本识别结果被替换（开书 / 清结果）：全部回到懒加载起点 */
   refreshAll(): void {
     if (this.destroyed) return;
+    this.dropOwnedSelection();
     for (let i = 0; i < this.sections.length; i += 1) {
       const sec = this.sections[i];
       this.resetPlaceholder(sec);
@@ -170,6 +197,8 @@ export class OcrSplitView {
     if (!body) return;
     if (!force && this.rendered.has(page)) return;
     const ocr = this.deps.ocrOf(page);
+    const live = document.getSelection();
+    if (this.ownsSelection && live?.anchorNode && sec.contains(live.anchorNode)) this.dropOwnedSelection();
     this.rendered.add(page);
     sec.classList.remove('is-placeholder');
     sec.dataset.rendered = '1';
@@ -201,10 +230,12 @@ export class OcrSplitView {
     if (lines.length) {
       const frag = createFragment();
       lines.forEach((line, index) => {
-        const btn = createEl('button', { cls: 'bzr-ocr-line', text: line.text });
-        btn.type = 'button';
-        btn.dataset.lineIndex = String(index);
-        frag.appendChild(btn);
+        /* 2026-12-28：不用 <button>——这里是「可阅读的识别正文」，要能拖选、
+           带系统选区和划词工具条；点击联动改由 onClick 里的非按钮分支处理。 */
+        const lineEl = createEl('div', { cls: 'bzr-ocr-line' });
+        lineEl.dataset.lineIndex = String(index);
+        lineEl.textContent = line.text;
+        frag.appendChild(lineEl);
       });
       body.appendChild(frag);
       return;
@@ -351,43 +382,204 @@ export class OcrSplitView {
     this.activeLine?.classList.add('is-active');
   }
 
+  /* ── 划词：右栏识别文字 → 壳层文字工具条（与 PDF 文字层同一条路） ── */
+
+  /** 当前浏览器选区是否落在右栏识别正文里（壳层用来区分 PDF 文字层 / 分屏） */
+  isSelectionInside(sel: Selection | null = document.getSelection()): boolean {
+    return !!sel && !sel.isCollapsed && this.selectionInRoot(sel);
+  }
+
+  private nodeInRoot(node: Node | null): boolean {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+    return !!el && this.scroll.contains(el);
+  }
+
+  private selectionInRoot(sel: Selection): boolean {
+    return this.nodeInRoot(sel.anchorNode) && this.nodeInRoot(sel.focusNode);
+  }
+
+  private pageSectionOf(node: Node | null): HTMLElement | null {
+    if (!node) return null;
+    const el = node.nodeType === 1 ? (node as Element) : node.parentElement;
+    const sec = (el?.closest?.('.bzr-ocr-page') as HTMLElement | null) ?? null;
+    return sec && this.scroll.contains(sec) ? sec : null;
+  }
+
+  private dropOwnedSelection(): void {
+    if (!this.ownsSelection) return;
+    this.ownsSelection = false;
+    if (this.selTimer !== null) {
+      window.clearTimeout(this.selTimer);
+      this.selTimer = null;
+    }
+    this.deps.onSelect?.(null);
+  }
+
+  /**
+   * 上报右栏选区。与左侧 PDF 文字层不同：这里没有 pdf.js 的 `.textLayer`，
+   * 但每页正文的字符顺序与透明文字层严格一致（同样是 orderOcrLines 的行），
+   * 所以用同一个 endpointToCharOffset 折算成 `pdf/<页>/<起>-<止>`，
+   * 落线后左侧页面上的高亮、反链与定位照常可用。
+   */
+  private emitSelection(release = false): void {
+    if (this.destroyed) return;
+    const sel = document.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !this.selectionInRoot(sel)) {
+      this.dropOwnedSelection();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const sec = this.pageSectionOf(range.startContainer);
+    if (!sec || sec !== this.pageSectionOf(range.endContainer)) {
+      this.dropOwnedSelection();
+      return;
+    }
+    const page = clampPage(Number(sec.dataset.ocrPage || this.currentPage), this.sections.length);
+    const body = sec.querySelector<HTMLElement>('.bzr-ocr-page-body');
+    const loc = body ? splitSelectionLocator(body, range, page) : null;
+    const bounds = rectOfRange(range);
+    if (!loc || !bounds) {
+      this.dropOwnedSelection();
+      return;
+    }
+    this.ownsSelection = true;
+    this.deps.onSelect?.(
+      {
+        text: loc.text,
+        cfiRange: loc.cfiRange,
+        chapterIndex: page - 1,
+        anchor: bounds,
+        bounds,
+      },
+      { release },
+    );
+  }
+
+  private onDocumentSelectionChange = (): void => {
+    if (this.destroyed) return;
+    if (this.selTimer !== null) window.clearTimeout(this.selTimer);
+    this.selTimer = window.setTimeout(() => {
+      this.selTimer = null;
+      if (!this.destroyed) this.emitSelection(false);
+    }, 160);
+  };
+
+  private onPointerUp = (): void => {
+    /* 与 PDF 引擎同款：松手这一刻再补报一次 release（选中自动划线据此落线）。
+       移动端不用 release 逻辑，由壳层 auto-mark 自己判平台。 */
+    window.setTimeout(() => {
+      if (!this.destroyed) this.emitSelection(true);
+    }, 30);
+  };
+
+  private onKeyUp = (): void => {
+    window.setTimeout(() => {
+      if (!this.destroyed) this.emitSelection(true);
+    }, 30);
+  };
+
+  private hasLiveSelection(): boolean {
+    const sel = document.getSelection();
+    return !!sel && !sel.isCollapsed && this.selectionInRoot(sel);
+  }
+
   private onClick = (ev: MouseEvent): void => {
     const target = (ev.target as HTMLElement | null)?.closest<HTMLElement>('button');
-    if (!target) return;
-    if (target.classList.contains('bzr-ocr-split-close')) {
-      ev.preventDefault();
-      this.deps.onClose();
+    if (target) {
+      if (target.classList.contains('bzr-ocr-split-close')) {
+        ev.preventDefault();
+        this.deps.onClose();
+        return;
+      }
+      if (target.classList.contains('bzr-ocr-rec-btn')) {
+        ev.preventDefault();
+        const page = clampPage(Number(target.dataset.page || this.currentPage), this.sections.length);
+        this.recognizing.add(page);
+        this.renderPage(page, this.sections[page - 1], true);
+        Promise.resolve(this.deps.onRecognize(page))
+          .catch(() => undefined)
+          .finally(() => {
+            if (this.destroyed) return;
+            if (this.recognizing.delete(page)) this.refreshPage(page);
+          });
+      }
       return;
     }
-    if (target.classList.contains('bzr-ocr-rec-btn')) {
-      ev.preventDefault();
-      const page = clampPage(Number(target.dataset.page || this.currentPage), this.sections.length);
-      this.recognizing.add(page);
-      this.renderPage(page, this.sections[page - 1], true);
-      Promise.resolve(this.deps.onRecognize(page))
-        .catch(() => undefined)
-        .finally(() => {
-          if (this.destroyed) return;
-          if (this.recognizing.delete(page)) this.refreshPage(page);
-        });
-      return;
-    }
-    if (target.classList.contains('bzr-ocr-line')) {
-      ev.preventDefault();
-      const sec = target.closest<HTMLElement>('.bzr-ocr-page');
-      const page = clampPage(Number(sec?.dataset.ocrPage || this.currentPage), this.sections.length);
-      const idx = Number(target.dataset.lineIndex ?? -1);
-      const lines = splitLinesOf(this.deps.ocrOf(page), this.deps.rotation());
-      if (!lines.length || idx < 0 || idx >= lines.length) return;
-      const top = lineAnchorTop(lines, idx);
-      this.guardSide = 'left';
-      this.guardUntil = performance.now() + GUARD_MS;
-      this.deps.scrollTo(page, top);
-      this.currentPage = page;
-      this.updateHead();
-      this.setActiveLine(target);
-    }
+    const line = (ev.target as HTMLElement | null)?.closest<HTMLElement>('.bzr-ocr-line');
+    if (!line || !this.scroll.contains(line)) return;
+    /* 正在拖选文字时不当作「点击联动左侧」，否则选完一段会顺带跳滚动位 */
+    if (this.hasLiveSelection()) return;
+    ev.preventDefault();
+    const sec = line.closest<HTMLElement>('.bzr-ocr-page');
+    const page = clampPage(Number(sec?.dataset.ocrPage || this.currentPage), this.sections.length);
+    const idx = Number(line.dataset.lineIndex ?? -1);
+    const lines = splitLinesOf(this.deps.ocrOf(page), this.deps.rotation());
+    if (!lines.length || idx < 0 || idx >= lines.length) return;
+    const top = lineAnchorTop(lines, idx);
+    this.guardSide = 'left';
+    this.guardUntil = performance.now() + GUARD_MS;
+    this.deps.scrollTo(page, top);
+    this.currentPage = page;
+    this.updateHead();
+    this.setActiveLine(line);
   };
+}
+
+/**
+ * 把右栏正文里的 DOM 选区折算成与 PDF 透明文字层一致的定位串。
+ *
+ * 正文容器里只有「每行一个块」或「整页一段」两种结构，文字节点按文档序
+ * 拼接后与 PDF 文字层（同样由 orderOcrLines 逐行 span 拼成）的字符偏移
+ * 完全对齐；因此划词后存下来的 `pdf/<页>/<起>-<止>` 能在左侧渲染高亮、
+ * 支持反链与再次点开。
+ */
+export function splitSelectionLocator(
+  body: HTMLElement,
+  range: Range,
+  page: number,
+): { text: string; cfiRange: string; start: number; end: number } | null {
+  const start = endpointToCharOffset(body, range.startContainer, range.startOffset);
+  const end = endpointToCharOffset(body, range.endContainer, range.endOffset);
+  if (start === null || end === null || end <= start) return null;
+  let out = '';
+  let acc = 0;
+  for (const child of Array.from(body.childNodes)) {
+    const raw = child.textContent ?? '';
+    const len = raw.length;
+    const a = Math.max(start, acc);
+    const b = Math.min(end, acc + len);
+    if (b > a) {
+      if (out) out += '\n';
+      out += raw.slice(a - acc, b - acc);
+    }
+    acc += len;
+  }
+  if (!out) out = (body.textContent ?? '').slice(start, end);
+  if (!out.trim()) return null;
+  return { text: out, cfiRange: encodePdfLocator(page, start, end), start, end };
+}
+
+/** 选区外接矩形（视口坐标）；整段量不到就退回第一块 client rect */
+function rectOfRange(range: Range): { left: number; top: number; width: number; height: number } | null {
+  const b = range.getBoundingClientRect?.();
+  if (b && (b.width > 0 || b.height > 0)) {
+    return { left: b.left, top: b.top, width: b.width, height: b.height };
+  }
+  const list = typeof range.getClientRects === 'function' ? Array.from(range.getClientRects()) : [];
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const r of list) {
+    if (!r || (r.width === 0 && r.height === 0)) continue;
+    left = Math.min(left, r.left);
+    top = Math.min(top, r.top);
+    right = Math.max(right, r.right);
+    bottom = Math.max(bottom, r.bottom);
+  }
+  if (!Number.isFinite(left)) return null;
+  return { left, top, width: right - left, height: bottom - top };
 }
 
 /** 给单测 / 调用方取某页行信息（不必实例化 DOM） */

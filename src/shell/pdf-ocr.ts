@@ -15,6 +15,7 @@
 
 import type { App } from 'obsidian';
 import { recognizeViaHttp, recognizeViaVision, blobToDataUrl, bytesToBase64, mimeOf } from '../data/ai-vision';
+import { activeAiConfig, type ChatConfig } from '../data/ai';
 import { readOcr, removeOcr, withOcrPage, writeOcr, type OcrFile } from '../data/pdf-ocr';
 import type { OcrPage } from '../engine/pdf/ocr';
 import { rotateNormRect } from '../engine/pdf/locator';
@@ -328,8 +329,23 @@ export class PdfOcrRunner {
     /* 内置引擎看的是数据目录里那四个文件：每次识别前现查一次，用户刚把
        文件拷进去或刚下完，不用重开插件就能用 */
     if (engine === 'local') await refreshLocalOcrStatus(this.deps.app);
+    /* AI 视觉默认复用「AI 助手」配置（共享配置可能异步解析，这里统一取一次）；
+       关掉复用才走 pdfOcr 自己的自定义三件套。 */
+    let visionConfig: ChatConfig | null = null;
+    if (engine === 'deepseek') {
+      visionConfig =
+        settings.pdfOcr.useAi !== false
+          ? await activeAiConfig(settings)
+          : settings.pdfOcr.baseUrl && settings.pdfOcr.apiKey && settings.pdfOcr.model
+            ? {
+                baseUrl: settings.pdfOcr.baseUrl,
+                apiKey: settings.pdfOcr.apiKey,
+                model: settings.pdfOcr.model,
+              }
+            : null;
+    }
     /* 配置没齐时先给一句「去哪填」，不要把空请求发出去再让接口报 401 */
-    if (!pdfOcrReady(settings)) {
+    if ((engine !== 'deepseek' && !pdfOcrReady(settings)) || (engine === 'deepseek' && !visionConfig)) {
       const message =
         engine === 'local'
           ? t('notice.pdf.ocrLocalMissing', { dir: localOcrDir() })
@@ -362,20 +378,13 @@ export class PdfOcrRunner {
         });
         ocr = unrotateOcrPage(toOcrPage(parsed, 'http', 'http'), shot.rotation);
       } else {
-        /* 看图通道：DeepSeek 的聊天接口能按 prompt 给每行坐标（官方
+        /* AI 视觉通道：聊天接口能按 prompt 给每行坐标（官方
            `/tools/ocr` 对单页图只回整页一个框，划词做不了）。图片转
            dataURL 后进 `image_url`，与普通问答共用同一个请求层。 */
         const image = await blobToDataUrl(blob);
-        const parsed = await recognizeViaVision(
-          {
-            baseUrl: settings.pdfOcr.baseUrl,
-            apiKey: settings.pdfOcr.apiKey,
-            model: settings.pdfOcr.model,
-          },
-          image,
-          { signal, timeoutMs: 180_000 },
-        );
-        ocr = unrotateOcrPage(toOcrPage(parsed, 'deepseek', settings.pdfOcr.model), shot.rotation);
+        const wire = visionConfig!;
+        const parsed = await recognizeViaVision(wire, image, { signal, timeoutMs: 180_000 });
+        ocr = unrotateOcrPage(toOcrPage(parsed, 'deepseek', wire.model), shot.rotation);
       }
       this.file = withOcrPage(this.file, book.id, page, ocr);
       await this.persist();

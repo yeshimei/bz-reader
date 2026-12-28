@@ -35,7 +35,6 @@
  *     用户在某一个档位上看到中文。集中表用 `Record<Locale, string>` 锁八种齐。
  * ============================================================ */
 import { t, isChineseUI, LOCALES, LOCALE_NAMES, type MsgKey } from '../../i18n';
-import { Platform } from 'obsidian';
 import { ACCENT_OPTIONS, accentLabel, FONT_FAMILIES, fontLabel, FONT_SIZE_RANGE, LINE_HEIGHT_RANGE, PARAGRAPH_SPACING_RANGE, MARGIN_RANGE, TTS_CACHE_RANGE, TTS_RATE_RANGE, type ReaderPrefs } from '../../data/prefs';
 import { PDF_DARK_DIM_RANGE } from '../../data/pdf-dark';
 import { ttsEngineReady, type TtsEngine } from '../../core/tts-engine';
@@ -45,17 +44,12 @@ import {
   localOcrCached,
   localOcrDir,
   localOcrJobState,
-  umiOcrCached,
-  umiOcrJobState,
-  umiOcrPath,
 } from '../../data/local-ocr';
 import { PLACEHOLDERS, builtinTemplate, previewVars, renderExportItem } from '../../data/link-template';
 import {
   AI_PROVIDER_REGISTRY,
   DEFAULT_AI_PROVIDER,
   getProviderDescriptor,
-  resolveAiConfig,
-  thinkingLevelsOf,
 } from '../../data/ai-providers';
 import { can, entitlement, tierText } from '../../data/entitlement';
 import { currentQqGroupNumber } from '../../data/bzr-data';
@@ -757,47 +751,8 @@ export function viewSettings(v: SettingsView): string {
   } else if (localJob.phase === 'cancelled') {
     localStatus = t('settings.pdfOcrLocal.canceled');
   }
-  const localOcrBlock = `<div class="bzs-setrow" data-role="localocr-row"><label>${t(
-    'settings.pdfOcrLocal',
-  )}</label><span class="${localStatusCls}" data-role="localocr-out" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(
-    localStatus,
-  )}</span><button class="bzs-btn sm" data-act="${localAct}">${esc(localBtn)}</button></div>
-  <div class="bzs-mini bzs-ocr-path" data-role="localocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
-    localOcrDir(),
-  )}</div>`;
-
-  /* Umi-OCR 一键下载只在 Windows 桌面露出：包里是 7z 自解压 exe，别的平台跑不了 */
-  const isWinDesktop = typeof Platform !== 'undefined' && !!Platform.isWin && !Platform.isMobile;
-  const umiReady = umiOcrCached();
-  const umiJob = umiOcrJobState();
-  const umiBusy = umiJob.phase === 'downloading';
-  let umiStatus = umiReady ? t('settings.pdfOcrUmi.done') : t('settings.pdfOcrUmi.missing');
-  let umiStatusCls = umiReady ? 'bzs-mini bzs-ok' : 'bzs-mini';
-  let umiBtnHtml = '';
-  if (umiBusy) {
-    umiStatus = t('settings.pdfOcrUmi.downloading', { p: String(umiJob.percent) });
-    umiBtnHtml = `<button class="bzs-btn sm" data-act="umicancel">${t('settings.pdfOcrLocal.cancel')}</button>`;
-  } else if (umiJob.phase === 'error') {
-    umiStatus = t('settings.pdfOcrUmi.failed', { why: umiJob.message });
-    umiStatusCls = 'bzs-mini bzs-warn';
-    umiBtnHtml = `<button class="bzs-btn sm" data-act="umidownload">${t('settings.pdfOcrUmi.download')}</button>`;
-  } else if (!umiReady) {
-    umiBtnHtml = `<button class="bzs-btn sm" data-act="umidownload">${t('settings.pdfOcrUmi.download')}</button>`;
-  }
-  const umiBlock =
-    isWinDesktop && s.pdfOcr.engine === 'http'
-      ? `<div class="bzs-setrow" data-role="umiocr-row"><label>${t(
-          'settings.pdfOcrUmi',
-        )}</label><span class="${umiStatusCls}" data-role="umiocr-out" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(
-          umiStatus,
-        )}</span>${umiBtnHtml}</div>${
-          umiReady
-            ? `<div class="bzs-mini bzs-ocr-path" data-role="umiocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
-                umiOcrPath(),
-              )}</div>`
-            : ''
-        }`
-      : '';
+  /* 2026-12-28：去掉 Umi-OCR 下载与外部 OCR 自部署提示词；外部服务只保留
+     地址输入与就地测试。 */
   /* 本组三套分段控件一律带 bzs-seg-wrap，并按档数挂 pdf4 / pdf3：
      手机上设置卡片只有 ~300px，flex 平分会把四档挤成「3 个一行 + 最后一个
      被拉成整条」；桌面右列 ~340px 时 auto-fit 也只算得出 3 列，四档会变 3+1。
@@ -912,6 +867,26 @@ export function viewSettings(v: SettingsView): string {
       : s.pdfOcr.engine === 'http'
         ? t('settings.pdfOcrEngine.http')
         : t('settings.pdfOcrEngine.deepseek');
+  const ocrProbeBtn = `<button class="bzs-btn sm" data-act="ocrtest">${t('settings.pdfOcrProbe.run')}</button>`;
+  const ocrUseAi = s.pdfOcr.useAi !== false;
+  const ocrUrlRow = (key: 'pdfOcr.url' | 'pdfOcr.baseUrl', label: string, placeholder: string, value: string): string =>
+    `<div class="bzs-setrow"><label>${label}</label><input data-role="setting" data-k="${key}" placeholder="${esc(
+      placeholder,
+    )}" value="${esc(value)}" style="flex:1" spellcheck="false">${ocrProbeBtn}</div>`;
+  const ocrVisionCustom = ocrUseAi
+    ? ''
+    : ocrUrlRow('pdfOcr.baseUrl', t('settings.pdfOcrBaseUrl'), t('settings.pdfOcrBaseUrlPh'), s.pdfOcr.baseUrl) +
+      `<div class="bzs-setrow"><label>${t('settings.pdfOcrModel')}</label><input data-role="setting" data-k="pdfOcr.model" placeholder="${esc(
+        t('settings.pdfOcrModelPh'),
+      )}" value="${esc(s.pdfOcr.model)}" style="flex:1" spellcheck="false"></div>
+      <div class="bzs-setrow"><label>${t('settings.pdfOcrKey')}</label><input type="password" data-role="setting" data-k="pdfOcr.apiKey" value="${esc(
+        s.pdfOcr.apiKey,
+      )}" style="flex:1" spellcheck="false"></div>`;
+  const ocrVisionBlock = `<div class="bzs-setrow"><label>${t('settings.pdfOcrUseAi')}</label>${
+    ocrUseAi ? ocrProbeBtn : ''
+  }<button class="bzs-switch${ocrUseAi ? ' on' : ''}" data-act="ocruseai"><span class="bzs-sr-only">${t(
+    'settings.pdfOcrUseAi',
+  )}</span></button></div>${ocrVisionCustom}`;
   const ocrGrp = grp(
     'ocr',
     t('settings.grp.ocr'),
@@ -934,13 +909,26 @@ export function viewSettings(v: SettingsView): string {
             ],
           ),
           /* 显示用户点的那个，而不是「实际生效」的那个：选了外部服务却没填
-             地址就弹回 DeepSeek，点上去像没反应（2026-11-15 用户指出）。
+             地址就弹回 AI 视觉，点上去像没反应（2026-11-15 用户指出）。
              回退只留在运行期，这里如实显示选择，下面用一句提示说清。 */
           s.pdfOcr.engine,
           'setocr',
           ocrEngineChoices(mobile).length >= 3 ? 'bzs-seg bzs-seg-wrap bzs-seg-pdf3' : 'bzs-seg',
         )}</div>
-      ${s.pdfOcr.engine === 'local' ? localOcrBlock : ''}
+      ${
+        s.pdfOcr.engine === 'local'
+          ? `<div class="bzs-setrow" data-role="localocr-row"><label>${t(
+              'settings.pdfOcrLocal',
+            )}</label><span class="${localStatusCls}" data-role="localocr-out" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(
+              localStatus,
+            )}</span><button class="bzs-btn sm" data-act="${localAct}">${esc(
+              localBtn,
+            )}</button>${ocrProbeBtn}</div>
+      <div class="bzs-mini bzs-ocr-path" data-role="localocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
+        localOcrDir(),
+      )}</div>`
+          : ''
+      }
       ${
         /* 回退不是装饰而是实时状态：只留一行小字，别占一整行设置。 */
         s.pdfOcr.engine === 'http' && !s.pdfOcr.url.trim()
@@ -949,29 +937,12 @@ export function viewSettings(v: SettingsView): string {
       }
       ${
         s.pdfOcr.engine === 'http'
-          ? `<div class="bzs-setrow"><label>${t('settings.pdfOcrUrl')}</label><input data-role="setting" data-k="pdfOcr.url" placeholder="http://127.0.0.1:1224/api/ocr" value="${esc(
-              s.pdfOcr.url,
-            )}" style="flex:1" spellcheck="false"></div>
-      ${umiBlock}
-      <div class="bzs-setrow"><label>${t('settings.pdfOcrDeploy')}</label>
-        <button class="bzs-btn sm" data-act="ocrcopyprompt">${t('settings.pdfOcrDeploy.copy')}</button>
-      </div>`
+          ? ocrUrlRow('pdfOcr.url', t('settings.pdfOcrUrl'), t('settings.pdfOcrUrlPh'), s.pdfOcr.url)
           : s.pdfOcr.engine === 'local'
             ? ''
-            : `<div class="bzs-setrow"><label>${t('settings.pdfOcrBaseUrl')}</label><input data-role="setting" data-k="pdfOcr.baseUrl" placeholder="https://api.deepseek.com" value="${esc(
-              s.pdfOcr.baseUrl,
-            )}" style="flex:1" spellcheck="false"></div>
-      <div class="bzs-setrow"><label>${t('settings.pdfOcrModel')}</label><input data-role="setting" data-k="pdfOcr.model" placeholder="deepseek-flash" value="${esc(
-              s.pdfOcr.model,
-            )}" style="flex:1" spellcheck="false"></div>
-      <div class="bzs-setrow"><label>${t('settings.pdfOcrKey')}</label><input type="password" data-role="setting" data-k="pdfOcr.apiKey" value="${esc(
-              s.pdfOcr.apiKey,
-            )}" style="flex:1" spellcheck="false"></div>`
+            : ocrVisionBlock
       }
-      <div class="bzs-setrow"><label>${t('settings.pdfOcrProbe')}</label>
-        <button class="bzs-btn sm" data-act="ocrtest">${t('settings.pdfOcrProbe.run')}</button>
-        <span class="bzs-mini" data-role="ocrprobe-out" style="margin-left:8px"></span>
-      </div>`,
+      <div class="bzs-mini" data-role="ocrprobe-out"></div>`,
     ),
     { cls: 'bzs-setgrp-pdf', summary: ocrEngineText },
   );
@@ -1263,14 +1234,11 @@ export function viewSettings(v: SettingsView): string {
   const kbLinked = !!v.bz?.model;
   const pid = s.ai.provider || DEFAULT_AI_PROVIDER;
   const desc = getProviderDescriptor(pid);
-  const eff = resolveAiConfig(s.ai);
   const custom = pid === 'custom';
   const keyK = custom ? 'ai.apiKey' : `ai.apiKeys.${pid}`;
   const modelK = custom ? 'ai.model' : `ai.modelOverrides.${pid}`;
   const keyValue = custom ? s.ai.apiKey : s.ai.apiKeys?.[pid] || '';
   const modelValue = custom ? s.ai.model : s.ai.modelOverrides?.[pid] || '';
-  const levels = thinkingLevelsOf(pid);
-  const thinkingValue = s.ai.thinkingOverrides?.[pid] || 'auto';
   const aiGrp = grp(
     'ai',
     t('settings.grp.ai'),
@@ -1315,24 +1283,7 @@ export function viewSettings(v: SettingsView): string {
           <input data-role="setting" data-k="${modelK}" placeholder="${esc(
             desc.model || t('settings.ai.model.ph'),
           )}" value="${esc(modelValue)}" style="flex:1"${aiReadonly}>
-          <button class="bzs-btn sm" data-act="aifetchmodels"${aiDisabled}>${t('settings.ai.fetchModels')}</button></div>
-        <div class="bzs-setrow"><label>${t('settings.ai.maxTokens')}</label>
-          <input type="number" min="0" data-role="setting" data-k="ai.maxTokensOverrides.${pid}" placeholder="${String(
-            eff.maxTokens,
-          )}" value="${esc(String(s.ai.maxTokensOverrides?.[pid] ?? ''))}" style="flex:1"${aiReadonly}></div>
-        ${
-          levels.length
-            ? `<div class="bzs-setrow"><label>${t('settings.ai.thinking')}</label>
-                 <select data-role="setting" data-k="ai.thinkingOverrides.${pid}" style="flex:1"${aiDisabled}>
-                   ${levels
-                     .map(
-                       (l) =>
-                         `<option value="${l.value}"${l.value === thinkingValue ? ' selected' : ''}>${esc(t(l.labelKey))}</option>`,
-                     )
-                     .join('')}
-                 </select></div>`
-            : ''
-        }`,
+          <button class="bzs-btn sm" data-act="aifetchmodels"${aiDisabled}>${t('settings.ai.fetchModels')}</button></div>`,
       ) +
       /* 共享 AI 配置（2026-11-19）：两个插件共用一套密钥，用户只在一边填过时
          不该逼他在另一边再抄一遍。借来的配置只活在内存里，不写回本插件。 */
@@ -1343,11 +1294,7 @@ export function viewSettings(v: SettingsView): string {
       ) +
       sub(
         t('settings.sub.aiChat'),
-        `${toggle('aiSpoiler', s.aiSpoiler === true, t('settings.ai.spoiler'))}
-         <div class="bzs-setrow"><label>${t('settings.sub.aiChat')}</label>
-           <span class="bzs-mini" style="flex:1" data-role="aiprobe-chat"></span>
-           <button class="bzs-btn sm" data-act="aiprobe">${t('settings.aiProbe.run')}</button>
-         </div>`,
+        toggle('aiSpoiler', s.aiSpoiler === true, t('settings.ai.spoiler')),
       ),
     {
       tut: tutBtn('aichattut', 'settings.bz.tut'),

@@ -20,6 +20,7 @@ import {
   recognizeViaHttp,
   recognizeViaVision,
 } from '../data/ai-vision';
+import { activeAiConfig, type ChatConfig } from '../data/ai';
 import { localOcrDir, refreshLocalOcrStatus } from '../data/local-ocr';
 import { pdfOcrEngineOf, pdfOcrReady, type ReaderSettings } from '../data/settings';
 import type { ParsedOcr } from '../engine/pdf/ocr';
@@ -100,15 +101,26 @@ export async function ocrProbe(
   const chosen = settings.pdfOcr.engine;
   const url = String(settings.pdfOcr.url ?? '').trim();
   if (chosen === 'http' && !url) return { level: 'fail', message: t('notice.pdf.ocrNoUrl') };
+  const engine = pdfOcrEngineOf(settings);
   if (chosen === 'local') await refreshLocalOcrStatus(app);
-  if (!pdfOcrReady(settings)) {
-    return {
-      level: 'fail',
-      message:
-        chosen === 'local'
-          ? t('notice.pdf.ocrLocalMissing', { dir: localOcrDir() })
-          : t('notice.pdf.ocrNoKey'),
-    };
+  let visionConfig: ChatConfig | null = null;
+  if (engine === 'deepseek') {
+    visionConfig =
+      settings.pdfOcr.useAi !== false
+        ? await activeAiConfig(settings)
+        : settings.pdfOcr.baseUrl && settings.pdfOcr.apiKey && settings.pdfOcr.model
+          ? {
+              baseUrl: settings.pdfOcr.baseUrl,
+              apiKey: settings.pdfOcr.apiKey,
+              model: settings.pdfOcr.model,
+            }
+          : null;
+  }
+  if (chosen === 'local' && !pdfOcrReady(settings)) {
+    return { level: 'fail', message: t('notice.pdf.ocrLocalMissing', { dir: localOcrDir() }) };
+  }
+  if (engine === 'deepseek' && !visionConfig) {
+    return { level: 'fail', message: t('notice.pdf.ocrNoKey') };
   }
 
   let image: OcrProbeShot | null = null;
@@ -119,7 +131,6 @@ export async function ocrProbe(
   }
   if (!image) return { level: 'fail', message: t('notice.pdf.ocrNoImage') };
 
-  const engine = pdfOcrEngineOf(settings);
   try {
     const parsed =
       engine === 'local'
@@ -133,11 +144,7 @@ export async function ocrProbe(
               height: image.height,
             })
           : await recognizeViaVision(
-              {
-                baseUrl: settings.pdfOcr.baseUrl,
-                apiKey: settings.pdfOcr.apiKey,
-                model: settings.pdfOcr.model,
-              },
+              visionConfig!,
               dataUrlOf(image.base64, image.mime),
               { timeoutMs: 60_000 },
             );

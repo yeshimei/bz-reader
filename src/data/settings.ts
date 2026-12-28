@@ -78,17 +78,22 @@ export type PdfOcrEngine = 'deepseek' | 'http' | 'local';
  * 和 `ttsOnline` 一样从 AI 组独立出来：识别按页计费、走的是 OCR 专用接口，
  * 与「AI 问答」未必同一个账号或代理。地址默认 DeepSeek 官方，密钥单独填；
  * 老用户升级时由 normalizeSettings 从 AI 组搬一份，之后两边互不影响。
+ *
+ * 2026-12-28：AI 视觉默认复用「AI 助手」配置（useAi 默认开，少填一套）；
+ * 关掉开关才走下面这三件套自定义地址 / 密钥 / 模型。
  */
 export interface PdfOcrSettings {
-  /** `deepseek` = DeepSeek 看图（行级坐标）；`http` = 自建 OCR 服务 */
+  /** `deepseek` = AI 视觉（行级坐标）；`http` = 外部 OCR 服务；`local` = 内置离线 */
   engine: PdfOcrEngine;
-  /** DeepSeek 看图的接口根地址（默认官方；拼 `/chat/completions`） */
+  /** AI 视觉直接使用「AI 助手」的配置（默认开；关掉才用下面的 baseUrl / apiKey / model） */
+  useAi: boolean;
+  /** AI 视觉自定义时的接口根地址（默认官方；拼 `/chat/completions`） */
   baseUrl: string;
-  /** DeepSeek 看图的密钥（独立于 AI 组，运行期不借用 ai.apiKey） */
+  /** AI 视觉自定义时的密钥 */
   apiKey: string;
-  /** 看图模型名（默认 deepseek-flash，必须是能读图片的多模态模型） */
+  /** AI 视觉自定义时的模型名（必须是能读图片的多模态模型） */
   model: string;
-  /** 自建服务的地址（`http://127.0.0.1:1224/api/ocr` 这种） */
+  /** 外部 OCR 服务的地址 */
   url: string;
 }
 
@@ -381,6 +386,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   },
   pdfOcr: {
     engine: 'deepseek',
+    useAi: true,
     baseUrl: 'https://api.deepseek.com',
     apiKey: '',
     model: 'deepseek-flash',
@@ -599,6 +605,7 @@ function normalizePdfOcr(raw: unknown, ai: AiSettings, legacy: Record<string, un
     const oldUrl = cleanUrl(str(legacy.pdfOcrUrl));
     return {
       engine: oldHttp && oldUrl ? 'http' : 'deepseek',
+      useAi: true,
       baseUrl: DEFAULT_SETTINGS.pdfOcr.baseUrl,
       apiKey: ai.apiKey,
       /* 模型跟着 AI 组抄一份：那边本来就是能看图的 deepseek-flash 时最省事；
@@ -610,6 +617,8 @@ function normalizePdfOcr(raw: unknown, ai: AiSettings, legacy: Record<string, un
   const o = raw as Record<string, unknown>;
   return {
     engine: o.engine === 'http' ? 'http' : o.engine === 'local' ? 'local' : 'deepseek',
+    /* 缺字段（旧版本没有它）= 开：AI 视觉默认复用 AI 助手配置 */
+    useAi: o.useAi !== false,
     /* 清空等于「用默认官方地址」：留空串会让接口拼出一个没有主机的地址 */
     baseUrl: cleanUrl(str(o.baseUrl)) || DEFAULT_SETTINGS.pdfOcr.baseUrl,
     apiKey: str(o.apiKey).trim(),
@@ -702,11 +711,12 @@ export function ocrEngineChoices(mobile: boolean): PdfOcrEngine[] {
   return mobile ? ['local', 'deepseek'] : ['local', 'http', 'deepseek'];
 }
 
-/** 识别通道配好了没有：DeepSeek 要地址 + 密钥 + 模型，自建服务要地址，内置要文件就绪 */
+/** 识别通道配好了没有：AI 视觉看 AI 助手配置（关掉复用开关才看自定义三件套），外部服务要地址，内置要文件就绪 */
 export function pdfOcrReady(s: ReaderSettings): boolean {
   const engine = pdfOcrEngineOf(s);
   if (engine === 'local') return localOcrReady();
   if (engine === 'http') return true;
+  if (s.pdfOcr.useAi !== false) return aiReady(s);
   return !!s.pdfOcr.baseUrl && !!s.pdfOcr.apiKey && !!s.pdfOcr.model;
 }
 

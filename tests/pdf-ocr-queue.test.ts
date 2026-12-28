@@ -18,8 +18,9 @@ import { FakeAdapter } from './helpers/fake-adapter';
 function settings(): ReaderSettings {
   return {
     ...DEFAULT_SETTINGS,
-    /* 识别默认走 DeepSeek 看图（独立配置，不借 AI 组） */
-    pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, apiKey: 'sk-ocr', model: 'deepseek-flash' },
+    /* 识别走 DeepSeek 视觉（独立配置，不借 AI 组）；2026-12-28 起默认复用
+       AI 助手配置，本组测试钉的是「独立配置」这条路，所以显式关掉复用 */
+    pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, useAi: false, apiKey: 'sk-ocr', model: 'deepseek-flash' },
   };
 }
 

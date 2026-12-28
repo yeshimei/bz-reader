@@ -2,8 +2,8 @@
  * 设置页 · AI 服务商注册表（tests/settings-ai-providers.test.ts）
  *
  * 从 bz 主仓移植的整套设置：服务商下拉 / 自定义地址与协议 / 每家密钥行 +
- * 测试连接 / 模型名 + 获取模型名 / 最大输出 token / 思考档位。
- * 这里只钉渲染契约（结构、显隐、data-* 钩子），动作在 ai-settings-actions 测。
+ * 测试连接 / 模型名 + 获取模型名。最大输出 token 与思考档位不再出现在面板里
+ * （2026-12-28 起都走默认）。这里只钉渲染契约（结构、显隐、data-* 钩子）。
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -77,12 +77,12 @@ describe('服务商接入区', () => {
 });
 
 describe('模型配置区', () => {
-  it('模型名 + 获取模型名按钮 + 最大输出 token 都在', () => {
+  it('模型名 + 获取模型名按钮在；最大输出 token 行已移除', () => {
     const out = html(aiOf({ provider: 'openai', maxTokensOverrides: { openai: 4096 } }));
     expect(out).toContain('data-k="ai.modelOverrides.openai"');
     expect(out).toContain('data-act="aifetchmodels"');
-    expect(out).toContain('data-k="ai.maxTokensOverrides.openai"');
-    expect(out).toContain('4096');
+    expect(out).not.toContain('ai.maxTokensOverrides');
+    expect(out).not.toContain('4096');
   });
 
   it('custom 的模型名 / 上限覆盖走旧三件套槽位', () => {
@@ -91,12 +91,12 @@ describe('模型配置区', () => {
     expect(out).not.toContain('data-k="ai.modelOverrides.custom"');
   });
 
-  it('思考档位只列该家有的档：deepseek 有、自定义没有', () => {
+  it('思考档位行已移除：不论哪家都不渲染 thinkingOverrides，旧值也不进面板', () => {
     const withThinking = html(aiOf({ provider: 'deepseek', thinkingOverrides: { deepseek: 'low' } }));
-    expect(withThinking).toContain('data-k="ai.thinkingOverrides.deepseek"');
-    expect(withThinking).toContain('value="low" selected');
+    expect(withThinking).not.toContain('ai.thinkingOverrides');
+    expect(withThinking).not.toContain('value="low" selected');
 
     const custom = html(aiOf({ provider: 'custom', baseUrl: 'https://x/v1', apiKey: 'sk-x' }));
-    expect(custom).not.toContain('data-k="ai.thinkingOverrides.custom"');
+    expect(custom).not.toContain('ai.thinkingOverrides');
   });
 });

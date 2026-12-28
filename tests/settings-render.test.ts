@@ -47,28 +47,45 @@ describe('扫描页识别', () => {
     expect(out).not.toContain('class="on" data-act="setocr" data-k="pdfOcrEngine" data-v="deepseek"');
   });
 
-  it('外部服务这一档带「自部署」的复制提示词按钮', () => {
+  it('外部服务这一档：去掉自部署提示词与 Umi-OCR 下载，地址后紧跟测试按钮', () => {
     const out = html(false, {
       ...DEFAULT_SETTINGS,
       pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'http', url: '' },
     });
-    expect(out).toContain('data-act="ocrcopyprompt"');
+    expect(out).toContain('data-k="pdfOcr.url"');
+    expect(out).toMatch(/data-k="pdfOcr\.url"[^>]*><button class="bzs-btn sm" data-act="ocrtest">/);
+    expect(out).toContain('placeholder="填写 OCR 服务地址"');
+    expect(out).not.toContain('127.0.0.1');
+    expect(out).not.toContain('data-act="ocrcopyprompt"');
+    expect(out).not.toContain('data-act="umidownload"');
+    expect(out).not.toContain('data-role="umiocr-row"');
   });
 
-  it('「自部署」只在外部 OCR 服务那一档出现，官方 OCR 时别摆一条没用的复制', () => {
+  it('AI 视觉默认复用 AI 助手配置：单开关打开，不露自定义三件套，测试按钮在开关行', () => {
     const out = html(false, { ...DEFAULT_SETTINGS, pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'deepseek' } });
+    expect(out).toContain('data-act="ocruseai"');
+    expect(out).toMatch(/class="bzs-switch on" data-act="ocruseai"/);
+    expect(out).toContain('data-act="ocrtest"');
+    expect(out).not.toContain('data-k="pdfOcr.baseUrl"');
+    expect(out).not.toContain('data-k="pdfOcr.model"');
+    expect(out).not.toContain('data-k="pdfOcr.apiKey"');
     expect(out).not.toContain('data-act="ocrcopyprompt"');
   });
 
-  it('官方 OCR 有自己的地址与密钥两个输入框，不借用 AI 组', () => {
+  it('关掉复用才展开自定义：服务地址后带测试按钮，三件套 placeholder 不写具体地址', () => {
     const out = html(false, {
       ...DEFAULT_SETTINGS,
-      ai: { ...DEFAULT_SETTINGS.ai, apiKey: 'sk-ai' },
-      pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'deepseek', apiKey: 'sk-ocr' },
+      pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'deepseek', useAi: false, apiKey: 'sk-ocr' },
     });
-    expect(out).toContain('data-k="pdfOcr.baseUrl"');
+    expect(out).toContain('data-act="ocruseai"');
+    expect(out).not.toContain('class="bzs-switch on" data-act="ocruseai"');
+    expect(out).toMatch(/data-k="pdfOcr\.baseUrl"[^>]*><button class="bzs-btn sm" data-act="ocrtest">/);
     expect(out).toContain('data-k="pdfOcr.model"');
     expect(out).toContain('data-k="pdfOcr.apiKey"');
+    expect(out).toContain('placeholder="填写服务地址"');
+    expect(out).toContain('placeholder="填写模型名"');
+    expect(out).not.toContain('placeholder="https://api.deepseek.com"');
+    expect(out).not.toContain('placeholder="deepseek-flash"');
     expect(out).toContain('sk-ocr');
   });
 });
@@ -154,16 +171,17 @@ describe('设置页渲染', () => {
     expect(out).not.toContain('触摸、选区、翻页与跳转');
   });
 
-  /* 2026-11-17：原来问答、检索各留一行结果，检索那行只会在没装 bz 时
-     报一句「建不了索引」——用户看不懂也帮不上忙，整行删掉，探测只留问答。 */
-  it('高级版：AI 组有连接测试按钮，只报问答一行结果', () => {
+  /* 2026-12-28：AI 组去掉问答探测行（结果行与测试按钮一起撤掉），
+     只留共享配置里的「只答到当前章节」开关。 */
+  it('高级版：AI 组不再有问答探测行，连接测试与获取模型名还在', () => {
     entState.unlocked = true;
     try {
       const out = html();
-      expect(out).toContain('data-act="aiprobe"');
-      expect(out).toContain('data-role="aiprobe-chat"');
+      expect(out).toContain('data-act="aiprovtest"');
+      expect(out).toContain('data-act="aifetchmodels"');
+      expect(out).not.toContain('data-act="aiprobe"');
+      expect(out).not.toContain('data-role="aiprobe-chat"');
       expect(out).not.toContain('data-role="aiprobe-embed"');
-      expect(out).not.toContain('<label>检索</label>');
     } finally {
       entState.unlocked = false;
     }
@@ -189,7 +207,7 @@ describe('设置页渲染', () => {
     expect(out).not.toMatch(/class="bzs-setgrp is-locked"[^>]*data-act="unlock" data-mode="ai"/);
     expect(out).not.toMatch(/data-k="ai\.provider"[^>]*disabled/);
     expect(out).not.toMatch(/data-k="ai\.apiKeys\.deepseek"[^>]*readonly/);
-    expect(out).toContain('data-act="aiprobe"');
+    expect(out).toContain('data-act="aiprovtest"');
   });
 
   it('placeholder 说人话：自定义地址、模型名、密钥都有', () => {
@@ -284,8 +302,9 @@ describe('设置页渲染', () => {
        两块上——扫描页识别不在付费门里，整卡上锁会把它一起关掉。 */
     expect((out.match(/class="bzs-sub is-locked"[^>]*data-act="unlock" data-mode="pdf"/g) ?? []).length).toBe(2);
     expect(out).not.toMatch(/class="bzs-setgrp[^"]*is-locked"[^>]*data-mode="pdf"/);
-    /* 扫描页识别的输入框照旧可用（基础版也能认扫描页） */
-    expect(out).toMatch(/data-k="pdfOcr\.apiKey"/);
+    /* 扫描页识别的开关照旧可用（基础版也能认扫描页，默认复用 AI 助手配置） */
+    expect(out).toContain('data-act="ocruseai"');
+    expect(out).toContain('data-act="ocrtest"');
     entState.unlocked = false;
   });
 
@@ -422,18 +441,18 @@ describe('设置页渲染', () => {
  * AI 组（2026-11-19 从 bz 主仓移植服务商注册表）。
  *
  * 这里钉三件事：服务商下拉 + 当前家密钥 / 测试连接 + 模型配置（含获取
- * 模型名 / 最大输出 / 思考档位）都按当前服务商渲染；各家的覆盖值取自
- * 对应槽位，不串行。
+ * 模型名）都按当前服务商渲染；最大输出 token 与思考档位不再出现在面板里，
+ * 都走默认（2026-12-28）。
  */
 describe('AI 组：服务商注册表', () => {
-  it('服务商下拉 + 当前家密钥 + 测试连接 + 获取模型名 + token + 思考档位', () => {
+  it('服务商下拉 + 当前家密钥 + 测试连接 + 获取模型名；没有 token 与思考档位', () => {
     const out = html();
     expect(out).toContain('data-k="ai.provider"');
     expect(out).toContain('data-k="ai.apiKeys.deepseek"');
     expect(out).toContain('data-act="aiprovtest"');
     expect(out).toContain('data-act="aifetchmodels"');
-    expect(out).toContain('data-k="ai.maxTokensOverrides.deepseek"');
-    expect(out).toContain('data-k="ai.thinkingOverrides.deepseek"');
+    expect(out).not.toContain('ai.maxTokensOverrides');
+    expect(out).not.toContain('ai.thinkingOverrides');
     expect(out).not.toContain('data-k="ai.key"');
   });
 
@@ -442,7 +461,7 @@ describe('AI 组：服务商注册表', () => {
     expect(out.indexOf('data-k="ai.provider"')).toBeLessThan(out.indexOf('data-act="aifetchmodels"'));
   });
 
-  it('密钥与覆盖值来自设置里对应家的槽位', () => {
+  it('密钥与模型覆盖值照旧按家读取，旧的 token 覆盖值不再进面板', () => {
     const out = html(false, {
       ...DEFAULT_SETTINGS,
       ai: {
@@ -451,11 +470,14 @@ describe('AI 组：服务商注册表', () => {
         apiKeys: { openai: 'sk-1' },
         modelOverrides: { openai: 'chat-x' },
         maxTokensOverrides: { openai: 4096 },
+        thinkingOverrides: { openai: 'low' },
       },
     });
     expect(out).toContain('value="sk-1"');
     expect(out).toContain('value="chat-x"');
-    expect(out).toContain('value="4096"');
+    expect(out).not.toContain('value="4096"');
+    expect(out).not.toContain('ai.maxTokensOverrides');
+    expect(out).not.toContain('ai.thinkingOverrides');
   });
 });
 
@@ -1107,12 +1129,13 @@ describe('设置页 · 2026-11-17 重排', () => {
     expect(subs('授权'), '授权').toBe(0);
   });
 
-  it('扫描页识别单独成组、排在 PDF 后面：识别方式与密钥都在这一组里', () => {
+  it('扫描页识别单独成组、排在 PDF 后面：识别方式、AI 视觉开关与测试都在这一组里', () => {
     const src = out();
     const ocr = groupOf(src, '扫描页识别');
-    for (const k of ['pdfOcrEngine', 'pdfOcr.apiKey', 'pdfOcrProbe']) {
-      expect(ocr, k).toContain(k === 'pdfOcrProbe' ? 'data-act="ocrtest"' : `data-k="${k}"`);
-    }
+    expect(ocr).toContain('data-k="pdfOcrEngine"');
+    expect(ocr).toContain('data-act="ocruseai"');
+    expect(ocr).toContain('data-act="ocrtest"');
+    expect(ocr).not.toContain('data-act="ocrcopyprompt"');
     expect(groupOf(src, 'PDF')).not.toContain('pdfOcrEngine');
     expect(src.indexOf('>扫描页识别</h3>')).toBeGreaterThan(src.indexOf('>PDF</h3>'));
   });
@@ -1142,10 +1165,16 @@ describe('设置页 · 2026-11-17 重排', () => {
     }
   });
 
-  it('OCR 密钥改名为「密钥」', () => {
+  it('AI 视觉默认复用 AI 助手配置，不再露 OCR 独立密钥；关掉复用才出现「密钥」', () => {
     const src = out();
     expect(src).not.toContain('OCR 密钥');
-    expect(src).toContain('data-k="pdfOcr.apiKey"');
+    expect(src).not.toContain('data-k="pdfOcr.apiKey"');
+    const custom = html(false, {
+      ...DEFAULT_SETTINGS,
+      pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, useAi: false },
+    });
+    expect(custom).toContain('data-k="pdfOcr.apiKey"');
+    expect(custom).not.toContain('OCR 密钥');
   });
 
   it('OCR 回退提示还在，只是一行小字', () => {

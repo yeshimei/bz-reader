@@ -240,7 +240,7 @@ describe('设置页分组重排', () => {
     expect(ocr).toContain('data-act="ocrtest"');
     expect(ocr).not.toContain('data-act="unlock"');
     expect(ocr).not.toContain('data-act="pdftut"');
-    expect(ocr).toContain('bzs-foldsum">DeepSeek 看图</span>');
+    expect(ocr).toContain('bzs-foldsum">AI 视觉</span>');
     expect(out.indexOf('id="bz-set-ocr"')).toBeGreaterThan(out.indexOf('id="bz-set-pdf"'));
     expect(out.indexOf('id="bz-set-manga"')).toBeGreaterThan(out.indexOf('id="bz-set-ocr"'));
   });

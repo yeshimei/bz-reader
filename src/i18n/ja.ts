@@ -2335,4 +2335,8 @@ export const JA: Record<MsgKey, string> = {
   'settings.grp.ocr': '[TODO] settings.grp.ocr',
   'settings.fold.ctlSummary': '[TODO] settings.fold.ctlSummary {n} {k}',
   'settings.fold.ctlIcons': '[TODO] settings.fold.ctlIcons {n}',
+  'settings.pdfOcrUseAi': '[TODO] settings.pdfOcrUseAi',
+  'settings.pdfOcrBaseUrlPh': '[TODO] settings.pdfOcrBaseUrlPh',
+  'settings.pdfOcrModelPh': '[TODO] settings.pdfOcrModelPh',
+  'settings.pdfOcrUrlPh': '[TODO] settings.pdfOcrUrlPh',
 };

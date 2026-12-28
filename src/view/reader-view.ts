@@ -1140,7 +1140,50 @@ export class ReaderView extends ItemView {
       rotation: () => this.host.pdfUi?.rotation() ?? 0,
       onRecognize: (page) => this.recognizePage(page),
       onClose: () => this.closeOcrSplit(),
+      onSelect: (info, opts) => this.handleHostSelect(info, opts),
     });
+  }
+
+  /**
+   * 正文选区统一入口（PDF 文字层 / EPUB iframe / BASE / OCR 识别分屏右栏）。
+   * 抽成方法是为了让 OCR 分屏右栏的划词与左侧 PDF 文字层共用同一套工具条、
+   * 自动划线、想法 / 书摘 / 双链 / 复习动作（2026-12-28）。
+   */
+  private handleHostSelect(info: SelectionInfo | null, selOpts?: { release?: boolean }): void {
+    if (!info) {
+      /* 选区落在 OCR 分屏右栏时，PDF 引擎会把它判成「不是文字层选区」而上报
+         null；这里忽略，等右栏自己的 onSelect 报上真实选区，免得条子刚出就被收 */
+      if (this.ocrSplit?.isSelectionInside()) return;
+      /* 刚落线造成的那一次「选区塌掉」不算用户离开：条子要留着，
+         不然用户刚看到线、条子 320ms 就没了（2026-11-29 自动划线） */
+      if (Date.now() - this.autoMarkedAt < 900) {
+        this.autoMarkedAt = 0;
+        return;
+      }
+      // 选区塌了只收色点条；正在写想法时不受影响（弹层在 body 上）
+      this.scheduleSelbarHide();
+      return;
+    }
+    this.selection = info;
+    this.selectionAt = Date.now();
+    this.setSel(info);
+    /* 开始新的划词 = 离开上一段交互：浮层（工具条 / 脚注）收掉，
+       再把划词条贴到新选区下方。写想法不收——选一段原文再粘进想法
+       是常见操作，收掉就等于把正在写的内容丢了。 */
+    /* 定住的那张卡例外（2026-11-16）：它是「钉在屏幕上」的，重新选一段
+       字不该把它顶掉——读的时候本来就会一路选着看。 */
+    const ov = getShellState().overlay;
+    if (!ov?.pinned && dismissesOnSelect(ov?.kind)) closeOverlay();
+    /* 选中不立刻落笔：移动端要留着系统选区与两端手柄，让用户先把范围
+       调准，再点颜色。以前「选中即划」会在长按结束的瞬间落一条，
+       想改范围就只能撤销重来。 */
+    this.showSelbar(info);
+    /* 选中自动划线（桌面端，设置里默认关）：鼠标松手那一刻就落线，
+       工具条同时切成「已划线」，色点可以直接改色 */
+    if (selOpts?.release) this.autoMarkOnRelease(info);
+    /* PDF 划词自动复制链接（设置里默认关）：拖动选区时 selectionchange
+       会连发很多次，等手停下来再写剪贴板，否则一路都是中间态 */
+    if (this.host.isPdf && shellPrefs().pdfAutoLink) this.schedulePdfLinkCopy(info);
   }
 
   /** 关分屏对照：撤掉右侧文字面板与舞台分栏类（换书 / 关书也会调） */
@@ -5423,6 +5466,10 @@ export class ReaderView extends ItemView {
    * 这正是要的；这里先把条子自己收了，避免那 320ms 的延迟里还挂着。
    */
   clearSelection(): void {
+    /* OCR 分屏右栏的选区在主文档里，不走正文 iframe；先把它收掉，
+       否则划词条动作点完（落袋 / 复制）后选区还挂在右栏文字上 */
+    const live = document.getSelection();
+    if (this.ocrSplit && live && this.ocrSplit.isSelectionInside(live)) live.removeAllRanges();
     this.host.clearSelection();
     this.hideSelbar();
   }
@@ -5897,39 +5944,7 @@ export class ReaderView extends ItemView {
         /* 正文 iframe 里的键盘转出来（P2-04）。不接的话，点过正文之后
            方向键、空格、Escape 全部失灵，只能先点头栏把焦点抢回来。 */
         onKeyDown: (ev) => this.handleKey(ev),
-        onSelect: (info, selOpts) => {
-          if (!info) {
-            /* 刚落线造成的那一次「选区塌掉」不算用户离开：条子要留着，
-               不然用户刚看到线、条子 320ms 就没了（2026-11-29 自动划线） */
-            if (Date.now() - this.autoMarkedAt < 900) {
-              this.autoMarkedAt = 0;
-              return;
-            }
-            // 选区塌了只收色点条；正在写想法时不受影响（弹层在 body 上）
-            this.scheduleSelbarHide();
-            return;
-          }
-          this.selection = info;
-          this.selectionAt = Date.now();
-          this.setSel(info);
-          /* 开始新的划词 = 离开上一段交互：浮层（工具条 / 脚注）收掉，
-             再把划词条贴到新选区下方。写想法不收——选一段原文再粘进想法
-             是常见操作，收掉就等于把正在写的内容丢了。 */
-          /* 定住的那张卡例外（2026-11-16）：它是「钉在屏幕上」的，重新选一段
-             字不该把它顶掉——读的时候本来就会一路选着看。 */
-          const ov = getShellState().overlay;
-          if (!ov?.pinned && dismissesOnSelect(ov?.kind)) closeOverlay();
-          /* 选中不立刻落笔：移动端要留着系统选区与两端手柄，让用户先把范围
-             调准，再点颜色。以前「选中即划」会在长按结束的瞬间落一条，
-             想改范围就只能撤销重来。 */
-          this.showSelbar(info);
-          /* 选中自动划线（桌面端，设置里默认关）：鼠标松手那一刻就落线，
-             工具条同时切成「已划线」，色点可以直接改色 */
-          if (selOpts?.release) this.autoMarkOnRelease(info);
-          /* PDF 划词自动复制链接（设置里默认关）：拖动选区时 selectionchange
-             会连发很多次，等手停下来再写剪贴板，否则一路都是中间态 */
-          if (this.host.isPdf && shellPrefs().pdfAutoLink) this.schedulePdfLinkCopy(info);
-        },
+        onSelect: (info, selOpts) => this.handleHostSelect(info, selOpts),
         onAnnotTap: (info) => this.openHighlight(info),
         onNativeHighlights: (entries) => this.handleNativeHighlights(entries),
         onNativeHighlightTap: (info) => this.handleNativeHighlightTap(info),

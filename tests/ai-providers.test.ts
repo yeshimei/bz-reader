@@ -146,23 +146,20 @@ describe('请求参数解析 resolveAiConfig', () => {
     expect(c.maxTokens).toBe(16384);
   });
 
-  it('无官方上限的通道尊重面板设置值', () => {
+  it('忽略旧面板的最大输出覆盖：无官方上限也回退注册表默认档', () => {
     const s = base();
     s.provider = 'custom';
     s.baseUrl = 'https://x/v1';
     s.apiKey = 'sk-x';
     s.model = 'm';
     s.maxTokensOverrides = { custom: 50000 };
-    expect(resolveAiConfig(s).maxTokens).toBe(50000);
+    expect(resolveAiConfig(s).maxTokens).toBe(8192);
   });
 
-  it('思考档位按当前 provider 注入请求体', () => {
+  it('忽略旧面板的思考档位覆盖：一律走默认，不注入思考参数', () => {
     const s = base();
     s.thinkingOverrides = { deepseek: 'low' };
-    expect(resolveAiConfig(s).thinkingBody).toEqual({
-      thinking: { type: 'enabled' },
-      reasoning_effort: 'low',
-    });
+    expect(resolveAiConfig(s).thinkingBody).toBeNull();
   });
 
   it('override 参数可临时指定别家，不改设置', () => {

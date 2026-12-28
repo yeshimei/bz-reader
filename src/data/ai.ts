@@ -262,6 +262,9 @@ export interface AiResult {
 /** 一次 AI 请求最多等多久。接口地址填错 / 代理挂掉时，不设上限就是一直转圈。 */
 export const AI_TIMEOUT_MS = 60_000;
 
+/** 外部取消时抛出 / 比较的文案（全文件只留这一处字面量，不重复写中文） */
+const AI_CANCELLED = '已取消';
+
 /**
  * 全书 / 多书问答的超时。
  *
@@ -485,6 +488,10 @@ async function postChatStream(
   try {
     let res: Response;
     try {
+      /* 进来前外部已取消：activeAiConfig() 是异步的，调用方可能在等它时
+         就点了取消；此时 signal 上的 abort 事件已经错过，直接判取消，
+         别让请求带着新建的、没被中止的 controller 发出去干等 */
+      if (opts.signal?.aborted) throw new Error(AI_CANCELLED);
       /* 用 window.fetch 而不是 requestUrl：后者不接受 AbortSignal，超时与
          「取消请求」都会失效；这个端点由用户自己配置，不需要 Obsidian 代发 CORS。 */
       res = await window.fetch(req.url, {
@@ -494,7 +501,7 @@ async function postChatStream(
         signal: ctrl.signal,
       });
     } catch (e) {
-      if (opts.signal?.aborted) throw new Error('已取消');
+      if (opts.signal?.aborted) throw new Error(AI_CANCELLED);
       const name = (e as Error)?.name || '';
       if (timedOut || name === 'TimeoutError' || name === 'AbortError') {
         throw new Error(`${label} 接口 ${timeout / 1000} 秒没有响应，检查地址与网络后重试`);
@@ -518,7 +525,7 @@ async function postChatStream(
       try {
         streamed = await readChatStream(res, opts.onDelta!, bump, protocol);
       } catch (e) {
-        if (opts.signal?.aborted) throw new Error('已取消');
+        if (opts.signal?.aborted) throw new Error(AI_CANCELLED);
         if (timedOut) {
           throw new Error(`${label} 接口 ${timeout / 1000} 秒没有响应，检查地址与网络后重试`);
         }
@@ -576,7 +583,7 @@ export async function postChat(
   try {
     return await postChatStream(config, messages, opts);
   } catch (e) {
-    if (opts.signal?.aborted || (e as Error)?.message === '已取消') throw e;
+    if (opts.signal?.aborted || (e as Error)?.message === AI_CANCELLED) throw e;
     try {
       return await postChatByHost(config, messages, opts, deps);
     } catch (fallbackError) {
@@ -673,6 +680,32 @@ async function postChatByHost(
   return text;
 }
 
+/**
+ * 取「当前生效」的 AI 请求配置（和 AI 助手同一套：自己没配且允许共享时借用 bz Review 那份）。
+ *
+ * 2026-12-28：扫描页识别的 AI 视觉默认复用这套配置，不再单独维护一份；
+ * 单独关闭复用时才走 pdfOcr 自己的自定义三件套。
+ * 返回 null 表示还没配好（调用方负责给出配置引导）。
+ */
+export async function activeAiConfig(settings: ReaderSettings): Promise<ChatConfig | null> {
+  let ai = settings.ai;
+  if (!aiReadyOf(ai) && settings.aiShare !== false) {
+    ai = (await ensureSharedAi()) ?? ai;
+  }
+  if (!aiReadyOf(ai)) return null;
+  /* 注册表单一事实源：服务商决定端点 / 密钥 / 协议 / 上限 / 思考档位。 */
+  const c = resolveAiConfig(ai);
+  return {
+    baseUrl: c.endpoint,
+    apiKey: c.apiKey,
+    model: c.model,
+    protocol: c.protocol,
+    maxTokens: c.maxTokens,
+    thinkingBody: c.thinkingBody,
+    extraHeaders: c.extraHeaders,
+  };
+}
+
 /** 调一次 /chat/completions（读本插件「AI 助手」那一套配置）。 */
 export async function aiPostChat(
   settings: ReaderSettings,
@@ -681,29 +714,11 @@ export async function aiPostChat(
 ): Promise<string> {
   /* 共享 AI 配置（2026-11-19）：自己没配、开关开着，就借用 bz Review 那份。
      这里是唯一出口，所有 AI 功能（问答 / 挑重点 / 制卡）都自动拿到它。 */
-  let ai = settings.ai;
-  if (!aiReadyOf(ai) && settings.aiShare !== false) {
-    ai = (await ensureSharedAi()) ?? ai;
-  }
-  if (!aiReadyOf(ai)) {
+  const config = await activeAiConfig(settings);
+  if (!config) {
     throw new Error('还没配置 AI 接口：到 书架 · 设置 的「AI 助手」里填好地址、模型与密钥');
   }
-  /* 注册表单一事实源：服务商决定端点 / 密钥 / 协议 / 上限 / 思考档位。
-     OCR 那条独立通道直接调 postChat，不经过这里。 */
-  const c = resolveAiConfig(ai);
-  return postChat(
-    {
-      baseUrl: c.endpoint,
-      apiKey: c.apiKey,
-      model: c.model,
-      protocol: c.protocol,
-      maxTokens: c.maxTokens,
-      thinkingBody: c.thinkingBody,
-      extraHeaders: c.extraHeaders,
-    },
-    messages,
-    opts,
-  );
+  return postChat(config, messages, opts);
 }
 
 /**

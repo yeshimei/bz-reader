@@ -1157,8 +1157,174 @@ body.is-mobile .bzs-jump {
 .bzr-base-chapter-body blockquote {
   text-align: var(--bzr-base-text-align, inherit);
 }
-/* 段间距：只有用户显式覆盖（>0）才盖掉主题默认的段落外边距；
-   0 = 沿用原文，不给规则，升级后外观不变。只碰正文 p，标题/列表不动。 */
+/* BASE 书正文排版（2026-12-28 用户反馈「全部拥挤在一起」）：
+   iframe 里只有克隆样式，宿主对 Markdown 的段落/标题/列表外边距靠
+   `.markdown-rendered` 那一套作用域，这里没挂那个类，结果所有块级元素
+   都被 Obsidian 的 reset 抹成 0 间距。给正文补齐一套书的默认版式，
+   全部用 em 跟随字号滑杆；选择器带 .bzr-base-book 压过宿主 reset。 */
+.bzr-base-book .bzr-base-chapter-body > :first-child {
+  margin-top: 0;
+}
+.bzr-base-book .bzr-base-chapter-body > :last-child {
+  margin-bottom: 0;
+}
+.bzr-base-book .bzr-base-chapter-body p {
+  margin: 0 0 0.95em;
+}
+.bzr-base-book .bzr-base-chapter-body h1,
+.bzr-base-book .bzr-base-chapter-body h2,
+.bzr-base-book .bzr-base-chapter-body h3,
+.bzr-base-book .bzr-base-chapter-body h4,
+.bzr-base-book .bzr-base-chapter-body h5,
+.bzr-base-book .bzr-base-chapter-body h6 {
+  margin: 1.7em 0 0.65em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--bzr-base-fg, inherit);
+}
+.bzr-base-book .bzr-base-chapter-body h1 { font-size: 1.55em; }
+.bzr-base-book .bzr-base-chapter-body h2 { font-size: 1.35em; }
+.bzr-base-book .bzr-base-chapter-body h3 { font-size: 1.2em; }
+.bzr-base-book .bzr-base-chapter-body h4 { font-size: 1.08em; }
+.bzr-base-book .bzr-base-chapter-body h5,
+.bzr-base-book .bzr-base-chapter-body h6 { font-size: 1em; }
+.bzr-base-book .bzr-base-chapter-body ul,
+.bzr-base-book .bzr-base-chapter-body ol {
+  margin: 0 0 1em;
+  padding-left: 1.65em;
+}
+.bzr-base-book .bzr-base-chapter-body li {
+  margin: 0.28em 0;
+  padding-left: 0.1em;
+}
+.bzr-base-book .bzr-base-chapter-body li > p {
+  margin: 0 0 0.45em;
+}
+.bzr-base-book .bzr-base-chapter-body li > ul,
+.bzr-base-book .bzr-base-chapter-body li > ol {
+  margin: 0.25em 0 0.4em;
+}
+.bzr-base-book .bzr-base-chapter-body li.task-list-item {
+  list-style: none;
+  margin-left: -1.35em;
+}
+.bzr-base-book .bzr-base-chapter-body li.task-list-item > input {
+  margin: 0 0.45em 0 0;
+  vertical-align: -0.1em;
+}
+.bzr-base-book .bzr-base-chapter-body blockquote {
+  margin: 1.1em 0;
+  padding: 0.15em 0 0.15em 1em;
+  border-left: 3px solid color-mix(in srgb, currentColor 24%, transparent);
+  color: var(--bzr-text-2, color-mix(in srgb, currentColor 82%, transparent));
+}
+.bzr-base-book .bzr-base-chapter-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+.bzr-base-book .bzr-base-chapter-body blockquote p {
+  margin: 0.45em 0;
+}
+.bzr-base-book .bzr-base-chapter-body .callout {
+  margin: 1.1em 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.bzr-base-book .bzr-base-chapter-body .callout-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.bzr-base-book .bzr-base-chapter-body .callout-content > :last-child {
+  margin-bottom: 0;
+}
+.bzr-base-book .bzr-base-chapter-body code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-family: var(--font-monospace, monospace);
+  font-size: 0.88em;
+}
+.bzr-base-book .bzr-base-chapter-body pre {
+  margin: 1.05em 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  overflow-x: auto;
+  font-family: var(--font-monospace, monospace);
+  font-size: 0.86em;
+  line-height: 1.6;
+}
+.bzr-base-book .bzr-base-chapter-body pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+.bzr-base-book .bzr-base-chapter-body table {
+  width: 100%;
+  margin: 1.05em 0;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.55;
+}
+.bzr-base-book .bzr-base-chapter-body th,
+.bzr-base-book .bzr-base-chapter-body td {
+  padding: 0.48em 0.65em;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  text-align: left;
+  vertical-align: top;
+}
+.bzr-base-book .bzr-base-chapter-body th {
+  font-weight: 600;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.bzr-base-book .bzr-base-chapter-body hr {
+  width: 55%;
+  margin: 1.8em auto;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.bzr-base-book .bzr-base-chapter-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.bzr-base-book .bzr-base-chapter-body figure {
+  margin: 1.15em 0;
+}
+.bzr-base-book .bzr-base-chapter-body figcaption {
+  margin-top: 0.5em;
+  color: var(--bzr-text-2, inherit);
+  font-size: 0.85em;
+  text-align: center;
+}
+.bzr-base-book .bzr-base-chapter-body a {
+  color: var(--link-color, var(--interactive-accent, currentColor));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+.bzr-base-book .bzr-base-chapter-body strong {
+  font-weight: 650;
+}
+.bzr-base-book .bzr-base-chapter-body mark {
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.bzr-base-book .bzr-base-chapter-body .footnotes {
+  margin-top: 2em;
+  padding-top: 0.9em;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 0.88em;
+  line-height: 1.7;
+}
+/* 段间距：只有用户显式覆盖（>0）才盖掉默认段落外边距；
+   0 = 用上面这套默认版式。只碰正文 p，标题/列表不动。 */
 html.bzs-shell body.bzr-base-book.has-paragraph-spacing .bzr-base-chapter-body p {
   margin-top: 0;
   margin-bottom: var(--bzr-base-paragraph-spacing, 0);

@@ -3116,6 +3116,15 @@ export function dispatchAction(
       }
       break;
     }
+    case 'ocruseai': {
+      /* AI 视觉复用「AI 助手」配置的开关：默认开，关掉才显示自定义三件套 */
+      const src = getShellSource();
+      if (!src) break;
+      const cur = shellSettings().pdfOcr;
+      src.setSettings({ pdfOcr: { ...cur, useAi: cur.useAi === false } });
+      repaint();
+      break;
+    }
     case 'localocrdownload': {
       const src = getShellSource();
       if (!src) break;

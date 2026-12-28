@@ -2578,6 +2578,10 @@ body.bzr-immersive .bzr-pdf-toolbar {
   overscroll-behavior: contain;
   padding: 0 14px 36px;
   box-sizing: border-box;
+  /* 2026-12-28：右栏是「可阅读的识别正文」，要能拖选并出文字工具条 */
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .bzr-ocr-page {
@@ -2610,7 +2614,7 @@ body.bzr-immersive .bzr-pdf-toolbar {
 .bzr-ocr-page-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
 }
 
 .bzr-ocr-line {
@@ -2639,11 +2643,24 @@ body.bzr-immersive .bzr-pdf-toolbar {
   box-shadow: inset 2px 0 0 var(--interactive-accent);
 }
 
+/* 右栏识别行：按连续正文排版（紧行距、可拖选）；点和拖选仍联动左侧 */
+.bzr-ocr-split .bzr-ocr-line {
+  padding: 1px 8px;
+  font-size: 15px;
+  line-height: 1.85;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .bzr-ocr-text {
   font-size: 15px;
   line-height: 1.8;
   color: var(--text-normal);
   white-space: pre-wrap;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .bzr-ocr-empty {
