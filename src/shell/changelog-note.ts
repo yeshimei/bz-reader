@@ -250,7 +250,7 @@ const STAT_ICON_SHIELD =
  * 外壳带描边 + 悬停反馈 + 右侧小箭头，让人一眼看出是能点的。
  */
 const PIN_REWARD = 7;
-const PIN_PRO = 150;
+const PIN_PRO = 151;
 const PIN_PATRONS = 62;
 function statsHtml(_data: BzrData | null): string {
   const c = copy();

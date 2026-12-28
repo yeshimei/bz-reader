@@ -232,7 +232,7 @@ export class OcrSplitView {
       lines.forEach((line, index) => {
         /* 2026-12-28：不用 <button>——这里是「可阅读的识别正文」，要能拖选、
            带系统选区和划词工具条；点击联动改由 onClick 里的非按钮分支处理。 */
-        const lineEl = createEl('div', { cls: 'bzr-ocr-line' });
+        const lineEl = createDiv({ cls: 'bzr-ocr-line' });
         lineEl.dataset.lineIndex = String(index);
         lineEl.textContent = line.text;
         frag.appendChild(lineEl);

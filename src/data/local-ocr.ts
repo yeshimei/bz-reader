@@ -452,7 +452,7 @@ async function writeBinaryAtomic(app: App, path: string, bytes: Uint8Array): Pro
 
 /** 解 gzip（运行环境没有 DecompressionStream 时抛错，由调用方退回单文件下载） */
 export async function gunzipBytes(bytes: Uint8Array): Promise<Uint8Array> {
-  const DS = (globalThis as { DecompressionStream?: new (format: 'gzip') => DecompressionStream })
+  const DS = (window as unknown as { DecompressionStream?: new (format: 'gzip') => DecompressionStream })
     .DecompressionStream;
   if (typeof DS !== 'function') throw new Error('DecompressionStream unavailable');
   const stream = new Blob([toArrayBuffer(bytes)]).stream().pipeThrough(new DS('gzip'));
@@ -535,7 +535,7 @@ export async function downloadLocalOcr(
     let archive: Map<string, Uint8Array> | null = null;
     let archiveTried = false;
     const archiveSupported =
-      typeof (globalThis as { DecompressionStream?: unknown }).DecompressionStream === 'function';
+      typeof (window as unknown as { DecompressionStream?: unknown }).DecompressionStream === 'function';
     for (let i = 0; i < todo.length; i += 1) {
       throwIfAborted(signal);
       const file = todo[i];

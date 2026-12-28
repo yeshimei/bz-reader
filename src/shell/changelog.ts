@@ -69,6 +69,47 @@ export interface ChangelogRelease {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.10.1',
+    date: '2026-12-28',
+    improved: [
+      {
+        domain: { zh: '设置页分组', en: 'Settings groups' },
+        text: {
+          zh: '设置页重排为 18 组固定顺序，界面与外观、阅读版式、阅读交互、导出与模板、PDF、扫描页识别一组一折叠；控件类拆成「界面与外观 / 阅读交互 / 界面控件」三组，快捷键与阅读页图标排到最后，折叠摘要直接显示当前的文字与字号。',
+          en: 'Settings are regrouped into 18 folds in a fixed order — Appearance, Layout, Reading interaction, Export & templates, PDF, Scanned pages and more; controls are split into Appearance / Reading interaction / Interface controls, with hotkeys and reader icons last, and each fold header shows the current text and size.',
+        },
+      },
+      {
+        domain: { zh: '扫描页识别', en: 'Scanned pages' },
+        text: {
+          zh: '从 PDF 组里独立成组，识别方式分「内置离线 / 外部 OCR 服务 / AI 视觉」三档；AI 视觉默认直接复用 AI 助手的配置，不用再单独填地址、模型和密钥，关掉开关后才填自定义服务。',
+          en: 'Scanned pages get their own group with three engines — built-in offline, external OCR service and AI vision; AI vision reuses your AI assistant settings by default, so there is no separate URL, model or key to fill in unless you switch reuse off.',
+        },
+      },
+      {
+        domain: { zh: 'OCR 分屏划词', en: 'Split-view selection' },
+        text: {
+          zh: '分屏对照的右侧文字现在可以像正文一样选中，选中的内容直接进划词工具条，划线、存为名词与复制都能用。',
+          en: 'Text on the right side of the OCR split view can now be selected like normal book text; the selection feeds the reading toolbar, so highlighting, saving as a term and copying all work.',
+        },
+      },
+      {
+        domain: { zh: '本地 OCR', en: 'Offline OCR' },
+        text: {
+          zh: '内置离线的模型改走国内镜像，整包一次下载解压，整包失败会自动回退逐文件下载，国内网络也能顺利下完。',
+          en: 'The built-in offline OCR model now downloads from a domestic mirror as a single archive; if that fails it falls back to per-file downloads, so it also completes on mainland networks.',
+        },
+      },
+      {
+        domain: { zh: '书单排版', en: 'Base layout' },
+        text: {
+          zh: '书单正文补上默认段距，标题、列表、引用与表格的版式一并理顺，打开就是排好的样子。',
+          en: 'Base-book text gets default paragraph spacing, with headings, lists, quotes and tables tidied up so a book looks properly typeset as soon as it opens.',
+        },
+      },
+    ],
+  },
+  {
     version: '1.10.0',
     date: '2026-12-28',
     added: [
