@@ -42,7 +42,6 @@ import { HIGHLIGHT_COLORS, colorLabel } from '../../data/notes';
 import { exportDirOf, importDirOf, ocrEngineChoices, type ReaderSettings } from '../../data/settings';
 import {
   localOcrCached,
-  localOcrDir,
   localOcrJobState,
 } from '../../data/local-ocr';
 import { PLACEHOLDERS, builtinTemplate, previewVars, renderExportItem } from '../../data/link-template';
@@ -923,10 +922,7 @@ export function viewSettings(v: SettingsView): string {
               localStatus,
             )}</span><button class="bzs-btn sm" data-act="${localAct}">${esc(
               localBtn,
-            )}</button>${ocrProbeBtn}</div>
-      <div class="bzs-mini bzs-ocr-path" data-role="localocr-path">${t('settings.pdfOcrLocal.path')}：${esc(
-        localOcrDir(),
-      )}</div>`
+            )}</button>${ocrProbeBtn}</div>`
           : ''
       }
       ${

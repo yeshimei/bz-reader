@@ -61,6 +61,14 @@ describe('扫描页识别', () => {
     expect(out).not.toContain('data-role="umiocr-row"');
   });
 
+  it('本地 OCR 不再渲染「目录：…」那行小字，下载位置只跟随设置里的数据目录', () => {
+    const out = html(false, { ...DEFAULT_SETTINGS, pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'local' } });
+    expect(out).toContain('data-act="localocrdownload"');
+    expect(out).not.toContain('data-role="localocr-path"');
+    expect(out).not.toContain('bzs-ocr-path');
+    expect(out).not.toContain('bz-reader/ocr-engine');
+  });
+
   it('AI 视觉默认复用 AI 助手配置：单开关打开，不露自定义三件套，测试按钮在开关行', () => {
     const out = html(false, { ...DEFAULT_SETTINGS, pdfOcr: { ...DEFAULT_SETTINGS.pdfOcr, engine: 'deepseek' } });
     expect(out).toContain('data-act="ocruseai"');

@@ -2284,7 +2284,6 @@ export const JA: Record<MsgKey, string> = {
   'settings.pdfOcrLocal.verifying': '検証中…',
   'settings.pdfOcrLocal.failed': 'ダウンロード失敗：{why}',
   'settings.pdfOcrLocal.canceled': 'キャンセル済み',
-  'settings.pdfOcrLocal.path': '保存先',
   'settings.pdfOcrUmi': 'Umi-OCR',
   'settings.pdfOcrUmi.missing': '未ダウンロード · 約 99 MB',
   'settings.pdfOcrUmi.download': 'ダウンロード',

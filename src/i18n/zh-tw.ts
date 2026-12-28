@@ -2281,7 +2281,6 @@ export const ZH_TW: Record<MsgKey, string> = {
   'settings.pdfOcrLocal.verifying': '校驗中…',
   'settings.pdfOcrLocal.failed': '下載失敗：{why}',
   'settings.pdfOcrLocal.canceled': '已取消',
-  'settings.pdfOcrLocal.path': '目錄',
   'settings.pdfOcrUmi': 'Umi-OCR',
   'settings.pdfOcrUmi.missing': '未下載 · 約 99 MB',
   'settings.pdfOcrUmi.download': '下載',

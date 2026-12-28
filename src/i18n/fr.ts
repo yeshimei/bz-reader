@@ -2292,7 +2292,6 @@ export const FR: Record<MsgKey, string> = {
   'settings.pdfOcrLocal.verifying': 'Vérification…',
   'settings.pdfOcrLocal.failed': 'Échec du téléchargement : {why}',
   'settings.pdfOcrLocal.canceled': 'Annulé',
-  'settings.pdfOcrLocal.path': 'Dossier',
   'settings.pdfOcrUmi': 'Umi-OCR',
   'settings.pdfOcrUmi.missing': 'Non téléchargé · ~99 Mo',
   'settings.pdfOcrUmi.download': 'Télécharger',

@@ -1158,7 +1158,6 @@ export const ZH = {
   'settings.pdfOcrLocal.verifying': '校验中…',
   'settings.pdfOcrLocal.failed': '下载失败：{why}',
   'settings.pdfOcrLocal.canceled': '已取消',
-  'settings.pdfOcrLocal.path': '目录',
   'settings.pdfOcrUmi': 'Umi-OCR',
   'settings.pdfOcrUmi.missing': '未下载 · 约 99 MB',
   'settings.pdfOcrUmi.download': '下载',

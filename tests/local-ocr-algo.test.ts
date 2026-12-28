@@ -8,6 +8,7 @@
  *   · 引擎文件清单与 SHA-256 校验函数。
  * ============================================================ */
 import { describe, expect, it } from 'vitest';
+import { gzipSync } from 'node:zlib';
 import {
   buildDetInput,
   buildRecInput,
@@ -19,7 +20,14 @@ import {
   parseDictionary,
   unclipBox,
 } from '../src/engine/pdf/local-ocr';
-import { LOCAL_OCR_FILES, sha256Hex, UMI_OCR_BYTES } from '../src/data/local-ocr';
+import {
+  gunzipBytes,
+  LOCAL_OCR_FILES,
+  OCR_MODELS_TGZ_URL,
+  sha256Hex,
+  tarEntries,
+  UMI_OCR_BYTES,
+} from '../src/data/local-ocr';
 
 describe('detInputSize：检测输入尺寸', () => {
   it('长边超过 960 等比缩到 960 内，并各自向上取 32 的倍数', () => {
@@ -154,6 +162,51 @@ describe('内置 OCR 文件清单', () => {
       expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(UMI_OCR_BYTES).toBeGreaterThan(90_000_000);
+  });
+
+  it('每个文件都配国内可用的多个下载源：模型文件优先走 npmmirror 整包', () => {
+    for (const f of LOCAL_OCR_FILES) {
+      expect(f.urls.length, f.name).toBeGreaterThanOrEqual(3);
+      expect(f.urls[0], f.name).toMatch(/^https:\/\/(registry\.npmmirror\.com|cdn\.jsdmirror\.com)\//);
+      expect(f.urls.some((u) => u.includes('unpkg.com')), f.name).toBe(true);
+      expect(f.urls.some((u) => u.includes('jsdelivr.net')), f.name).toBe(true);
+      for (const u of f.urls) expect(u.endsWith(`/${f.name}`), u).toBe(true);
+    }
+    const [wasm, ...models] = LOCAL_OCR_FILES;
+    expect(wasm.urls[0]).toContain('registry.npmmirror.com');
+    expect(wasm.archivePath).toBeUndefined();
+    for (const f of models) expect(f.archivePath, f.name).toBe(`package/assets/${f.name}`);
+    expect(OCR_MODELS_TGZ_URL).toBe('https://registry.npmmirror.com/@gutenye/ocr-models/-/ocr-models-1.4.2.tgz');
+  });
+
+  it('整包 tgz 解压后按 ustar 头取出模型文件，目录项与 pax 头跳过', async () => {
+    const enc = new TextEncoder();
+    const block = (name: string, data: Uint8Array, type: number): Uint8Array => {
+      const out = new Uint8Array(512 + Math.ceil(data.length / 512) * 512);
+      out.set(enc.encode(name).subarray(0, 100), 0);
+      out.set(enc.encode(data.length.toString(8).padStart(11, '0') + '\0'), 124);
+      out[156] = type;
+      out.set(data, 512);
+      return out;
+    };
+    const parts = [
+      block('package/', new Uint8Array(0), 53),
+      block('pax_global_header', enc.encode('x'.repeat(20)), 103),
+      block('package/assets/ppocr_keys_v1.txt', enc.encode('a\nb\n'), 48),
+      new Uint8Array(1024),
+    ];
+    const tar = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      tar.set(p, at);
+      at += p.length;
+    }
+    const entries = tarEntries(tar);
+    expect([...entries.keys()]).toEqual(['package/assets/ppocr_keys_v1.txt']);
+    expect(new TextDecoder().decode(entries.get('package/assets/ppocr_keys_v1.txt'))).toBe('a\nb\n');
+    /* 真实 gzip 链路也走一遍：DecompressionStream 解出来的仍是同一份 tar */
+    const gz = new Uint8Array(gzipSync(Buffer.from(tar)));
+    expect([...(await gunzipBytes(gz)).slice(0, 16)]).toEqual([...tar.slice(0, 16)]);
   });
 
   it('sha256Hex 输出小写十六进制', async () => {

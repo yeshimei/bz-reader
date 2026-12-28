@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DATA_DIR, dataDirOf, setDataDir } from '../src/core/plugin-path';
+import { localOcrDir } from '../src/data/local-ocr';
 import { FakeAdapter } from './helpers/fake-adapter';
 import { makeApp, makePlugin, testBook } from './helpers/plugin-harness';
 
@@ -125,5 +126,38 @@ describe('换数据目录（A-22）', () => {
     expect(b.meta.coverEdited).toBe(true);
     /* 文件本身也跟着复制过去了，路径与文件对得上 */
     expect(adapter.files.has('新目录/covers/custom-b.png')).toBe(true);
+  });
+
+  it('本地 OCR 引擎跟着数据根一起搬，下载路径继续跟随设置里的数据目录', async () => {
+    /* FakeAdapter 只会改单个文件的名字；真实适配器的 rename 对目录整棵生效 */
+    class FolderAdapter extends FakeAdapter {
+      async rename(from: string, to: string): Promise<void> {
+        const prefix = `${from}/`;
+        const entries = [...this.files.entries()].filter(([p]) => p.startsWith(prefix));
+        if (!entries.length) return super.rename(from, to);
+        for (const [p, v] of entries) {
+          this.files.delete(p);
+          this.files.set(`${to}/${p.slice(prefix.length)}`, v);
+        }
+        this.dirs.delete(from);
+        this.dirs.add(to);
+      }
+    }
+    const adapter = new FolderAdapter();
+    setDataDir(DEFAULT_DATA_DIR);
+    await adapter.write(
+      `${DEFAULT_DATA_DIR}/bz-reader.json`,
+      JSON.stringify({ version: 1, books: [] }),
+    );
+    await adapter.write('bz-reader/ocr-engine/ort-wasm-simd.wasm', 'wasm');
+    adapter.dirs.add('bz-reader/ocr-engine');
+
+    const app = makeApp({ adapter });
+    const plugin = makePlugin(app);
+
+    const res = await plugin.migrateDataDir('新目录');
+    expect(res.ok).toBe(true);
+    expect(adapter.files.has('新目录/ocr-engine/ort-wasm-simd.wasm')).toBe(true);
+    expect(localOcrDir()).toBe('新目录/ocr-engine');
   });
 });

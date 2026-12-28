@@ -2474,15 +2474,6 @@ body.bzr-immersive .bzr-pdf-toolbar {
  * 设置页：本地 OCR 下载状态
  * ============================================================ */
 
-.bzs-ocr-path {
-  font-family: var(--font-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 11px;
-  color: var(--text-faint);
-  margin: -4px 0 6px 0;
-  word-break: break-all;
-  user-select: text;
-}
-
 .bzs-ok {
   color: var(--text-success, var(--interactive-accent));
 }

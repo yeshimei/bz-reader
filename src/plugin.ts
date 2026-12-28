@@ -1396,12 +1396,13 @@ export function createPlugin(cfg: PluginConfig) {
            记录还指向旧前缀，这里一并改到新目录。 */
         this.remapBookPaths(`${from}/books`, `${to}/books`);
 
-        /* 根变了：books/notes/kb/offline 要跟着落到新根的同一层。
-           数据目录是 `<根>/storage` 时，这几类不在数据目录里，而是它的兄弟目录。 */
+        /* 根变了：books/notes/kb/offline/ocr-engine 要跟着落到新根的同一层。
+           数据目录是 `<根>/storage` 时，这几类不在数据目录里，而是它的兄弟目录；
+           ocr-engine 不跟着搬，用户换了数据目录后本地 OCR 就「丢」了。 */
         const oldRoot = rootOfDataDir(from);
         const newRoot = rootOfDataDir(to);
         const adapter = this.app.vault.adapter;
-        for (const sub of ['books', 'notes', 'kb', 'offline']) {
+        for (const sub of ['books', 'notes', 'kb', 'offline', 'ocr-engine']) {
           const dst = `${newRoot}/${sub}`;
           if (await adapter.exists(dst).catch(() => false)) continue;
           for (const src of [`${to}/${sub}`, `${from}/${sub}`, `${oldRoot}/${sub}`]) {

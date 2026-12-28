@@ -2290,7 +2290,6 @@ export const DE: Record<MsgKey, string> = {
   'settings.pdfOcrLocal.verifying': 'Wird überprüft…',
   'settings.pdfOcrLocal.failed': 'Download fehlgeschlagen: {why}',
   'settings.pdfOcrLocal.canceled': 'Abgebrochen',
-  'settings.pdfOcrLocal.path': 'Ordner',
   'settings.pdfOcrUmi': 'Umi-OCR',
   'settings.pdfOcrUmi.missing': 'Nicht heruntergeladen · ~99 MB',
   'settings.pdfOcrUmi.download': 'Herunterladen',
