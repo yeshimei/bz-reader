@@ -244,8 +244,8 @@ describe('设置页渲染', () => {
   it('每个图标行标题前都挂一枚与头栏同款的图标', () => {
     const out = html();
     /* 只数「阅读页图标」这一块：划词工具条的自定义行也带 bzs-hicon，
-       混在全页里会把 16 数成 24（2026-11-29）。2026-12-28 起两块同在
-       「界面控件」组，按 .bzs-icrows 容器切。 */
+       混在全页里会把 16 数成 24（2026-11-29）。2026-12-28 起阅读页图标是
+       独立组、排在整页最后，按 .bzs-icrows 容器切。 */
     const start = out.indexOf('class="bzs-icrows"');
     const end = out.indexOf('class="bzs-keys"', start + 1);
     const group = out.slice(start, end < 0 ? undefined : end);
@@ -346,17 +346,23 @@ describe('设置页渲染', () => {
     expect(row).not.toContain('bzs-seg-pdf4');
   });
 
-  /* 界面控件（2026-12-28 分组重排）：工具条、阅读页图标与快捷键同住一组，
-     排在阅读交互之后，滚到页面上半段就能一次把阅读页上的按钮都调完。 */
-  it('界面控件排在第四组：工具条、阅读页图标与快捷键同组', () => {
+  /* 界面控件拆分（2026-12-28）：原「界面控件」组拆成三组——划词工具条留在
+     原位，阅读页图标（开关控制）与快捷键各自成组、排到整页最后。 */
+  it('划词工具条排在第四组；阅读页图标与快捷键独立成组，排最末两位', () => {
     const out = html();
     const order = [...out.matchAll(/<h3>(.*?)<\/h3>/g)].map((m) => m[1]);
-    expect(order.indexOf('界面控件')).toBe(4);
-    const start = out.indexOf('<h3>界面控件</h3>');
-    const ctlGroup = out.slice(start, out.indexOf('<h3>', start + 1));
-    expect(ctlGroup).toContain('data-k="toolbarStyle"');
-    expect(ctlGroup).toContain('data-act="headertoggle"');
-    expect(ctlGroup).toContain('class="bzs-keys"');
+    expect(order.indexOf('划词工具条')).toBe(4);
+    expect(order).not.toContain('界面控件');
+    expect(order.slice(-2)).toEqual(['快捷键', '阅读页图标']);
+    const tbGroup = out.slice(out.indexOf('<h3>划词工具条</h3>'), out.indexOf('<h3>划词与标注</h3>'));
+    expect(tbGroup).toContain('data-k="toolbarStyle"');
+    expect(tbGroup).toContain('class="bzs-tbrows"');
+    expect(tbGroup).not.toContain('data-act="headertoggle"');
+    expect(tbGroup).not.toContain('class="bzs-keys"');
+    const headerGroup = out.slice(out.indexOf('<h3>阅读页图标</h3>'), out.indexOf('<h3>', out.indexOf('<h3>阅读页图标</h3>') + 1));
+    expect(headerGroup).toContain('data-act="headertoggle"');
+    const keysGroup = out.slice(out.indexOf('<h3>快捷键</h3>'), out.indexOf('<h3>阅读页图标</h3>'));
+    expect(keysGroup).toContain('class="bzs-keys"');
   });
 
   it('收起的去向写明是 Obsidian 自带的 ⋮，不是插件自己的菜单', () => {
@@ -689,7 +695,7 @@ describe('设置页 · 单列折叠顺序', () => {
       '界面与外观',
       '阅读版式',
       '阅读交互',
-      '界面控件',
+      '划词工具条',
       '划词与标注',
       '导出与模板',
       'PDF',
@@ -702,9 +708,13 @@ describe('设置页 · 单列折叠顺序', () => {
       'bz home',
       '数据',
       '授权',
+      '快捷键',
+      '阅读页图标',
     ]);
-    /* 2026-12-28 分组重排：扫描页识别从 PDF 里拆出来单独成组，直接排在 PDF 下面 */
+    /* 2026-12-28 分组重排：扫描页识别从 PDF 里拆出来单独成组，直接排在 PDF 下面；
+       界面控件拆成三组后，快捷键与阅读页图标（开关控制）排在最末两位 */
     expect(order.indexOf('扫描页识别')).toBe(order.indexOf('PDF') + 1);
+    expect(order.slice(-2)).toEqual(['快捷键', '阅读页图标']);
   });
 
   it('关于条排在第一组之前，数据在 bz 系列之后、授权收尾', () => {
@@ -1108,6 +1118,8 @@ describe('设置页 · 2026-11-17 重排', () => {
       'home',
       'data',
       'lic',
+      'keys',
+      'header',
     ]);
     for (const id of folds) expect(src, id).toContain(`id="bz-set-${id}"`);
   });
@@ -1124,9 +1136,11 @@ describe('设置页 · 2026-11-17 重排', () => {
     expect(subs('界面与外观'), '界面与外观').toBe(0);
     expect(subs('阅读版式'), '阅读版式').toBe(2); // 文字 / 页面
     expect(subs('阅读交互'), '阅读交互').toBe(0);
-    /* 划词工具条（2026-11-29）：预览 + 八行三态，单独成一小节；阅读页图标与
-       快捷键各占一小节（2026-12-28 起三者同住界面控件组） */
-    expect(subs('界面控件'), '界面控件').toBe(3);
+    /* 划词工具条（含工具条样式）：预览 + 八行三态同住一块；阅读页图标与快捷键
+       2026-12-28 拆成独立组（排在整页最后），组内不再切小块 */
+    expect(subs('划词工具条'), '划词工具条').toBe(1);
+    expect(subs('阅读页图标'), '阅读页图标').toBe(0);
+    expect(subs('快捷键'), '快捷键').toBe(0);
     expect(subs('划词与标注'), '划词与标注').toBe(0);
     expect(subs('导出与模板'), '导出与模板').toBe(0);
     expect(subs('数据'), '数据').toBe(3); // 目录 / 备份与恢复 / 排查

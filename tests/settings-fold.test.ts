@@ -46,7 +46,7 @@ describe('设置页折叠组', () => {
 
   it('每个组头都能点：data-act="setfold" + 组名 + 项数 + 箭头', () => {
     const out = html();
-    for (const id of ['ui', 'layout', 'read', 'ctl', 'marks', 'export', 'pdf', 'ocr', 'manga', 'tts', 'ai', 'bz', 'review', 'home', 'data', 'lic']) {
+    for (const id of ['ui', 'layout', 'read', 'ctl', 'marks', 'export', 'pdf', 'ocr', 'manga', 'tts', 'ai', 'bz', 'review', 'home', 'data', 'lic', 'keys', 'header']) {
       const g = foldOf(out, id);
       expect(g, id).toContain('data-act="setfold"');
       expect(g, id).toContain(`data-k="${id}"`);
@@ -92,16 +92,20 @@ describe('设置页折叠组', () => {
     expect(g).toContain(DEFAULT_PREFS.lineHeight.toFixed(1));
   });
 
-  it('摘要取真值：授权组报身份，界面控件报图标与快捷键项数', () => {
+  it('摘要取真值：授权组报身份，划词工具条报工具条样式，阅读页图标报图标项数，快捷键报快捷键项数', () => {
     const out = html();
     expect(foldOf(out, 'lic')).toContain('高级版已激活');
-    expect(foldOf(out, 'ctl')).toContain('图标 16 项 · 快捷键 0 项');
+    expect(foldOf(out, 'ctl')).toContain('工具条样式 · 文字');
+    expect(foldOf(out, 'header')).toContain('16 项');
+    expect(foldOf(out, 'keys')).toContain('0 项');
   });
 
-  it('手机上不渲染快捷键表，但界面控件与其余组照旧', () => {
+  it('手机上不渲染快捷键表与快捷键组，阅读页图标组留在末尾', () => {
     const out = html(true);
     expect(out).not.toContain('class="bzs-keys"');
+    expect(out).not.toContain('id="bz-set-keys"');
     expect(out).toContain('id="bz-set-ctl"');
+    expect(out).toContain('id="bz-set-header"');
     expect(out).toContain('id="bz-set-layout"');
   });
 });
@@ -156,7 +160,7 @@ describe('设置页分组重排', () => {
   const idsOf = (out: string): string[] =>
     [...out.matchAll(/data-act="setfold" data-k="([a-z]+)"/g)].map((m) => m[1]);
 
-  it('16 个折叠组按定稿顺序排好，外观 / 墨水屏 / 阅读页图标 / 快捷键不再独立成组', () => {
+  it('18 个折叠组：界面控件拆成划词工具条 / 阅读页图标 / 快捷键，后两者排到最后；外观 / 墨水屏不再独立成组', () => {
     const out = render();
     expect(idsOf(out)).toEqual([
       'ui',
@@ -175,10 +179,13 @@ describe('设置页分组重排', () => {
       'home',
       'data',
       'lic',
+      'keys',
+      'header',
     ]);
-    for (const gone of ['look', 'eink', 'header', 'keys']) {
+    for (const gone of ['look', 'eink']) {
       expect(out, gone).not.toContain(`id="bz-set-${gone}"`);
     }
+    expect(out).not.toContain('<h3>界面控件</h3>');
   });
 
   it('界面与外观：语言、强调色、墨水屏同组；摘要报语言 · 强调色，墨水屏开着报墨水屏', () => {
@@ -203,20 +210,54 @@ describe('设置页分组重排', () => {
     expect(g).toContain('bzs-foldsum">阅读页页码 · 全书</span>');
   });
 
-  it('界面控件：工具条 + 阅读页图标 + 快捷键同组；摘要报图标与快捷键项数，手机只报图标', () => {
+  it('划词工具条：工具条样式 + 划词工具栏留在原位；摘要报当前工具条样式', () => {
     const g = foldOf(render(), 'ctl');
+    expect(g).toContain('<h3>划词工具条</h3>');
     expect(g).toContain('data-k="toolbarStyle"');
+    expect(g).toContain('class="bzs-tbrows"');
+    expect(g).toContain('bzs-foldsum">工具条样式 · 文字</span>');
+    expect(g).not.toContain('class="bzs-icrows"');
+    expect(g).not.toContain('class="bzs-keys"');
+    const icon = foldOf(render({ prefs: { toolbarStyle: 'icon' } }), 'ctl');
+    expect(icon).toContain('bzs-foldsum">工具条样式 · 图标</span>');
+  });
+
+  it('阅读页图标独立成组、排在最后：开关控制 16 项，摘要报项数，手机也保留', () => {
+    const g = foldOf(render(), 'header');
+    expect(g).toContain('<h3>阅读页图标</h3>');
     expect(g).toContain('class="bzs-icrows"');
-    expect(g).toContain('class="bzs-keys"');
-    expect(g).toContain('bzs-foldsum">图标 16 项 · 快捷键 1 项</span>');
-    /* 组头右端的项数把工具条每行、16 枚图标与快捷键都算进去，不能只剩 1 行 */
+    expect(g).toContain('data-act="headertoggle"');
+    expect(g).not.toContain('class="bzs-keys"');
+    expect(g).toContain('bzs-foldsum">16 项</span>');
     const rows = (g.match(/class="(?:bzs-setrow|bzs-tbrow|bzs-icrow|bzs-keyrow)(?=[" ])/g) ?? []).length;
-    expect(rows).toBeGreaterThan(16);
+    expect(rows).toBe(16);
     expect(g).toContain(`bzs-foldnum">${rows}<`);
-    const mobile = foldOf(render({ mobile: true }), 'ctl');
+    const mobile = foldOf(render({ mobile: true }), 'header');
     expect(mobile).toContain('class="bzs-icrows"');
+    expect(mobile).toContain('bzs-foldsum">16 项</span>');
+  });
+
+  it('快捷键独立成组、排在授权之后倒数第二：桌面有 28 行，手机整组不出现', () => {
+    const out = render();
+    const g = foldOf(out, 'keys');
+    expect(g).toContain('<h3>快捷键</h3>');
+    expect(g).toContain('class="bzs-keys"');
+    expect(g).toContain('bzs-foldsum">1 项</span>');
+    const rows = (g.match(/class="(?:bzs-setrow|bzs-tbrow|bzs-icrow|bzs-keyrow)(?=[" ])/g) ?? []).length;
+    expect(rows).toBe(1);
+    expect(out.indexOf('id="bz-set-keys"')).toBeGreaterThan(out.indexOf('id="bz-set-lic"'));
+    expect(out.indexOf('id="bz-set-header"')).toBeGreaterThan(out.indexOf('id="bz-set-keys"'));
+    const mobile = render({ mobile: true });
+    expect(mobile).not.toContain('id="bz-set-keys"');
     expect(mobile).not.toContain('class="bzs-keys"');
-    expect(mobile).toMatch(/bzs-foldsum">图标 \d+ 项<\/span>/);
+  });
+
+  it('三组组头图标各不相同，阅读页图标用开关滑杆图标', () => {
+    const out = render();
+    const iconOf = (id: string): string => foldOf(out, id).match(/bzs-foldico"><svg[^>]*>(.*?)<\/svg>/)?.[1] ?? '';
+    expect(iconOf('header')).toContain('cx="15" cy="7"');
+    expect(iconOf('ctl')).not.toBe(iconOf('header'));
+    expect(iconOf('keys')).not.toBe(iconOf('header'));
   });
 
   it('导出与模板：导出目录、带想法、两套模板搬出标注组', () => {

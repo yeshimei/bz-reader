@@ -111,6 +111,10 @@ export function ico(name: string, cls = ''): string {
     /* bz home 组（2026-12-14）：房子轮廓 + 门洞。与「书架」「书」区分开，
        16px 下仍认得出是「首页 / 家」。 */
     home: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.8 20v-5.6h4.4V20"/>',
+    /* 阅读页图标组（2026-12-28 拆分）：两条滑杆各带一枚圆钮，是「开关控制」的
+       通用形；与 ctl 的 list、keys 的 board 区分开，三组组头图标不撞形。 */
+    sliders:
+      '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   };
   const p = paths[name] || '';
   return `<svg${cls ? ` class="${cls}"` : ''} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

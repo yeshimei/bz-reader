@@ -223,9 +223,9 @@ describe('设置页：手机上只收快捷键', () => {
 
   it('桌面：朗读、分栏、快捷键表都还在', () => {
     const html = settingsHtml(false);
-    /* hotkeys 传的是空数组，所以按键行本身不渲染；快捷键表容器在就说明整块
-       还在（2026-12-28 分组重排后它与阅读页图标同住「界面控件」组） */
-    expect(html).toContain('<h3>界面控件</h3>');
+    /* hotkeys 传的是空数组，所以按键行本身不渲染；快捷键组容器在就说明整块
+       还在（2026-12-28 拆分后快捷键独立成组、排在整页最后） */
+    expect(html).toContain('<h3>快捷键</h3>');
     expect(html).toContain('class="bzs-keys"');
     expect(html).toContain('data-k="ttsRate"');
     expect(html).toContain('data-k="columns"');

@@ -203,11 +203,11 @@ function prefToggle(k: string, on: boolean, label: string): string {
  * 管什么」。全部取自 html.ts 的 ico()，不引外部图标集——插件在离线环境
  * 里也要画得出来。
  *
- * 2026-12-28 分组重排：16 组各一枚，与定稿原型同一套分配
- * （界面与外观 theme / 阅读版式 read / 阅读交互 sparkle / 界面控件 list /
+ * 2026-12-28 分组重排：18 组各一枚，与定稿原型同一套分配
+ * （界面与外观 theme / 阅读版式 read / 阅读交互 sparkle / 划词工具条 list /
  * 划词与标注 pen / 导出与模板 folder / PDF note / 扫描页识别 scan /
  * 漫画 grid / 朗读 cloud / AI ai / bz shelf / review review / home home /
- * 数据 database / 授权 seal）。
+ * 数据 database / 授权 seal / 快捷键 board / 阅读页图标 sliders）。
  */
 const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
   ui: 'theme',
@@ -226,6 +226,8 @@ const FOLD_ICON: Record<string, Parameters<typeof ico>[0]> = {
   home: 'home',
   data: 'database',
   lic: 'seal',
+  keys: 'board',
+  header: 'sliders',
 };
 
 /**
@@ -262,9 +264,8 @@ function grp(
   opts: { tut?: string; wide?: boolean; cls?: string; attr?: string; summary?: string } = {},
 ): string {
   /* 组内项数：普通设置行数，外加划词工具条的每行按钮、阅读页图标与快捷键
-     这类「一行一项」的自定义列表——2026-12-28 起同住「界面控件」组，
-     只数 setrow 的话这组会显示「1 项」，与旁边「图标 16 项 · 快捷键 28 项」
-     的摘要对不上。 */
+     这类「一行一项」的自定义列表——只数 setrow 的话这些组会显示「1 项」，
+     与摘要里的「16 项」「28 项」对不上。 */
   const rows = (body.match(/class="(?:bzs-setrow|bzs-cap|bzs-tbrow|bzs-icrow|bzs-keyrow)(?=[" ])/g) ?? []).length;
   const open = FOLD_OPEN.has(id);
   const cls = ['bzs-setgrp', 'bzs-fold', open ? 'is-open' : '', opts.wide ? 'wide' : '', opts.cls || '']
@@ -1630,34 +1631,48 @@ export function viewSettings(v: SettingsView): string {
     })
     .join('');
 
-  /* 界面控件（2026-12-28 分组重排）：工具条样式、划词工具条自定义（预览 +
-     八行三态 + 恢复默认）、阅读页图标与快捷键同组——都是「阅读页上那些
-     按钮」的摆放。手机没有物理键盘、也没有那一页设置，快捷键这一块收起。 */
+  /* 划词工具条（2026-12-28 拆分）：原「界面控件」组拆成三组，这一组留在原位，
+     只装工具条样式与划词工具条自定义（预览 + 八行三态 + 恢复默认）；阅读页
+     图标与快捷键各自独立成组、排到整页最后。 */
   const ctlGrp = grp(
     'ctl',
-    t('settings.grp.ctl'),
+    t('settings.toolbar.title'),
     `<div class="bzs-setrow"><label>${t('settings.toolbarStyle')}</label>${toolbarStyleBtns}</div>
-      ${tbBlock}
-      ${sub(t('settings.grp.header'), headerRowsHtml)}
-      ${mobile ? '' : sub(t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`)}`,
+      ${tbBlock}`,
     {
       wide: true,
       cls: 'bzs-setgrp-header',
-      summary: mobile
-        ? t('settings.fold.ctlIcons', { n: String(listed.length) })
-        : t('settings.fold.ctlSummary', { n: String(listed.length), k: String(v.hotkeys.length) }),
+      summary: `${t('settings.toolbarStyle')} · ${
+        p.toolbarStyle === 'icon' ? t('settings.toolbarStyle.icon') : t('settings.toolbarStyle.text')
+      }`,
     },
   );
+
+  /* 阅读页图标（2026-12-28 拆分独立成组，排整页最后）与快捷键同属「阅读页上
+     那些按钮」的摆放，但 2026-12-28 作者要求分开、各自成组，并把阅读页图标
+     与快捷键放到设置页最后。手机没有物理键盘、也没有那一页设置，快捷键整组
+     收起（不渲染）。 */
+  const keysGrp = mobile
+    ? ''
+    : grp('keys', t('settings.grp.keys'), `<div class="bzs-keys">${keyRows}</div>`, {
+        wide: true,
+        summary: t('settings.fold.items', { n: String(v.hotkeys.length) }),
+      });
+  const headerGrp = grp('header', t('settings.grp.header'), headerRowsHtml, {
+    wide: true,
+    cls: 'bzs-setgrp-header',
+    summary: t('settings.fold.items', { n: String(listed.length) }),
+  });
 
   /* 单列折叠（2026-12-02）：原来是「两条列流 + 顶部胶囊索引」——15 个组
      各占一屏，索引条自己又长得像第二排页签。现在改成一列折叠组：组头一行
      交代「叫什么、现在是什么值、有几项」，点开才铺内容；组与组之间只隔
      8px，一屏能扫完所有组名。
-     2026-12-28 分组重排：按定稿原型归成 16 组，顺序是
-     本机显示与外观 → 怎么排版 → 读的时候怎么动 → 界面上的按钮 → 划词与
+     2026-12-28 分组重排：按定稿原型归组，顺序是
+     本机显示与外观 → 怎么排版 → 读的时候怎么动 → 划词工具条 → 划词与
      导出 → 各格式（PDF / 扫描页识别 / 漫画）→ 服务（朗读 / AI / bz 系列）
-     → 数据与授权。 */
-  const folds = `${uiGrp}${layoutGrp}${readGrp}${ctlGrp}${marksGrp}${exportGrp}${pdfGrp}${ocrGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${homeGrp}${dataGrp}${licGrp}`;
+     → 数据与授权 → 快捷键 → 阅读页图标（开关控制，整页最后）。 */
+  const folds = `${uiGrp}${layoutGrp}${readGrp}${ctlGrp}${marksGrp}${exportGrp}${pdfGrp}${ocrGrp}${manga}${ttsGrp}${aiGrp}${bzGrp}${reviewGrp}${homeGrp}${dataGrp}${licGrp}${keysGrp}${headerGrp}`;
 
   return `<div class="bzs-set-page">${aboutBar(v.version || '', paid, ent.patron, ent.name)}<div class="bzs-set-folds">${folds}</div></div>`;
 }
