@@ -261,6 +261,7 @@ import {
   aiMenuFallback,
   aiTranscript,
   clockOf,
+  type AiBubble,
 } from './ai-menu';
 import { aiConversationMarkdown, aiLogIdFor } from '../data/ai-save';
 import { aiReady, aiReadyShared, importDirOf, exportDirOf } from '../data/settings';
@@ -2639,11 +2640,8 @@ export function dispatchAction(
       if (!requireCap('aiLog')) break;
       const id = d.id || '';
       if (!aiSessionById(id)) break;
-      void removeAiSessionAndSave(getShellSource()?.app, id);
-      mutateState((s) => {
-        s.aiOpen = s.aiOpen.filter((x) => x !== id);
-      });
-      notify(t('shelf.ai.notice.deleted'));
+      /* 删除是不可逆动作：先开与历史清理共用的确认层，确认后才落盘删除。 */
+      openOverlay({ kind: 'aidel', text: id });
       break;
     }
     case 'aiexportall': {
@@ -2755,6 +2753,17 @@ export function dispatchAction(
       void copyText(renderExportItem(copyTemplateText(s.copyTemplate, s.copyTemplateCustom), vars));
       /* 与「复制」同一条规矩：拿到东西就把浮层收掉 */
       closeOverlay();
+      break;
+    }
+    /* 标注卡复制划线原文：纯文本，不走双链模板；找不到这条线就如实提示 */
+    case 'copymarktext': {
+      const book = findBookOfMark(d.id, d.book);
+      const h = book?.notes?.highlights.find((x) => x.id === d.id);
+      if (!book || !h) {
+        notify(t('notice.mark.notFound'), 'error');
+        break;
+      }
+      void copyText(h.text);
       break;
     }
 
@@ -4901,46 +4910,65 @@ export function dispatchAction(
          对话又会被读回来。removeAiSessionAndSave 是「同步删内存 + 异步
          写文件」，文件由它自己的队列串行写，不会几轮互相覆盖。 */
       aiCardForget(key);
-      for (const s of aiSessions()) {
+      const app = getShellSource()?.app;
+      const hits = aiSessions().filter((s) =>
         /* 有划线就按「这条线 + 这一档」认；没有线的（理论上还没发过消息）
            再按书名 + 原文首句兜一下，绝不把别的对话一起清掉。 */
-        const hit = o.markId
+        o.markId
           ? s.markId === o.markId && s.kind === mode
           : !s.markId &&
             s.kind === mode &&
             s.bookId === (o.bookId ?? '') &&
-            s.turns.some((turn) => turn.text === text);
-        if (hit) void removeAiSessionAndSave(getShellSource()?.app, s.id);
+            s.turns.some((turn) => turn.text === text),
+      );
+      const reopen = () =>
+        openOverlay({
+          kind: 'ai',
+          text: o.text,
+          mode: o.mode,
+          markId: o.markId,
+          bookId: o.bookId,
+          chapterTitle: o.chapterTitle,
+          pinned: o.pinned,
+          anchor: o.anchor,
+        });
+      if (!hits.length) {
+        reopen();
+        notify(t('notice.ai.notFound'), 'error');
+        break;
       }
-      openOverlay({
-        kind: 'ai',
-        text: o.text,
-        mode: o.mode,
-        markId: o.markId,
-        bookId: o.bookId,
-        chapterTitle: o.chapterTitle,
-        pinned: o.pinned,
-        anchor: o.anchor,
+      /* 先同步开回卡片（与原口径一致），落盘回执异步回来再决定提示口径。 */
+      reopen();
+      void Promise.all(hits.map((s) => removeAiSessionAndSave(app, s.id))).then((results) => {
+        const removed = results.some((r) => r.removed);
+        const saved = results.every((r) => r.saved);
+        /* 落盘结果如实回执：没找到对话给「找不到」；内存删了但记录没写进去，
+           改提示写入失败，不假报已清空。 */
+        if (!removed) {
+          notify(t('notice.ai.notFound'), 'error');
+          return;
+        }
+        notify(saved ? t('notice.ai.cleared') : t('notice.ai.deleteFailed'), saved ? undefined : 'error');
+        repaint();
       });
-      notify(t('notice.ai.cleared'));
       break;
     }
     case 'aicopy': {
       /* 复制这一整段对话（问 + 答 + 追问），不是只复制最后一条答案 */
-      const o = getState().overlay;
-      if (!o || o.kind !== 'ai' || o.menu) break;
-      const mode = aiFloatTaskOf(o.mode);
-      const entry = aiCardGet(aiCardKey('ai', mode, o.text || RT.sel?.text || '', o.markId ?? ''));
-      const text = aiTranscript(
-        aiFloatMessages({
-          mode,
-          ask: entry?.ask,
-          answer: entry?.text,
-          error: entry?.status === 'error' ? entry.text : '',
-          turns: entry?.turns,
-        }),
-      );
+      const msgs = aiFloatMessagesOfOverlay();
+      if (!msgs) break;
+      const text = aiTranscript(msgs);
       if (text) void copyText(text);
+      break;
+    }
+    /* 浮框里单独复制某一条 AI 回答：索引对应渲染时拍平的消息顺序，
+       从同一份卡片记录重建消息表，点哪条拷哪条；等待中 / 我方提问没有文本。 */
+    case 'afcopyone': {
+      const msgs = aiFloatMessagesOfOverlay();
+      if (!msgs) break;
+      const one = msgs[Number(d.i)];
+      if (!one || one.role !== 'ai' || !one.text.trim()) break;
+      void copyText(one.text);
       break;
     }
     /* 追问：空面板的第一问与后续轮次共用这一个动作 */
@@ -5043,15 +5071,24 @@ export function dispatchAction(
       const id = getState().overlay?.text || '';
       if (!id) break;
       const app = getShellSource()?.app;
-      void removeAiSessionAndSave(app, id);
-      if (RT.aiChatId === id) {
-        RT.aiLog = [];
-        RT.aiChatId = '';
-      }
-      RT.aiHistOpen = false;
-      closeOverlay();
-      notify(t('notice.ai.cleared'));
-      repaint();
+      void removeAiSessionAndSave(app, id).then((res) => {
+        if (!res.removed) {
+          notify(t('notice.ai.notFound'), 'error');
+          return;
+        }
+        if (RT.aiChatId === id) {
+          RT.aiLog = [];
+          RT.aiChatId = '';
+        }
+        RT.aiHistOpen = false;
+        mutateState((s) => {
+          s.aiOpen = s.aiOpen.filter((x) => x !== id);
+        });
+        closeOverlay();
+        /* 落盘失败如实说：内存已删，但记录没写进去，重启后可能还在，不假报已删除。 */
+        notify(res.saved ? t('notice.ai.cleared') : t('notice.ai.deleteFailed'), res.saved ? undefined : 'error');
+        repaint();
+      });
       break;
     }
 
@@ -5475,6 +5512,24 @@ function setPref(k: string | undefined, v: string | undefined, opts: { silent?: 
       break;
   }
   if (!opts.silent) repaint();
+}
+
+/**
+ * 浮框当前对话摊平成气泡：卡片键查找 + `aiFloatMessages` 重建，整段复制与
+ * 单条复制共用同一份消息表。非 AI 浮框（菜单态 / 无浮层）返回 `null`。
+ */
+function aiFloatMessagesOfOverlay(): AiBubble[] | null {
+  const o = getState().overlay;
+  if (!o || o.kind !== 'ai' || o.menu) return null;
+  const mode = aiFloatTaskOf(o.mode);
+  const entry = aiCardGet(aiCardKey('ai', mode, o.text || RT.sel?.text || '', o.markId ?? ''));
+  return aiFloatMessages({
+    mode,
+    ask: entry?.ask,
+    answer: entry?.text,
+    error: entry?.status === 'error' ? entry.text : '',
+    turns: entry?.turns,
+  });
 }
 
 function findBookOfMark(markId?: string, bookId?: string): ReaderBook | undefined {

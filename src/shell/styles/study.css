@@ -143,7 +143,7 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 60;
+  z-index: var(--z-pop);
   width: 196px;
   padding: 7px;
   background: var(--surface);
@@ -1017,7 +1017,7 @@
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: var(--z-bar-lib);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1749,7 +1749,7 @@
   display: inline-flex;
   flex: none;
   color: var(--t3);
-  transition: transform 220ms cubic-bezier(.4, 0, .2, 1);
+  transition: transform var(--dur-move) var(--ease);
 }
 
 .bzs-foldchev svg {

@@ -36,6 +36,12 @@ describe('统计页 · 目标与口径', () => {
     expect(h).not.toContain('已达标');
   });
 
+  it('热力格与目标卡带 role=button / tabindex=0，键盘可聚焦', () => {
+    const h = viewStats(view());
+    expect(h).toContain('data-act="setgoal" role="button" tabindex="0"');
+    expect(h).toMatch(/data-act="statsday"[^>]*role="button" tabindex="0"/);
+  });
+
   it('没有 checkins 时三套账仍然齐全，不显示空白', () => {
     const h = viewStats(view({ checkins: undefined, stats: { ...view().stats, days: { '2026-11-04': 31 * 60 } } }));
     expect(h).toContain('会话有效');

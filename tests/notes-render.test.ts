@@ -91,6 +91,11 @@ describe('标注多选（笔记页）', () => {
     expect(h).not.toContain('data-act="jumpmark"');
     expect(h).not.toContain('data-act="copylink"');
   });
+
+  it('标注卡动作行有「复制原文」按钮，带着划线 id 与书 id', () => {
+    const h = noteCardHtml(mark('a'));
+    expect(h).toContain('data-act="copymarktext" data-id="a" data-book="b1"');
+  });
 });
 
 describe('笔记页 · 想法标签与书名范围（2026-12-07）', () => {

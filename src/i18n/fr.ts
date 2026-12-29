@@ -2346,4 +2346,7 @@ export const FR: Record<MsgKey, string> = {
   'settings.pdfOcrBaseUrlPh': 'Saisir l’adresse du service',
   'settings.pdfOcrModelPh': 'Saisir le nom du modèle',
   'settings.pdfOcrUrlPh': 'Saisir l’adresse du service OCR',
+  'notes.copyText': 'Copier le texte',
+  'notice.ai.deleteFailed': 'Conversation supprimée sur cet appareil, mais l’enregistrement a échoué ; elle pourrait réapparaître à l’ouverture suivante.',
+  'notice.ai.notFound': 'Conversation introuvable',
 };

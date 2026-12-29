@@ -172,6 +172,18 @@ describe('已解锁：原行为不变', () => {
     expect(said).not.toContain('/');
   });
 
+  it('删除一轮：先弹二次确认层，没确认之前会话还在', () => {
+    canMock.mockReturnValue(true);
+    installSource();
+    seedOne();
+
+    dispatchAction('aidelete', el({ id: 's1' }));
+
+    expect(getState().overlay?.kind).toBe('aidel');
+    expect(getState().overlay?.text).toBe('s1');
+    expect(aiSessionById('s1')).toBeTruthy();
+  });
+
   it('页签恢复显示', () => {
     canMock.mockReturnValue(true);
     const html = studyShell('library', '', { books: 0, notes: 0, chats: 0 });

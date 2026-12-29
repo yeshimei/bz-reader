@@ -11,6 +11,8 @@
  * 默认上限 300 MB（约 100 分钟），超了删最旧的。LRU 是纯函数，能单测。
  * ============================================================ */
 
+import { djb2Hash } from '../core/hash';
+
 export interface CacheMeta {
   key: string;
   /** 字节数 */
@@ -31,9 +33,7 @@ export interface CacheRow {
  * 键会很长），用长度 + djb2 哈希；撞了只会拿到另一段音频，概率极低。
  */
 export function cacheKey(bookId: string, voice: string, text: string): string {
-  let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
-  return `${bookId || 'book'}|${voice}|${text.length}|${(h >>> 0).toString(36)}`;
+  return `${bookId || 'book'}|${voice}|${text.length}|${djb2Hash(text).toString(36)}`;
 }
 
 /**

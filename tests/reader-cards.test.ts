@@ -100,6 +100,25 @@ describe('aiCardHtml · 划词 AI 浮框', () => {
     expect(html).not.toContain('data-act="afdrop"');
   });
 
+  it('每条 AI 回答各有单条复制按钮，下标对上拍平后的顺序；我方提问不给', () => {
+    const html = aiCardHtml({
+      ready: true,
+      mode: 'follow',
+      ask: '解释这一段',
+      answer: '首答',
+      turns: [{ q: '后来呢', a: '追问答' }],
+    });
+    expect(html.match(/data-act="afcopyone"/g) ?? []).toHaveLength(2);
+    /* 拍平顺序：问 0、首答 1、追问 2、追答 3 */
+    expect(html).toContain('data-act="afcopyone" data-i="1"');
+    expect(html).toContain('data-act="afcopyone" data-i="3"');
+  });
+
+  it('等待中的气泡不给复制按钮', () => {
+    const html = aiCardHtml({ ready: true, mode: 'explain', ask: '解释', busy: true });
+    expect(html).not.toContain('data-act="afcopyone"');
+  });
+
   it('结果是用户内容，必须转义', () => {
     expect(
       aiCardHtml({ ready: true, mode: 'explain', ask: '解释这一段', answer: '<img>' }),

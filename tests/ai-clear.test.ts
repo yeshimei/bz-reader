@@ -1,8 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchAction } from '../src/shell/actions';
 import { aiSessions, seedAiSessions, type AiSession } from '../src/data/ai-session';
 import { aiCardGet, aiCardKey, aiCardReset, aiCardSeed } from '../src/shell/ai-card';
 import { DEFAULT_SHELL_STATE, getState, setState } from '../src/shell/state';
+import { setShellSource, type ShellSource } from '../src/shell/source';
+import { t } from '../src/i18n';
+
+const notices = vi.hoisted(() => [] as Array<[string, string | undefined]>);
+vi.mock('../src/core/notice', () => ({
+  notify: (text: string, level?: string) => notices.push([text, level]),
+}));
 
 /* ============================================================
  * AI 卡左下角的「清空这段对话」（2026-11-16）
@@ -67,6 +74,8 @@ afterEach(() => {
   aiCardReset();
   seedAiSessions([]);
   setState({ ...DEFAULT_SHELL_STATE });
+  setShellSource(null);
+  notices.length = 0;
 });
 
 describe('AI 卡 · 清空对话', () => {
@@ -120,5 +129,26 @@ describe('AI 卡 · 清空对话', () => {
 
     expect(aiSessions().map((s) => s.id)).toEqual(['s2']);
     expect(aiCardGet(otherKey)?.text).toBe('另一份答案');
+  });
+
+  it('落盘失败：会话已从内存移除，但不假报已清空，改提示写入失败', async () => {
+    const adapter = {
+      write: async () => {
+        throw new Error('disk full');
+      },
+      exists: async () => false,
+      mkdir: async () => undefined,
+      remove: async () => undefined,
+    };
+    setShellSource({ app: { vault: { adapter, configDir: '.obsidian' } } } as unknown as ShellSource);
+
+    dispatchAction('aifloatclear', el());
+    dispatchAction('aifloatclearyes', el());
+    await vi.waitFor(() => expect(notices.length).toBeGreaterThan(0));
+
+    const said = notices.map(([text]) => text);
+    expect(aiSessions()).toHaveLength(0);
+    expect(said).not.toContain(t('notice.ai.cleared'));
+    expect(said).toContain(t('notice.ai.deleteFailed'));
   });
 });

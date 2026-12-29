@@ -15,6 +15,7 @@
  * ============================================================ */
 import type { FoliateBook, FoliateSection, FoliateTOCItem } from '../types/foliate';
 import { KEEP_FRAME_ATTR } from './blob-srcdoc';
+import { djb2Hash } from '../core/hash';
 import { collectImageRefs, escXhtml, markdownToXhtml } from '../data/clip-epub/markdown';
 
 export type ClipChapterState = 'unread' | 'read' | 'saved';
@@ -101,9 +102,7 @@ const DEFAULT_LABELS: ClipBookLabels = {
 };
 
 function hashId(input: string): string {
-  let h = 5381;
-  for (let i = 0; i < input.length; i++) h = ((h << 5) + h + input.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
+  return djb2Hash(input).toString(36);
 }
 
 /* 书页样式。

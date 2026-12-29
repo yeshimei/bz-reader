@@ -2335,4 +2335,7 @@ export const ZH_TW: Record<MsgKey, string> = {
   'settings.pdfOcrBaseUrlPh': '填寫服務位址',
   'settings.pdfOcrModelPh': '填寫模型名稱',
   'settings.pdfOcrUrlPh': '填寫 OCR 服務位址',
+  'notes.copyText': '複製原文',
+  'notice.ai.deleteFailed': '對話已從本機移除，但寫入記錄失敗，下次打開可能還在。',
+  'notice.ai.notFound': '沒找到這段對話',
 };

@@ -210,7 +210,7 @@
   line-height: 1.35;
   letter-spacing: 0.01em;
   color: var(--chg-ink-2);
-  transition: color 0.14s ease;
+  transition: color var(--dur) var(--ease);
 }
 
 .bzs-chgn .bzs-chgn-v.on .v {

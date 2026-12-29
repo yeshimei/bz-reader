@@ -119,6 +119,32 @@ describe('复制：点完收起浮层', () => {
        obsidian:// 那条路退到「复制概要链接」与老链接兼容。 */
     expect(writes[0]).toContain('[[书/b1.epub#bzr-cfi=');
   });
+
+  it('复制标注卡的划线原文：纯文本，不走双链模板', async () => {
+    const { markId } = setup();
+    const writes = stubClipboard();
+
+    dispatchAction('copymarktext', el({ id: markId, book: 'b1' }));
+
+    await vi.waitFor(() => expect(writes).toEqual(['划线原文一段']));
+  });
+
+  it('复制标注原文：未带书 id 时按划线 id 全库兜底找到归属书', async () => {
+    const b1 = testBook('b1', '第一本');
+    const b2 = testBook('b2', '第二本');
+    const mark = addHighlight(b2 as never, {
+      text: '第二本里的划线',
+      cfiRange: 'cfi2',
+      chapterTitle: '第二章',
+      color: 'green',
+    });
+    install([b1, b2]);
+    const writes = stubClipboard();
+
+    dispatchAction('copymarktext', el({ id: mark.id }));
+
+    await vi.waitFor(() => expect(writes).toEqual(['第二本里的划线']));
+  });
 });
 
 describe('想法全文：展开动作', () => {

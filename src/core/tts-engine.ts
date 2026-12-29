@@ -11,6 +11,7 @@
  * 其它地址走 OpenAI 兼容的 `/v1/audio/speech`——和本地那套同一个函数。
  * ============================================================ */
 
+import { djb2Hash } from './hash';
 import { synthesizeSpeech } from './tts-api';
 import { LOCAL_MIME, synthesizeLocal, type LocalRequester, type TtsFormat } from './tts-local';
 import { DEEPSEEK_TTS_BASE, ttsProtocolOf } from './tts-protocol';
@@ -64,9 +65,7 @@ function endpointTag(url: string | null | undefined): string {
     .replace(/\/+$/, '')
     .toLowerCase();
   if (!base) return 'default';
-  let h = 5381;
-  for (let i = 0; i < base.length; i += 1) h = ((h << 5) + h + base.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
+  return djb2Hash(base).toString(36);
 }
 
 /**

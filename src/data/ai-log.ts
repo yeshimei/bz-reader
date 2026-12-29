@@ -444,13 +444,19 @@ export async function archiveAiSessionAndSave(
   return true;
 }
 
+/**
+ * 删除会话并落盘。
+ *
+ * 返回两段结果，方便调用方如实回执：`removed` 是内存里这条是否存在并已移除，
+ * `saved` 是记录有没有写成功——落盘失败不能照样弹「已删除」。
+ */
 export async function removeAiSessionAndSave(
   app: App | null | undefined,
   id: string,
-): Promise<boolean> {
-  if (!removeAiSession(id)) return false;
-  await saveAiLog(app);
-  return true;
+): Promise<{ removed: boolean; saved: boolean }> {
+  if (!removeAiSession(id)) return { removed: false, saved: false };
+  const saved = await saveAiLog(app);
+  return { removed: true, saved };
 }
 
 /**

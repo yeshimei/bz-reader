@@ -266,11 +266,20 @@ describe('ai-sessions.json · 落盘与读回', () => {
 
   it('删除一条：重新读文件，记录没了', async () => {
     const id = (await recordAiTurn(app, base))!;
-    await expect(removeAiSessionAndSave(app, id)).resolves.toBe(true);
+    await expect(removeAiSessionAndSave(app, id)).resolves.toEqual({ removed: true, saved: true });
     expect(disk().sessions).toEqual([]);
 
     seedAiSessions([]);
     await loadAiLog(app);
+    expect(aiSessionById(id)).toBeUndefined();
+  });
+
+  it('删除落盘失败：内存已移除，但 saved 如实为 false，不假报成功', async () => {
+    const id = (await recordAiTurn(app, base))!;
+    adapter.write = async () => {
+      throw new Error('disk full');
+    };
+    await expect(removeAiSessionAndSave(app, id)).resolves.toEqual({ removed: true, saved: false });
     expect(aiSessionById(id)).toBeUndefined();
   });
 

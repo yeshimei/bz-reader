@@ -350,7 +350,7 @@ function heatHtml(a: RichStats, ui: StatsUiState): string {
     const k = dayKey(base - i * MS_DAY);
     const sec = a.fullEff[k] || 0;
     const on = ui.day === k ? ' on' : '';
-    cells.push(`<i class="l${statsHeatLevel(sec)}${on}" data-act="statsday" data-v="${esc(k)}">` +
+    cells.push(`<i class="l${statsHeatLevel(sec)}${on}" data-act="statsday" data-v="${esc(k)}" role="button" tabindex="0">` +
       `<span class="bzs-sr-only">${esc(k)} · ${esc(clock(sec))}</span></i>`);
   }
   const active = Object.values(a.fullEff).filter((v) => v > 0).length;
@@ -683,7 +683,7 @@ function booksHtml(a: RichStats): string {
   return section('stats.f.sect.goalBooks') +
     /* 年度目标卡整体可点：原型没有可调控件，但目标仍要能改。
        入口挂在卡片上，视觉与原型一致，档位收在 setgoal 弹层里。 */
-    `<div class="grid2"><div class="card" data-act="setgoal" style="cursor:pointer"><div class="card-h"><b>${esc(T('stats.f.goal.title'))}</b><span class="spacer"></span>` +
+    `<div class="grid2"><div class="card" data-act="setgoal" role="button" tabindex="0" style="cursor:pointer"><div class="card-h"><b>${esc(T('stats.f.goal.title'))}</b><span class="spacer"></span>` +
     `<span class="note">${esc(T('stats.f.goal.goalLabel', { n: a.goal }))}</span></div>${goalHtml(a)}</div>` +
     `<div class="card"><div class="card-h"><b>${esc(T('stats.f.invest.title'))}</b></div>${rankHtml(a)}</div></div>` +
     `<div class="grid2" style="margin-top:14px">` +

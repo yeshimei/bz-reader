@@ -380,13 +380,13 @@ function overlayTtsVoices(): string {
     v === 'stella' ? t('settings.ttsVoice.stella') : v === 'tide' ? t('settings.ttsVoice.tide') : v;
   const rows = list
     .map(
-      (id) => `<button class="bzs-vrow${id === selected ? ' on' : ''}" data-act="ttsvoicepick" data-v="${esc(id)}">
+      (id) => `<div class="bzs-vrow${id === selected ? ' on' : ''}" data-act="ttsvoicepick" data-v="${esc(id)}" role="button" tabindex="0">
         <span class="nm">${esc(name(id))}</span>
         <span class="code">${esc(id)}</span>
         <span class="sp"></span>
-        <span class="listen" data-act="ttsvoicelisten" data-v="${esc(id)}">${t('settings.ttsVoice.listen')}</span>
+        <button type="button" class="listen" data-act="ttsvoicelisten" data-v="${esc(id)}">${t('settings.ttsVoice.listen')}</button>
         ${id === selected ? ico('check') : ''}
-      </button>`,
+      </div>`,
     )
     .join('');
   const manualKey = engine === 'local' ? 'ttsVoiceLocal' : 'ttsVoiceOnline';
@@ -2512,6 +2512,15 @@ export class OverlayLayer {
           e.preventDefault();
           this.onAction('semhittotext', row);
           return;
+        }
+        /* 其余 role=button 的整卡 / 行：原生 button 自己会触发 click，这里只兜 div。 */
+        if (el.tagName !== 'BUTTON') {
+          const any = el.closest<HTMLElement>('[data-act]');
+          if (any) {
+            e.preventDefault();
+            this.onAction(any.dataset.act || '', any);
+            return;
+          }
         }
       }
       if (el?.dataset?.role !== 'aifollow') return;

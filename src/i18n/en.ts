@@ -2348,4 +2348,7 @@ export const EN: Record<MsgKey, string> = {
   'settings.pdfOcrBaseUrlPh': 'Enter service URL',
   'settings.pdfOcrModelPh': 'Enter model name',
   'settings.pdfOcrUrlPh': 'Enter OCR service URL',
+  'notes.copyText': 'Copy text',
+  'notice.ai.deleteFailed': 'Conversation removed from this device, but saving failed; it may reappear next time you open the app.',
+  'notice.ai.notFound': 'Conversation not found',
 };

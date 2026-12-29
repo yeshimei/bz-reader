@@ -3261,8 +3261,11 @@ textarea.idea:focus {
   padding: 3px 9px;
   border: 1px solid var(--line);
   border-radius: 99px;
+  background: none;
+  appearance: none;
   font-size: 11px;
   color: var(--t2);
+  cursor: pointer;
 }
 
 .bzs-vrow .listen:hover {

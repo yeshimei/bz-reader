@@ -5,6 +5,8 @@
  * 图标一律用 CSS 画（和原型一致）：随 currentColor 变色，不占包体。
  * ============================================================ */
 
+import { djb2Hash } from '../core/hash';
+
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   cls?: string,
@@ -57,9 +59,7 @@ export function durationLabel(seconds: number): string {
  * 明度压到 22–31%：封面要能托住白字，又不能抢界面里唯一那个强调色。
  */
 export function coverColors(seed: string): { c1: string; c2: string } {
-  let h = 5381;
-  for (let i = 0; i < seed.length; i++) h = ((h << 5) + h + seed.charCodeAt(i)) | 0;
-  const n = h >>> 0;
+  const n = djb2Hash(seed);
   const hue = n % 360;
   const sat = 16 + ((n >> 7) % 10);
   const light = 28 + ((n >> 13) % 5);

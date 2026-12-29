@@ -18,7 +18,7 @@ import {
   type AiFloatState,
   type AiFloatTask,
 } from './ai-menu';
-import { esc } from './render/html';
+import { esc, icoNative } from './render/html';
 import { ideaTextHtml } from './render/idea-inline';
 import { SEND_ICON } from './idea-sheet';
 import { isMobileEnv } from '../core/mobile';
@@ -123,7 +123,7 @@ export function aiMessagesHtml(input: AiFloatState & { at?: string }): string {
   if (!msgs.length) {
     return `<div class="bzs-af-empty">${esc(t('ai.float.empty'))}</div>`;
   }
-  const bubble = (m: AiBubble): string => {
+  const bubble = (m: AiBubble, i: number): string => {
     const cls = m.role === 'me' ? 'bzs-pm is-me' : 'bzs-pm is-ai';
     if (m.pending) {
       return `<div class="${cls}"><div class="tx"><span class="bzs-typing"><i></i><i></i><i></i></span></div></div>`;
@@ -132,16 +132,24 @@ export function aiMessagesHtml(input: AiFloatState & { at?: string }): string {
     const md = m.role === 'ai' && !m.error ? ' data-ai-md' : '';
     /* 来源挂在气泡里、跟着答案走：首问那份在正文气泡，追问那份在对应轮次 */
     const src = m.role === 'ai' && !m.error ? floatSourcesHtml(m.sources ?? []) : '';
+    /* 单条复制：每条 AI 回答（含失败轮的说明文字）都能单独拷；我方提问、等待中不给。 */
+    const copy =
+      m.role === 'ai' && m.text.trim()
+        ? `<button type="button" class="bzs-ai-act" data-act="afcopyone" data-i="${i}"><span class="bzs-sr-only">${esc(
+            t('ai.card.copy'),
+          )}</span>${icoNative('copy', 13)}</button>`
+        : '';
     /* 删单轮：挂在每一轮追问的 AI 气泡上（含失败轮次——发错了同样要能删），
        首问不带 turn 下标，所以不会被误挂上。 */
     const drop =
       m.role === 'ai' && m.turn !== undefined
         ? `<button type="button" class="bzs-af-turbdrop" data-act="afdrop" data-i="${m.turn}"><span class="bzs-sr-only">${esc(t('ai.float.dropTurn'))}</span>${esc(t('ai.float.dropTurn'))}</button>`
         : '';
-    return `<div class="${cls}${bad}"><div class="tx"${md}>${esc(m.text)}</div>${src}${drop}</div>`;
+    const acts = copy || drop ? `<div class="bzs-ai-acts">${copy}${drop}</div>` : '';
+    return `<div class="${cls}${bad}"><div class="tx"${md}>${esc(m.text)}</div>${src}${acts}</div>`;
   };
   const time = input.at ? `<div class="bzs-af-time">${esc(input.at)}</div>` : '';
-  return `${time}${msgs.map(bubble).join('')}`;
+  return `${time}${msgs.map((m, i) => bubble(m, i)).join('')}`;
 }
 
 /**

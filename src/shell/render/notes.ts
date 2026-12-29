@@ -64,6 +64,7 @@ export function noteCardHtml(m: MarkRow, showLoc = true, picked = false, select 
               <button data-act="copylink" data-id="${esc(m.id)}" data-book="${esc(m.bookId)}">⧉ ${t('notes.bilink')}${
                 can('bilink') ? '' : `<i class="pro">${t('notes.pro')}</i>`
               }</button>
+              <button data-act="copymarktext" data-id="${esc(m.id)}" data-book="${esc(m.bookId)}">${t('notes.copyText')}</button>
               <span class="when">${fmtWhen(m.createdAt)}</span>
             </div>`
         : ''

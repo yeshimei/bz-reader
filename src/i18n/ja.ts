@@ -2338,4 +2338,7 @@ export const JA: Record<MsgKey, string> = {
   'settings.pdfOcrBaseUrlPh': 'サービスアドレスを入力',
   'settings.pdfOcrModelPh': 'モデル名を入力',
   'settings.pdfOcrUrlPh': 'OCR サービスのアドレスを入力',
+  'notes.copyText': '原文をコピー',
+  'notice.ai.deleteFailed': 'この会話は端末から削除しましたが、保存に失敗しました。次回起動時に戻っている可能性があります。',
+  'notice.ai.notFound': 'この会話は見つかりません',
 };

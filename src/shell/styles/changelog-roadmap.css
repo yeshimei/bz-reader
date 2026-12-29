@@ -117,7 +117,7 @@
 .bzs-chgn-fbit{
   display:flex;flex-direction:column;min-width:0;padding:10px 11px;
   border:1px solid var(--chg-line-soft);border-radius:10px;background:var(--chg-panel);
-  transition:border-color .14s,box-shadow .14s;
+  transition:border-color var(--dur) var(--ease),box-shadow var(--dur) var(--ease);
 }
 .bzs-chgn-fbit:hover{border-color:color-mix(in srgb,var(--chg-accent) 40%,transparent);box-shadow:0 3px 12px -8px rgba(0,0,0,.5)}
 /* 状态点与标题同一个 flex 行、垂直居中。
@@ -225,7 +225,7 @@
   --cc-line:var(--background-modifier-border,rgba(0,0,0,.12));
   --cc-accent:var(--interactive-accent,var(--text-accent,#7856d6));
   --cc-accent-soft:color-mix(in srgb,var(--cc-accent) 12%,transparent);
-  position:fixed;inset:0;z-index:300;display:grid;place-items:center;
+  position:fixed;inset:0;z-index:var(--z-confirm);display:grid;place-items:center;
   background:rgba(0,0,0,.5);font-family:-apple-system,"Segoe UI",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
 }
 .bzs-chgn-confirm[hidden]{display:none}

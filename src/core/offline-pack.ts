@@ -20,6 +20,7 @@
  * 音频都在调用方，这样规则层能在 node 里逐条断言。
  * ============================================================ */
 
+import { djb2Hash } from './hash';
 import { LEGACY_OFFLINE_DIR, rootSubdir } from './plugin-path';
 
 /**
@@ -108,9 +109,7 @@ export function safeName(raw: string): string {
  * 书库里的几万个名字，又不至于把路径拉长。
  */
 export function shortHash(raw: string): string {
-  let h = 5381;
-  for (let i = 0; i < raw.length; i += 1) h = ((h << 5) + h + raw.charCodeAt(i)) | 0;
-  return (h >>> 0).toString(36);
+  return djb2Hash(raw).toString(36);
 }
 
 export function packagePath(bookTitle: string): string {

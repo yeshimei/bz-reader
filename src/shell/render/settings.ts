@@ -1340,7 +1340,7 @@ export function viewSettings(v: SettingsView): string {
     : `<button class="bzs-switch${clipOn ? ' on' : ''}" data-act="toggle" data-k="clipBook"><span class="bzs-sr-only">${t(
         'settings.bz.clip',
       )}</span></button>`;
-  const clipCard = `<div class="bzs-cap${clipOn ? ' is-on' : ''}"${bzOk ? '' : ' data-act="bzjump"'}>
+  const clipCard = `<div class="bzs-cap${clipOn ? ' is-on' : ''}"${bzOk ? '' : ' data-act="bzjump" role="button" tabindex="0"'}>
       <span class="bzs-capico${bzOk ? '' : ' is-muted'}">${ico('shelf')}</span>
       <div class="bzs-capmain">
         <div class="bzs-cap-t"><b>${t('settings.bz.clip')}</b>${
@@ -1365,7 +1365,7 @@ export function viewSettings(v: SettingsView): string {
     `<div class="bzs-capfield"><span>${label}</span><button class="bzs-switch${on ? ' on' : ''}"${
       enabled ? '' : ' disabled'
     } data-act="toggle" data-k="${k}"><span class="bzs-sr-only">${label}</span></button></div>`;
-  const kbCard = `<div class="bzs-cap${kbLinked ? ' is-on' : ''}"${bzOk ? '' : ' data-act="bzjump"'}>
+  const kbCard = `<div class="bzs-cap${kbLinked ? ' is-on' : ''}"${bzOk ? '' : ' data-act="bzjump" role="button" tabindex="0"'}>
       <span class="bzs-capico${kbLinked ? '' : ' is-muted'}">${ico('ai')}</span>
       <div class="bzs-capmain">
         <div class="bzs-cap-t"><b>${t('settings.bz.kb')}</b>${chip(
@@ -1520,7 +1520,7 @@ export function viewSettings(v: SettingsView): string {
       </div>
     </div>`;
   const islandReady = homeOn && v.home?.island === true;
-  const islandCard = `<div class="bzs-cap${homeOn ? ' is-on' : ''}"${homeOn ? '' : ' data-act="homejump"'}>
+  const islandCard = `<div class="bzs-cap${homeOn ? ' is-on' : ''}"${homeOn ? '' : ' data-act="homejump" role="button" tabindex="0"'}>
       <span class="bzs-capico${homeOn ? '' : ' is-muted'}">${ico('monitor')}</span>
       <div class="bzs-capmain">
         <div class="bzs-cap-t"><b>${t('settings.home.island')}</b></div>

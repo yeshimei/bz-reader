@@ -2344,4 +2344,7 @@ export const DE: Record<MsgKey, string> = {
   'settings.pdfOcrBaseUrlPh': 'Dienstadresse eingeben',
   'settings.pdfOcrModelPh': 'Modellnamen eingeben',
   'settings.pdfOcrUrlPh': 'OCR-Dienstadresse eingeben',
+  'notes.copyText': 'Text kopieren',
+  'notice.ai.deleteFailed': 'Gespräch wurde auf diesem Gerät entfernt, aber das Speichern ist fehlgeschlagen; es erscheint beim nächsten Öffnen eventuell wieder.',
+  'notice.ai.notFound': 'Gespräch nicht gefunden',
 };

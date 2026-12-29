@@ -36,7 +36,7 @@
    挂在阅读区里会跟着滚动。框外压暗用 9999px 阴影做到，不依赖 canvas。 */
 .bzs-ai-veil {
   position: fixed;
-  z-index: 40;
+  z-index: var(--z-bar);
   cursor: crosshair;
   background: rgba(24, 20, 14, .30);
   touch-action: none;
@@ -628,7 +628,7 @@ body.is-mobile .bzr-ttsresume-wrap {
   left: 50%;
   bottom: calc(var(--bzr-ocr-bottom, 14px) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  z-index: 42;
+  z-index: var(--z-bar-ocr);
   max-width: calc(100% - 20px);
 }
 
@@ -708,7 +708,7 @@ body.is-mobile .bzr-ttsresume-wrap {
   height: 100%;
   border-radius: 2px;
   background: var(--interactive-accent);
-  transition: width 0.2s ease;
+  transition: width var(--dur) var(--ease);
 }
 
 .bzr-ocrbtn {
@@ -804,7 +804,7 @@ body.is-mobile.has-ocrbar .bzr-ttsbar-wrap {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  z-index: 41;
+  z-index: var(--z-bar-tts);
   width: min(440px, calc(100% - 24px));
 }
 

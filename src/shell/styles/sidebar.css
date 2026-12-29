@@ -900,7 +900,7 @@
   color: var(--t3);
   white-space: nowrap;
   cursor: pointer;
-  transition: color .14s, background .14s;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
 
 /* Obsidian 原生图标是 24 viewBox、2 描边：16px 下和宿主自己的小按钮同档 */
@@ -966,7 +966,7 @@
   position: absolute;
   left: 8px;
   bottom: calc(100% + 8px);
-  z-index: 70;
+  z-index: var(--z-pop-picker);
   width: 296px;
   max-width: calc(100% - 16px);
   padding: 8px;

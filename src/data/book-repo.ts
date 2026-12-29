@@ -12,6 +12,7 @@ import { emptyNotes, emptyReading, type BookFormat, type ReaderBook } from './sc
    新路径又查不到，引用页签不刷新。pdf-backlink 不反向依赖本模块，单向 import 无循环。 */
 import { invalidatePdfBacklinks } from './pdf-backlink';
 import { isClipBookRecord } from './clip-book-entry';
+import { djb2Hash } from '../core/hash';
 
 /** 基础版认得的格式。高级版放开全部，由调用方传 allowed 覆盖。 */
 export const BASE_FORMATS: BookFormat[] = ['epub', 'txt', 'base'];
@@ -56,9 +57,7 @@ export function formatOf(path: string): BookFormat | null {
 
 /** 稳定 id：djb2 哈希（碰撞概率对「一个 vault 的书」足够低，且不依赖路径长度） */
 export function hashId(input: string): string {
-  let h = 5381;
-  for (let i = 0; i < input.length; i++) h = ((h << 5) + h + input.charCodeAt(i)) | 0;
-  return `b${(h >>> 0).toString(36)}`;
+  return `b${djb2Hash(input).toString(36)}`;
 }
 
 /** vault 里所有认得的书（只读文件列表，不读内容——扫描要快） */
