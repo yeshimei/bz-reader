@@ -199,6 +199,254 @@ export function createPlugin(cfg: PluginConfig) {
      * 却让命令跳过去」的自相矛盾。
      */
     readonly readerApi = {
+      /** 跨插件门面版本：v2 补齐书库读取、设置读写、命令与通用 invoke */
+      version: 2,
+      /** 列出本插件全部命令（短 id + Obsidian 完整 id），新工作台组件可直接 command 调用 */
+      commands: (): Array<{ id: string; shortId: string; reader: boolean }> =>
+        COMMANDS.map((c) => ({ id: `bz-reader:${c.id}`, shortId: c.id, reader: !!c.reader })),
+      /** 执行一条本插件命令；返回是否找到并分发（阅读类命令没开书时仍会提示先开书） */
+      command: (id: string): boolean => {
+        const raw = String(id ?? '').trim();
+        if (!raw) return false;
+        const short = raw.startsWith('bz-reader:') ? raw.slice('bz-reader:'.length) : raw;
+        if (!COMMANDS.some((c) => c.id === short)) return false;
+        this.runCommandById(short);
+        return true;
+      },
+      /** 书库快照（仅可序列化字段）：供新工作台组件直接取数，不必读插件 JSON */
+      listBooks: (includeArchived = false) =>
+        this.repo.all()
+          .filter((b) => includeArchived || !b.archivedAt)
+          .map((b) => ({
+            id: b.id,
+            title: b.meta.title || '',
+            subtitle: b.meta.subtitle || '',
+            author: b.meta.author || '',
+            publisher: b.meta.publisher || '',
+            description: b.meta.description || '',
+            format: b.fileRef.format,
+            vaultPath: b.fileRef.vaultPath,
+            size: b.fileRef.size ?? 0,
+            coverPath: b.meta.coverPath || '',
+            wordCount: b.meta.wordCount ?? 0,
+            progress: Number.isFinite(b.reading?.position?.percent) ? b.reading.position.percent : 0,
+            cfi: b.reading?.position?.cfi || '',
+            chapterTitle: b.reading?.position?.chapterTitle || '',
+            totalReadTime: b.reading?.stats?.totalReadTime ?? 0,
+            lastReadTime: b.reading?.stats?.lastReadTime ?? 0,
+            completedTime: b.reading?.stats?.completedTime ?? 0,
+            rating: b.reading?.stats?.rating ?? 0,
+            addedAt: b.addedAt,
+            updatedAt: b.updatedAt,
+            favorite: !!b.favorite,
+            shelf: b.shelf || '',
+            shelves: Array.isArray(b.shelves) ? [...b.shelves] : [],
+            archivedAt: b.archivedAt ?? 0,
+            fileMissing: !!b.fileRef.fileMissing,
+            highlightCount: (b.notes?.highlights ?? []).length,
+            excerptCount: (b.notes?.excerpts ?? []).length,
+            bookmarkCount: (b.notes?.bookmarks ?? []).length,
+          })),
+      /** 单本书完整详情（含划线 / 摘录 / 书签 / 阅读会话）；找不到返回 null */
+      getBook: (bookId: string) => {
+        const b = this.repo.byId(String(bookId ?? '').trim());
+        if (!b) return null;
+        return {
+          id: b.id,
+          title: b.meta.title || '',
+          author: b.meta.author || '',
+          format: b.fileRef.format,
+          vaultPath: b.fileRef.vaultPath,
+          progress: Number.isFinite(b.reading?.position?.percent) ? b.reading.position.percent : 0,
+          cfi: b.reading?.position?.cfi || '',
+          chapterTitle: b.reading?.position?.chapterTitle || '',
+          position: { ...b.reading?.position },
+          stats: { ...b.reading?.stats },
+          sessions: [...(b.reading?.sessions ?? [])],
+          highlights: (b.notes?.highlights ?? []).map((h) => ({ ...h })),
+          excerpts: (b.notes?.excerpts ?? []).map((e) => ({ ...e })),
+          bookmarks: (b.notes?.bookmarks ?? []).map((m) => ({ ...m })),
+          favorite: !!b.favorite,
+          shelf: b.shelf || '',
+          shelves: Array.isArray(b.shelves) ? [...b.shelves] : [],
+          archivedAt: b.archivedAt ?? 0,
+          fileMissing: !!b.fileRef.fileMissing,
+        };
+      },
+      listHighlights: (bookId?: string) => {
+        const id = String(bookId ?? '').trim();
+        const books = id ? [this.repo.byId(id)].filter((b): b is ReaderBook => !!b) : this.repo.all().filter((b) => !b.archivedAt);
+        return books.flatMap((b) => (b.notes?.highlights ?? []).map((h) => ({ ...h, bookId: b.id, bookTitle: b.meta.title || '' })));
+      },
+      listBookmarks: (bookId?: string) => {
+        const id = String(bookId ?? '').trim();
+        const books = id ? [this.repo.byId(id)].filter((b): b is ReaderBook => !!b) : this.repo.all().filter((b) => !b.archivedAt);
+        return books.flatMap((b) => (b.notes?.bookmarks ?? []).map((m) => ({ ...m, bookId: b.id, bookTitle: b.meta.title || '' })));
+      },
+      listExcerpts: (bookId?: string) => {
+        const id = String(bookId ?? '').trim();
+        const books = id ? [this.repo.byId(id)].filter((b): b is ReaderBook => !!b) : this.repo.all().filter((b) => !b.archivedAt);
+        return books.flatMap((b) => (b.notes?.excerpts ?? []).map((e) => ({ ...e, bookId: b.id, bookTitle: b.meta.title || '' })));
+      },
+      /** 书库汇总统计 */
+      getStats: () => {
+        const books = this.repo.all().filter((b) => !b.archivedAt);
+        const totalReadTime = books.reduce((sum, b) => sum + (b.reading?.stats?.totalReadTime ?? 0), 0);
+        return {
+          books: books.length,
+          inProgress: books.filter((b) => (b.reading?.position?.percent ?? 0) > 0 && (b.reading?.position?.percent ?? 0) < 0.99).length,
+          completed: books.filter((b) => !!b.reading?.stats?.completedTime || (b.reading?.position?.percent ?? 0) >= 0.99).length,
+          favorites: books.filter((b) => !!b.favorite).length,
+          highlights: books.reduce((sum, b) => sum + (b.notes?.highlights ?? []).length, 0),
+          excerpts: books.reduce((sum, b) => sum + (b.notes?.excerpts ?? []).length, 0),
+          bookmarks: books.reduce((sum, b) => sum + (b.notes?.bookmarks ?? []).length, 0),
+          totalReadTime,
+        };
+      },
+      /** 阅读偏好与设置 */
+      getPrefs: () => this.currentPrefs(),
+      setPrefs: (patch: Record<string, unknown>): void => this.setPrefs(patch as never),
+      getSettings: () => ({ ...this.cfg.settings }),
+      setSettings: (patch: Record<string, unknown>): void => this.setSettings(patch as never),
+      /** 插件版本号 */
+      versionInfo: (): string => String(this.manifest?.version || ''),
+      /** 书籍属性与目标（真实落盘，复用壳层同一套写入） */
+      setFavorite: (id: string, on: boolean): void => {
+        this.patchBook(String(id ?? ''), (b) => {
+          if (on) b.favorite = true;
+          else delete b.favorite;
+        });
+      },
+      setShelf: (id: string, name: string): void => {
+        this.patchBook(String(id ?? ''), (b) => {
+          b.shelf = String(name ?? '');
+        });
+      },
+      setBookShelves: (id: string, names: string[]): void => {
+        this.patchBook(String(id ?? ''), (b) => {
+          const list = Array.isArray(names) ? names.map((x) => String(x)) : [];
+          b.shelves = list;
+          b.shelf = list[0] ?? '';
+        });
+      },
+      setShelfList: (list: string[]): void => {
+        const data = this.store.get();
+        data.shelves = Array.isArray(list) ? list.map((x) => String(x)) : [];
+        this.store.touch();
+      },
+      setGoal: (n: number): void => {
+        const data = this.store.get();
+        data.goal = Math.max(0, Math.round(Number(n) || 0));
+        this.store.touch();
+      },
+      setDailyGoal: (minutes: number): void => {
+        const data = this.store.get();
+        data.dailyGoalMinutes = Math.max(0, Math.round(Number(minutes) || 0));
+        this.store.touch();
+      },
+      getGoal: () => {
+        const data = this.store.get();
+        return {
+          goal: data.goal ?? 0,
+          dailyGoalMinutes: data.dailyGoalMinutes ?? 0,
+          shelves: [...(data.shelves ?? [])],
+        };
+      },
+      setBookTypography: (bookId: string, patch: Record<string, unknown>): void => this.setBookTypography(String(bookId ?? ''), patch as never),
+      resetBookTypography: (bookId: string): void => this.resetBookTypography(String(bookId ?? '')),
+      /** 在已打开的阅读页里搜正文；没开书返回空数组 */
+      searchText: async (kw: string) => {
+        const view = this.activeReader();
+        return view ? view.searchText(String(kw ?? '')) : [];
+      },
+      currentBookId: (): string => this.activeReader()?.currentBookId ?? '',
+      currentText: (): string => this.activeReader()?.pageText() ?? '',
+      closeTocSidebar: (): void => this.closeTocSidebar(),
+      syncShelf: (): void => { void this.syncShelf(); },
+      openChangelog: (): void => this.openChangelog(),
+      /** 打开书架里的指定页签：undefined = 书架，review / notes / stats / settings 由 openStudy 分派 */
+      openStudy: (tab?: string): void => this.openStudy(tab === 'review' || tab === 'notes' || tab === 'stats' || tab === 'settings' ? tab : undefined),
+      openImportPanel: (): void => this.openImportPanel(),
+      openSemanticSearchPanel: (): void => this.openSemanticSearchPanel(),
+      openTocSidebar: (mode: 'toc' | 'ai' = 'toc'): void => this.openTocSidebar(mode),
+      attachAiContext: (kind: 'quote' | 'body' | 'note', text: string, meta?: string): void => this.attachAiContext(kind, text, meta),
+      /** 通用动作入口：按 action 调用本门面的任意方法（camelCase 或 kebab-case）；
+       *  方法参数用 payload.args 传数组，或直接走内置的常用命名参数映射。 */
+      invoke: async (action: string, payload: Record<string, unknown> = {}) => {
+        const p = payload && typeof payload === 'object' ? payload : {};
+        const key = String(action ?? '').trim().replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
+        const api = this.readerApi as unknown as Record<string, unknown>;
+        const text = (v: unknown): string => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+        const pick = (value: unknown, fallback: unknown = ''): unknown => value ?? fallback;
+        let args: unknown[];
+        switch (key) {
+          case 'command': args = [text(p.id ?? p.shortId)]; break;
+          case 'getBook': args = [text(p.id ?? p.bookId)]; break;
+          case 'listBooks': args = [p.includeArchived === true]; break;
+          case 'listHighlights': args = [pick(p.bookId, undefined)]; break;
+          case 'listBookmarks': args = [pick(p.bookId, undefined)]; break;
+          case 'listExcerpts': args = [pick(p.bookId, undefined)]; break;
+          case 'openBookById': args = [text(p.id ?? p.bookId)]; break;
+          case 'openHighlight': args = [text(p.bookId), text(p.id ?? p.highlightId)]; break;
+          case 'openBookmark': args = [text(p.bookId), text(p.id ?? p.bookmarkId)]; break;
+          case 'ttsChapter': args = [pick(p.dir, 'next')]; break;
+          case 'setTtsRate': args = [Number(p.rate)]; break;
+          case 'setPrefs':
+          case 'setSettings': args = [p.patch ?? p]; break;
+          case 'setFavorite': args = [text(p.id ?? p.bookId), p.on !== false]; break;
+          case 'setShelf': args = [text(p.id ?? p.bookId), text(p.name ?? p.shelf)]; break;
+          case 'setBookShelves': args = [text(p.id ?? p.bookId), Array.isArray(p.names) ? p.names : []]; break;
+          case 'setShelfList': args = [Array.isArray(p.list) ? p.list : []]; break;
+          case 'setGoal': args = [Number(p.goal ?? p.n ?? 0)]; break;
+          case 'setDailyGoal': args = [Number(p.minutes ?? 0)]; break;
+          case 'setBookTypography': args = [text(p.bookId ?? p.id), p.patch ?? {}]; break;
+          case 'resetBookTypography': args = [text(p.bookId ?? p.id)]; break;
+          case 'searchText': args = [text(p.query ?? p.kw ?? p.text)]; break;
+          case 'openStudy': args = [pick(p.tab, undefined)]; break;
+          case 'openTocSidebar': args = [pick(p.mode, 'toc')]; break;
+          case 'attachAiContext': args = [p.kind, p.text, p.meta]; break;
+          case 'call': {
+            const method = text(p.method).trim();
+            if (!method || typeof api[method] !== 'function' || method === 'invoke') {
+              return { ok: false, message: `不支持的动作：${action}` };
+            }
+            args = Array.isArray(p.args) ? p.args : [];
+            break;
+          }
+          default:
+            if (Array.isArray(p.args)) args = p.args;
+            else if ('arg' in p) args = [p.arg];
+            else args = Object.keys(p).length ? [p] : [];
+        }
+        const method = key === 'call' ? text(p.method).trim() : key;
+        const fn = api[method];
+        if (!fn || typeof fn !== 'function' || method === 'invoke') {
+          return { ok: false, message: `不支持的动作：${action}` };
+        }
+        try {
+          const value = await (fn as (...a: unknown[]) => unknown).apply(this.readerApi, args);
+          if (value && typeof value === 'object' && typeof (value as { ok?: unknown }).ok === 'boolean') {
+            const r = value as { ok: boolean; message?: string; data?: unknown };
+            return { ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.data !== undefined ? { data: r.data } : {}) };
+          }
+          if (typeof value === 'boolean') return { ok: value, data: value };
+          return value === undefined ? { ok: true } : { ok: true, data: value };
+        } catch (e: unknown) {
+          return { ok: false, message: e instanceof Error && e.message ? e.message : '操作失败' };
+        }
+      },
+      /** 动作清单：给新工作台组件做能力发现 */
+      manifest: (): string[] => [
+        'commands', 'command', 'listBooks', 'getBook', 'listHighlights', 'listBookmarks', 'listExcerpts',
+        'getStats', 'getPrefs', 'setPrefs', 'getSettings', 'setSettings', 'versionInfo',
+        'setFavorite', 'setShelf', 'setBookShelves', 'setShelfList', 'setGoal', 'setDailyGoal', 'getGoal',
+        'setBookTypography', 'resetBookTypography', 'searchText', 'currentBookId', 'currentText',
+        'closeTocSidebar', 'syncShelf', 'openChangelog',
+        'openStudy', 'openImportPanel', 'openSemanticSearchPanel',
+        'openTocSidebar', 'attachAiContext', 'reviewEmbedded', 'openReviewTab', 'reviewCatalog', 'reviewChapterText',
+        'openBookById', 'openHighlight', 'openBookmark', 'ttsChapter', 'continueReader', 'openShelf', 'openSearchPanel',
+        'ttsToggle', 'ttsState', 'getTtsRate', 'setTtsRate', 'call',
+      ],
       /** Reader 是否把复习设成了书架内嵌页（且 Review 支持嵌入） */
       reviewEmbedded: (): boolean =>
         this.cfg.settings.embedReview === true && reviewEmbedReady(findReviewApi(this.app)),

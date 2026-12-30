@@ -75,6 +75,26 @@ describe('插件数据与目录能力', () => {
     expect(await plugin.readerApi.openHighlight('b', 'missing')).toBe(false);
     expect(await plugin.readerApi.openBookmark('b', 'missing')).toBe(false);
 
+    const openStudy = vi.fn();
+    (plugin as unknown as { openStudy: unknown }).openStudy = openStudy;
+    expect(plugin.readerApi.version).toBe(2);
+    expect(plugin.readerApi.commands().some((c) => c.shortId === 'open')).toBe(true);
+    expect(plugin.readerApi.command('bz-reader:open')).toBe(true);
+    expect(openStudy).toHaveBeenCalled();
+    expect(plugin.readerApi.command('no-such-command')).toBe(false);
+    expect(plugin.readerApi.listBooks()).toHaveLength(1);
+    expect(plugin.readerApi.listBooks()[0]).toMatchObject({ id: 'b', title: '联动之书', highlightCount: 2, bookmarkCount: 2 });
+    expect(plugin.readerApi.getBook('b')?.highlights).toHaveLength(2);
+    expect(plugin.readerApi.getBook('missing')).toBeNull();
+    expect(plugin.readerApi.listHighlights('b')).toHaveLength(2);
+    expect(plugin.readerApi.getStats()).toMatchObject({ books: 1, highlights: 2, bookmarks: 2 });
+    expect(await plugin.readerApi.invoke('listHighlights', { bookId: 'b' })).toMatchObject({ ok: true, data: expect.any(Array) });
+    expect(await plugin.readerApi.invoke('call', { method: 'getBook', args: ['b'] })).toMatchObject({ ok: true, data: { id: 'b' } });
+    expect(await plugin.readerApi.invoke('getSettings', {})).toMatchObject({ ok: true });
+    expect(await plugin.readerApi.invoke('setDailyGoal', { minutes: 45 })).toMatchObject({ ok: true });
+    expect(plugin.readerApi.getGoal().dailyGoalMinutes).toBe(45);
+    expect((await plugin.readerApi.invoke('no-such-action', {})).ok).toBe(false);
+
     const step = vi.fn(async () => true);
     (plugin as unknown as { activeReader: unknown }).activeReader = () => ({
       surfaceState: () => ({ speaking: true, bookId: 'b', chapterTitle: '第二章' }),
