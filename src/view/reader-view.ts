@@ -2887,6 +2887,41 @@ export class ReaderView extends ItemView {
     void this.host.goToChapter(title);
   }
 
+  /**
+   * 跨插件联动（bz home 工作台）：上一章 / 下一章。
+   * 正在朗读时切章后接着念；没在朗读时只跳章，不偷偷开朗读。
+   */
+  async stepChapterSpeech(dir: -1 | 1): Promise<boolean> {
+    if (this.closed) return false;
+    const toc = this.host.toc?.() ?? [];
+    const idx = this.host.currentChapterIndex;
+    const target = idx >= 0 ? toc[idx + dir] : undefined;
+    if (!target) return false;
+    const keepSpeaking = this.speaking || this.ttsOpening;
+    let token = this.ttsOpenToken;
+    if (keepSpeaking) {
+      this.ttsOpening = true;
+      token = ++this.ttsOpenToken;
+      this.haltTts();
+      this.showTtsBar();
+      this.syncToolState();
+    } else {
+      this.stopTts();
+    }
+    try {
+      await this.host.goToChapter(target.label);
+    } catch {
+      if (keepSpeaking) this.stopTts();
+      return false;
+    }
+    if (this.closed) return false;
+    if (keepSpeaking) {
+      if (token !== this.ttsOpenToken) return false;
+      this.speakPage(token);
+    }
+    return true;
+  }
+
   exportChapters(opts?: {
     onProgress?: (done: number, total: number, title: string) => void;
     shouldStop?: () => boolean;

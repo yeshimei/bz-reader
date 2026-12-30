@@ -276,6 +276,59 @@ export function createPlugin(cfg: PluginConfig) {
         await this.openBook(book);
         return true;
       },
+      /** 跨插件联动：打开书并定位到一条划线原文；找不到书 / 划线返回 false */
+      openHighlight: async (bookId: string, highlightId: string): Promise<boolean> => {
+        const id = String(bookId ?? '').trim();
+        const hid = String(highlightId ?? '').trim();
+        const book = id ? this.repo.byId(id) : undefined;
+        const mark = book?.notes?.highlights?.find((item) => item.id === hid);
+        if (!book || !mark) return false;
+        await this.openBook(book);
+        const view = this.readerViewFor(book.id);
+        if (!view) return false;
+        const located = await view.locateFromLink({
+          bookId: book.id,
+          ...(mark.cfiRange ? { cfi: mark.cfiRange } : {}),
+          text: mark.text,
+          ...(mark.chapterTitle ? { chapter: mark.chapterTitle } : {}),
+        });
+        if (located) return true;
+        if (mark.chapterTitle) {
+          view.goToChapter(mark.chapterTitle);
+          return true;
+        }
+        return false;
+      },
+      /** 跨插件联动：打开书并跳到一条书签位置；找不到书 / 书签返回 false */
+      openBookmark: async (bookId: string, bookmarkId: string): Promise<boolean> => {
+        const id = String(bookId ?? '').trim();
+        const bid = String(bookmarkId ?? '').trim();
+        const book = id ? this.repo.byId(id) : undefined;
+        const mark = book?.notes?.bookmarks?.find((item) => item.id === bid);
+        if (!book || !mark) return false;
+        await this.openBook(book);
+        const view = this.readerViewFor(book.id);
+        if (!view) return false;
+        const pct = Number.isFinite(mark.percent) ? Math.min(1, Math.max(0, Number(mark.percent))) : undefined;
+        const located = await view.locateFromLink({
+          bookId: book.id,
+          ...(mark.cfi ? { cfi: mark.cfi } : {}),
+          ...(pct !== undefined ? { pct } : {}),
+          ...(mark.chapterTitle ? { chapter: mark.chapterTitle } : {}),
+        });
+        if (located) return true;
+        if (mark.chapterTitle) {
+          view.goToChapter(mark.chapterTitle);
+          return true;
+        }
+        return false;
+      },
+      /** 跨插件联动：上一章 / 下一章；正在朗读时切章后继续念，没在朗读时只跳章 */
+      ttsChapter: async (dir: 'prev' | 'next'): Promise<boolean> => {
+        const view = this.activeReader();
+        if (!view) return false;
+        return view.stepChapterSpeech(dir === 'prev' ? -1 : 1);
+      },
       /** 继续读最近在读的一本 */
       continueReader: async (): Promise<void> => {
         await this.continueReading();
@@ -292,10 +345,14 @@ export function createPlugin(cfg: PluginConfig) {
       ttsToggle: (): void => {
         this.runCommandById('tts');
       },
-      /** 朗读实时态：是否在播 + 当前书号（未开书时 speaking=false） */
-      ttsState: (): { speaking: boolean; bookId: string } => {
+      /** 朗读实时态：是否在播 + 当前书号 + 当前章节（未开书时 speaking=false） */
+      ttsState: (): { speaking: boolean; bookId: string; chapterTitle: string } => {
         const st = this.activeReader()?.surfaceState();
-        return { speaking: !!st?.speaking, bookId: String(st?.bookId ?? '') };
+        return {
+          speaking: !!st?.speaking,
+          bookId: String(st?.bookId ?? ''),
+          chapterTitle: String(st?.chapterTitle ?? ''),
+        };
       },
       /** 当前朗读语速（偏好值） */
       getTtsRate: (): number => this.currentPrefs().ttsRate,
@@ -947,6 +1004,14 @@ export function createPlugin(cfg: PluginConfig) {
      * 以前只看 `activeLeaf`：焦点在目录侧栏时它永远是目录视图，于是落到
      * 「第一个阅读 leaf」，两个 tab 时命令总打错书。
      */
+    /** 找某本书当前挂着的阅读视图（联动定位用） */
+    private readerViewFor(bookId: string): ReaderView | null {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_READER)) {
+        if (leaf.view instanceof ReaderView && leaf.view.currentBookId === bookId) return leaf.view;
+      }
+      return null;
+    }
+
     private activeReader(): ReaderView | null {
       const ws = this.app.workspace;
       const active = ws.getActiveViewOfType?.(ReaderView) ?? null;

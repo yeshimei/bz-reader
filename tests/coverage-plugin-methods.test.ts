@@ -30,6 +30,63 @@ describe('插件数据与目录能力', () => {
     expect(none.books).toEqual([]);
   });
 
+  it('工作台联动：划线 / 书签定位与朗读章节切换', async () => {
+    const app = makeApp({ adapter: new FakeAdapter() });
+    const plugin = makePlugin(app);
+    const book = testBook('b', '联动之书') as unknown as { id: string; notes: unknown };
+    book.notes = {
+      highlights: [
+        { id: 'h1', text: '原句', cfiRange: 'epubcfi(/6/4!)', chapterTitle: '第二章', createdAt: 1 },
+        { id: 'h2', text: '找不到位置', chapterTitle: '第三章', createdAt: 1 },
+      ],
+      excerpts: [],
+      bookmarks: [
+        { id: 'bm1', cfi: 'epubcfi(/6/8!)', percent: 0.4, chapterTitle: '第四章', createdAt: 1 },
+        { id: 'bm2', chapterTitle: '第五章', createdAt: 1 },
+      ],
+    };
+    plugin.repo = { all: () => [book], byId: (id: string) => (id === 'b' ? book : null) } as never;
+    const openBook = vi.fn(async () => undefined);
+    (plugin as unknown as { openBook: unknown }).openBook = openBook;
+    const view = {
+      locateFromLink: vi.fn(async () => true),
+      goToChapter: vi.fn(),
+    };
+    (plugin as unknown as { readerViewFor: unknown }).readerViewFor = () => view;
+
+    expect(await plugin.readerApi.openHighlight('b', 'h1')).toBe(true);
+    expect(openBook).toHaveBeenCalled();
+    expect(view.locateFromLink).toHaveBeenCalledWith({
+      bookId: 'b', cfi: 'epubcfi(/6/4!)', text: '原句', chapter: '第二章',
+    });
+
+    view.locateFromLink.mockResolvedValueOnce(false);
+    expect(await plugin.readerApi.openHighlight('b', 'h2')).toBe(true);
+    expect(view.goToChapter).toHaveBeenCalledWith('第三章');
+
+    view.locateFromLink.mockResolvedValueOnce(true);
+    expect(await plugin.readerApi.openBookmark('b', 'bm1')).toBe(true);
+    expect(view.locateFromLink).toHaveBeenLastCalledWith({
+      bookId: 'b', cfi: 'epubcfi(/6/8!)', pct: 0.4, chapter: '第四章',
+    });
+    view.locateFromLink.mockResolvedValueOnce(false);
+    expect(await plugin.readerApi.openBookmark('b', 'bm2')).toBe(true);
+    expect(view.goToChapter).toHaveBeenLastCalledWith('第五章');
+    expect(await plugin.readerApi.openHighlight('b', 'missing')).toBe(false);
+    expect(await plugin.readerApi.openBookmark('b', 'missing')).toBe(false);
+
+    const step = vi.fn(async () => true);
+    (plugin as unknown as { activeReader: unknown }).activeReader = () => ({
+      surfaceState: () => ({ speaking: true, bookId: 'b', chapterTitle: '第二章' }),
+      stepChapterSpeech: step,
+    });
+    expect(plugin.readerApi.ttsState()).toEqual({ speaking: true, bookId: 'b', chapterTitle: '第二章' });
+    expect(await plugin.readerApi.ttsChapter('next')).toBe(true);
+    expect(step).toHaveBeenCalledWith(1);
+    expect(await plugin.readerApi.ttsChapter('prev')).toBe(true);
+    expect(step).toHaveBeenLastCalledWith(-1);
+  });
+
   it('moveVaultFolder / mergeVaultFolder 覆盖已存在、重名与递归目录', async () => {
     const adapter = new FakeAdapter();
     const app = makeApp({ adapter });
