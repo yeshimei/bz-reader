@@ -30,6 +30,8 @@ export const ZH = {
   'common.undo': '撤销',
   'common.delete': '删除',
   'common.unknownError': '未知错误',
+  'api.unsupportedAction': '不支持的动作：{action}',
+  'api.actionFailed': '操作失败',
   'fault.details': '详情',
   'common.dialog': '对话框',
 

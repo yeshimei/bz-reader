@@ -89,6 +89,9 @@ describe('插件数据与目录能力', () => {
     expect(plugin.readerApi.listHighlights('b')).toHaveLength(2);
     expect(plugin.readerApi.getStats()).toMatchObject({ books: 1, highlights: 2, bookmarks: 2 });
     expect(await plugin.readerApi.invoke('listHighlights', { bookId: 'b' })).toMatchObject({ ok: true, data: expect.any(Array) });
+    // 布尔查询结果为 false 是「未启用」而不是动作失败
+    expect(await plugin.readerApi.invoke('review-embedded')).toEqual({ ok: true, data: false });
+    expect(await plugin.readerApi.invoke('call', { method: 'reviewEmbedded' })).toEqual({ ok: true, data: false });
     expect(await plugin.readerApi.invoke('call', { method: 'getBook', args: ['b'] })).toMatchObject({ ok: true, data: { id: 'b' } });
     expect(await plugin.readerApi.invoke('getSettings', {})).toMatchObject({ ok: true });
     expect(await plugin.readerApi.invoke('setDailyGoal', { minutes: 45 })).toMatchObject({ ok: true });

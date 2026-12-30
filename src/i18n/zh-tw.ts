@@ -19,6 +19,8 @@ export const ZH_TW: Record<MsgKey, string> = {
   'common.close': '關閉',
   'common.cancel': '取消',
   'common.unknownError': '未知錯誤',
+  'api.unsupportedAction': '不支援的動作：{action}',
+  'api.actionFailed': '操作失敗',
   'fault.details': '詳情',
   'common.dialog': '對話框',
 

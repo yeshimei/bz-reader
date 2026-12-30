@@ -23,6 +23,8 @@ export const FR: Record<MsgKey, string> = {
   'common.close': 'Fermer',
   'common.cancel': 'Annuler',
   'common.unknownError': 'Erreur inconnue',
+  'api.unsupportedAction': 'Action non prise en charge : {action}',
+  'api.actionFailed': 'Échec de l’action',
   'fault.details': 'Détails',
   'common.dialog': 'Boîte de dialogue',
 

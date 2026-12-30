@@ -22,6 +22,8 @@ export const JA: Record<MsgKey, string> = {
   'common.close': '閉じる',
   'common.cancel': 'キャンセル',
   'common.unknownError': '不明なエラー',
+  'api.unsupportedAction': '未対応の操作：{action}',
+  'api.actionFailed': '操作に失敗しました',
   'fault.details': '詳細',
   'common.dialog': 'ダイアログ',
 

@@ -408,7 +408,7 @@ export function createPlugin(cfg: PluginConfig) {
           case 'call': {
             const method = text(p.method).trim();
             if (!method || typeof api[method] !== 'function' || method === 'invoke') {
-              return { ok: false, message: `不支持的动作：${action}` };
+              return { ok: false, message: t('api.unsupportedAction', { action }) };
             }
             args = Array.isArray(p.args) ? p.args : [];
             break;
@@ -421,7 +421,7 @@ export function createPlugin(cfg: PluginConfig) {
         const method = key === 'call' ? text(p.method).trim() : key;
         const fn = api[method];
         if (!fn || typeof fn !== 'function' || method === 'invoke') {
-          return { ok: false, message: `不支持的动作：${action}` };
+          return { ok: false, message: t('api.unsupportedAction', { action }) };
         }
         try {
           const value = await (fn as (...a: unknown[]) => unknown).apply(this.readerApi, args);
@@ -429,10 +429,12 @@ export function createPlugin(cfg: PluginConfig) {
             const r = value as { ok: boolean; message?: string; data?: unknown };
             return { ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.data !== undefined ? { data: r.data } : {}) };
           }
-          if (typeof value === 'boolean') return { ok: value, data: value };
+          if (typeof value === 'boolean') {
+            return method === 'reviewEmbedded' ? { ok: true, data: value } : { ok: value, data: value };
+          }
           return value === undefined ? { ok: true } : { ok: true, data: value };
         } catch (e: unknown) {
-          return { ok: false, message: e instanceof Error && e.message ? e.message : '操作失败' };
+          return { ok: false, message: e instanceof Error && e.message ? e.message : t('api.actionFailed') };
         }
       },
       /** 动作清单：给新工作台组件做能力发现 */
