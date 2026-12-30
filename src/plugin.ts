@@ -305,9 +305,9 @@ export function createPlugin(cfg: PluginConfig) {
       },
       /** 阅读偏好与设置 */
       getPrefs: () => this.currentPrefs(),
-      setPrefs: (patch: Record<string, unknown>): void => this.setPrefs(patch as never),
+      setPrefs: (patch: Record<string, unknown>): void => this.setPrefs(patch),
       getSettings: () => ({ ...this.cfg.settings }),
-      setSettings: (patch: Record<string, unknown>): void => this.setSettings(patch as never),
+      setSettings: (patch: Record<string, unknown>): void => this.setSettings(patch),
       /** 插件版本号 */
       versionInfo: (): string => String(this.manifest?.version || ''),
       /** 书籍属性与目标（真实落盘，复用壳层同一套写入） */
@@ -352,7 +352,7 @@ export function createPlugin(cfg: PluginConfig) {
           shelves: [...(data.shelves ?? [])],
         };
       },
-      setBookTypography: (bookId: string, patch: Record<string, unknown>): void => this.setBookTypography(String(bookId ?? ''), patch as never),
+      setBookTypography: (bookId: string, patch: Record<string, unknown>): void => this.setBookTypography(String(bookId ?? ''), patch),
       resetBookTypography: (bookId: string): void => this.resetBookTypography(String(bookId ?? '')),
       /** 在已打开的阅读页里搜正文；没开书返回空数组 */
       searchText: async (kw: string) => {

@@ -5372,9 +5372,8 @@ export class ReaderView extends ItemView {
   private isActiveLeaf(): boolean {
     const ws = this.api.app.workspace as unknown as {
       getMostRecentLeaf?: () => WorkspaceLeaf | null;
-      activeLeaf?: WorkspaceLeaf | null;
     };
-    return (ws.getMostRecentLeaf?.() ?? ws.activeLeaf ?? null) === this.leaf;
+    return (ws.getMostRecentLeaf?.() ?? null) === this.leaf;
   }
 
   private renderStatusPage(): void {
@@ -5760,14 +5759,11 @@ export class ReaderView extends ItemView {
    */
   private ownsKeyboard(): boolean {
     const ws = this.api.app.workspace as unknown as {
-      /* 新接口：最近激活的 leaf。社区目录的机器审查会把 activeLeaf 当弃用建议
-         提出来，所以先问它；老版本没有这个方法就退回 activeLeaf——两者都是
-         「最近激活的那个 leaf」，语义一致，getLeaf(false) 不能替代（没有活动
-         leaf 时它会退回主 leaf）。 */
+      /* 最近激活的 leaf。社区目录的机器审查不建议再用旧属性；
+         没有活动 leaf 时 getLeaf(false) 也会退回主 leaf，不能替代。 */
       getMostRecentLeaf?: () => WorkspaceLeaf | null;
-      activeLeaf?: WorkspaceLeaf | null;
     };
-    const active = (ws.getMostRecentLeaf?.() ?? ws.activeLeaf ?? null) as unknown as {
+    const active = (ws.getMostRecentLeaf?.() ?? null) as unknown as {
       view?: { getViewType?: () => string };
     } | null;
     if (!active) return false;
