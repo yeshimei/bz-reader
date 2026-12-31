@@ -151,19 +151,37 @@ export interface BzrLinks {
   qqGroup: string;
 }
 
-/** 公告内容块：文字 / 图片 / 带链接的文字 / 视频 */
+/** 公告档位：basic 基础 / pro 高级 / sponsor 赞助人（announcement-spec §3） */
+export type AnnounceTier = 'basic' | 'pro' | 'sponsor';
+/** 公告定向插件白名单（announcement-spec §1） */
+export type AnnouncePlugin = 'bz' | 'bz-reader' | 'bz-review' | 'bz-bill' | 'bz-home' | 'bz-sync';
+/** 公告站内动作块：settings 打开设置 / changelog 打开更新日志 */
+export type AnnounceAction = 'settings' | 'changelog';
+
+export const ANNOUNCE_PLUGINS: readonly AnnouncePlugin[] = ['bz', 'bz-reader', 'bz-review', 'bz-bill', 'bz-home', 'bz-sync'];
+export const ANNOUNCE_TIERS: readonly AnnounceTier[] = ['basic', 'pro', 'sponsor'];
+export const ANNOUNCE_LANGS: readonly ('zh' | 'non-zh')[] = ['zh', 'non-zh'];
+export const ANNOUNCE_ACTIONS: readonly AnnounceAction[] = ['settings', 'changelog'];
+
+/** 公告内容块：文字 / 图片 / 带链接的文字 / 视频 / 站内动作 */
 export type BzrAnnouncementBlock =
   | { type: 'text'; text: BzrL10n }
   | { type: 'image'; src: string }
   | { type: 'link'; text: BzrL10n; href: string }
-  | { type: 'video'; href: string };
+  | { type: 'video'; href: string }
+  | { type: 'action'; action: AnnounceAction; text: BzrL10n };
 
-/** 一条公告；`until` 当天过后不再显示，按 id 只弹一次 */
+/** 一条公告；时间窗按北京时间，按 id 只弹一次 */
 export interface BzrAnnouncement {
   id: string;
+  from?: string;
   until?: string;
   /** 定向插件 id；缺省/空 = 全部插件都显示 */
-  plugins?: string[];
+  plugins?: AnnouncePlugin[];
+  /** 定向档位；缺省/空 = 所有档位都显示 */
+  tiers?: AnnounceTier[];
+  /** 定向界面语言；缺省/空 = 所有语言都显示 */
+  langs?: ('zh' | 'non-zh')[];
   /** 大标题；缺省时用通用「公告」 */
   title?: BzrL10n;
   /** 标题下的一句摘要 */
@@ -489,17 +507,78 @@ function nonneg(raw: unknown): number {
 /** 群号兜底：线上没配 / 没拉到 / 没联网时用它（与 entitlement.GROUP_ID 同值） */
 const QQ_GROUP_FALLBACK = '1130883117';
 
-/** 公告里的媒体与跳转只收 https，长度封顶 */
-function safeMediaUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
+/* ── 公告专用解析（announcement-spec.md §1 / §8.2，与更新日志的 l10n 分开）── */
+
+const ANNOUNCE_TEXT_MAX = 2000;
+const ANNOUNCE_URL_MAX = 2048;
+const ANNOUNCE_BLOCK_MAX = 8;
+
+/** 公告文案归一化：控制字符换空格、连续空白压一、首尾 trim，截 2000 字 */
+function cleanAnnounceText(raw: string): string {
+  return raw.replace(CONTROL_CHARS_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, ANNOUNCE_TEXT_MAX);
+}
+
+/** 公告 URL：只收 https，截 2048 字；返回 u.toString() */
+function cleanAnnounceUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
   const s = raw.trim();
-  if (s.length > 2048) return null;
+  if (!s || s.length > ANNOUNCE_URL_MAX) return null;
   try {
     const u = new URL(s);
     return u.protocol === 'https:' ? u.toString() : null;
   } catch {
     return null;
   }
+}
+
+/** qq-group:<5~12 位数字>，trim 后原样保留 */
+function cleanQqGroup(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  return /^qq-group:\d{5,12}$/.test(s) ? s : null;
+}
+
+/** 公告块文案：zh 必填非空；en 可缺、可空白（归一为 ''）。缺 zh → null */
+function announceBlockL10n(raw: unknown): BzrL10n | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const zh = typeof o.zh === 'string' ? cleanAnnounceText(o.zh) : '';
+  if (!zh) return null;
+  const en = typeof o.en === 'string' ? cleanAnnounceText(o.en) : '';
+  return { zh, en };
+}
+
+/** 标题 / 摘要：zh、en 至少一个有内容；都空 → undefined（当没写） */
+function announceOptionalL10n(raw: unknown): BzrL10n | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const zh = typeof o.zh === 'string' ? cleanAnnounceText(o.zh) : '';
+  const en = typeof o.en === 'string' ? cleanAnnounceText(o.en) : '';
+  return zh || en ? { zh, en } : undefined;
+}
+
+/** YYYY-MM-DD 且是真实日历日；坏日期（2027-02-30 / 2027-13-01）忽略该字段 */
+function parseAnnounceDate(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  if (!m) return null;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+/** 枚举字段：只留白名单内的值并去重；空数组由调用方当没写（不限） */
+function announceEnum<T extends readonly string[]>(raw: unknown, list: T): T[number][] {
+  if (!Array.isArray(raw)) return [];
+  const out: T[number][] = [];
+  for (const x of raw) {
+    if (typeof x === 'string' && (list as readonly string[]).includes(x) && !out.includes(x as T[number])) {
+      out.push(x as T[number]);
+    }
+  }
+  return out;
 }
 
 /** QQ 群号：只认 5–12 位数字 */
@@ -512,58 +591,170 @@ export function parseQqGroup(raw: unknown): string {
 function announcementBlock(raw: unknown): BzrAnnouncementBlock | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  if (o.type === 'text') {
-    const text = l10n(o.text);
-    return text ? { type: 'text', text } : null;
+  switch (o.type) {
+    case 'text': {
+      const text = announceBlockL10n(o.text);
+      return text ? { type: 'text', text } : null;
+    }
+    case 'image': {
+      const src = cleanAnnounceUrl(o.src);
+      return src ? { type: 'image', src } : null;
+    }
+    case 'link': {
+      const text = announceBlockL10n(o.text);
+      if (!text) return null;
+      const href = cleanAnnounceUrl(o.href) ?? cleanQqGroup(o.href);
+      return href ? { type: 'link', text, href } : null;
+    }
+    case 'video': {
+      const href = cleanAnnounceUrl(o.href);
+      return href ? { type: 'video', href } : null;
+    }
+    case 'action': {
+      const action = typeof o.action === 'string' && (ANNOUNCE_ACTIONS as readonly string[]).includes(o.action)
+        ? o.action as AnnounceAction
+        : null;
+      const text = announceBlockL10n(o.text);
+      return action && text ? { type: 'action', action, text } : null;
+    }
+    default:
+      return null;
   }
-  if (o.type === 'image') {
-    const src = safeMediaUrl(o.src);
-    return src ? { type: 'image', src } : null;
-  }
-  if (o.type === 'link') {
-    const text = l10n(o.text);
-    const href = safeMediaUrl(o.href);
-    return text && href ? { type: 'link', text, href } : null;
-  }
-  if (o.type === 'video') {
-    const href = safeMediaUrl(o.href);
-    return href ? { type: 'video', href } : null;
-  }
-  return null;
 }
 
-/** 一条公告：id 必填，坏块丢掉；一块不剩就当没有 */
+/** 一条公告：id 必填，坏块丢掉；合法块最多 8 条，一块不剩就当没有 */
 export function parseBzrAnnouncement(raw: unknown): BzrAnnouncement | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  const id = typeof o.id === 'string' ? clean(o.id, 60) : '';
-  if (!id) return null;
+  const id = typeof o.id === 'string' ? o.id.trim() : '';
+  if (!/^[a-z0-9._-]{1,60}$/.test(id)) return null;
   const out: BzrAnnouncement = { id, blocks: [] };
-  if (typeof o.until === 'string' && isIsoDate(o.until)) out.until = o.until;
-  const title = l10n(o.title);
+  const from = parseAnnounceDate(o.from);
+  if (from) out.from = from;
+  const until = parseAnnounceDate(o.until);
+  if (until) out.until = until;
+  const title = announceOptionalL10n(o.title);
   if (title) out.title = title;
-  const summary = l10n(o.summary);
+  const summary = announceOptionalL10n(o.summary);
   if (summary) out.summary = summary;
-  if (Array.isArray(o.plugins)) {
-    const ps = o.plugins.filter((x): x is string => typeof x === 'string' && /^[a-z0-9-]{2,30}$/.test(x));
-    if (ps.length) out.plugins = ps.slice(0, 8);
-  }
+  const plugins = announceEnum(o.plugins, ANNOUNCE_PLUGINS);
+  if (plugins.length) out.plugins = plugins;
+  const tiers = announceEnum(o.tiers, ANNOUNCE_TIERS);
+  if (tiers.length) out.tiers = tiers;
+  const langs = announceEnum(o.langs, ANNOUNCE_LANGS);
+  if (langs.length) out.langs = langs;
   const list = Array.isArray(o.blocks) ? o.blocks : [];
   for (const it of list) {
-    if (out.blocks.length >= 8) break;
+    if (out.blocks.length >= ANNOUNCE_BLOCK_MAX) break;
     const v = announcementBlock(it);
     if (v) out.blocks.push(v);
   }
-  return out.blocks.length ? out : null;
+  if (!out.blocks.length) return null;
+  if (o.severity === 'info' || o.severity === 'warning' || o.severity === 'error') out.severity = o.severity;
+  if (typeof o.dismissible === 'boolean') out.dismissible = o.dismissible;
+  return out;
 }
 
-/** 公告是否已过截止日（当天仍显示，按本地时区算到当天结束） */
+/* ── 公告过滤与选文（纯函数，announcement-spec §8.1）────────── */
+
+/** 已过滤、已选文的扁平块（不含 L10n 外壳） */
+export type ResolvedAnnouncementBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; src: string }
+  | { type: 'link'; text: string; href: string }
+  | { type: 'video'; href: string }
+  | { type: 'action'; action: AnnounceAction; text: string };
+
+export interface AnnouncementResolved {
+  id: string;
+  lang: 'zh' | 'en';
+  title: string | null;
+  summary: string | null;
+  blocks: ResolvedAnnouncementBlock[];
+}
+
+export interface AnnounceResolveOptions {
+  now: Date;
+  plugin: string;
+  tier: AnnounceTier;
+  locale: string;
+}
+
+/** 北京时间某一天的 00:00:00.000 ~ 23:59:59.999（UTC+8） */
+function dayWindow(date: string): { start: number; end: number } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)!;
+  const start = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - 8 * 3600_000;
+  return { start, end: start + 23 * 3600_000 + 59 * 60_000 + 59_999 };
+}
+
+/**
+ * 界面语言是否算中文。
+ * 只有 zh / zh-CN / zh-Hans / zh-Hans-CN / zh-SG / zh-Hans-SG（忽略大小写、_ 等同 -）
+ * 算 zh；zh-TW、zh-HK、en、ja、空串等一律算 non-zh（§8.2 #9）。
+ */
+export function isAnnounceZhLocale(locale: string): boolean {
+  const raw = String(locale ?? '').trim().toLowerCase().replace(/_/g, '-');
+  if (!raw) return false;
+  if (raw.split('-')[0] !== 'zh') return false;
+  return ['zh', 'zh-cn', 'zh-hans', 'zh-hans-cn', 'zh-sg', 'zh-hans-sg'].includes(raw);
+}
+
+/** 公告是否已过截止日（北京时间当天结束为止；无 until 不截止） */
 export function announcementExpired(a: BzrAnnouncement, now: Date = new Date()): boolean {
   if (!a.until) return false;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.until);
-  if (!m) return false;
-  const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999);
-  return now.getTime() > end.getTime();
+  return now.getTime() > dayWindow(a.until).end;
+}
+
+/**
+ * 按当前条件过滤并选文。顺序：时间窗 → plugins → tiers → langs（已读由调用方在弹窗前判）。
+ * 不展示或一条合法块都没有 → null。
+ */
+export function resolveAnnouncement(a: BzrAnnouncement, opts: AnnounceResolveOptions): AnnouncementResolved | null {
+  const now = opts.now.getTime();
+  if (a.from) {
+    const w = dayWindow(a.from);
+    if (now < w.start) return null;
+  }
+  if (a.until) {
+    const w = dayWindow(a.until);
+    if (now > w.end) return null;
+  }
+  if (a.from && a.until && dayWindow(a.from).start > dayWindow(a.until).end) return null;
+  if (a.plugins && !a.plugins.includes(opts.plugin as AnnouncePlugin)) return null;
+  if (a.tiers && !a.tiers.includes(opts.tier)) return null;
+  const zhUI = isAnnounceZhLocale(opts.locale);
+  const lang: 'zh' | 'en' = zhUI ? 'zh' : 'en';
+  if (a.langs && !a.langs.includes(zhUI ? 'zh' : 'non-zh')) return null;
+
+  const pick = (t: BzrL10n): string => (zhUI ? t.zh || t.en : t.en || t.zh);
+  const blocks: ResolvedAnnouncementBlock[] = [];
+  for (const b of a.blocks) {
+    switch (b.type) {
+      case 'text':
+        blocks.push({ type: 'text', text: pick(b.text) });
+        break;
+      case 'image':
+        blocks.push({ type: 'image', src: b.src });
+        break;
+      case 'link':
+        blocks.push({ type: 'link', text: pick(b.text), href: b.href });
+        break;
+      case 'video':
+        blocks.push({ type: 'video', href: b.href });
+        break;
+      case 'action':
+        blocks.push({ type: 'action', action: b.action, text: pick(b.text) });
+        break;
+    }
+  }
+  if (!blocks.length) return null;
+  return {
+    id: a.id,
+    lang,
+    title: a.title ? pick(a.title) : null,
+    summary: a.summary ? pick(a.summary) : null,
+    blocks,
+  };
 }
 
 /**
@@ -730,11 +921,11 @@ export function currentQqGroupNumber(): string {
   return currentBzrData().links.qqGroup || QQ_GROUP_FALLBACK;
 }
 
-/** 当前没截止的公告；没有或已过期 → null */
+/** 当前没截止、且定向到本插件的公告；没有或已过期 → null */
 export function currentAnnouncement(now: Date = new Date()): BzrAnnouncement | null {
   const a = currentBzrData().announcement;
   if (!a || announcementExpired(a, now)) return null;
-  if (a.plugins?.length && !a.plugins.includes('bz-reader')) return null;
+  if (a.plugins?.length && !a.plugins.includes('bz-reader' as AnnouncePlugin)) return null;
   return a;
 }
 

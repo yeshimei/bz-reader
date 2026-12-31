@@ -67,7 +67,16 @@ import { markRevoked, markRevokedChecked, refreshRevoked, revokedLastFailure, se
 import { BUDGET_MS, probeSources } from './data/remote-source';
 import { applyEinkMode, einkActive } from './shell/eink';
 import { refreshPatrons } from './data/patrons';
-import { currentAnnouncement, LICENSE_NOTICE_FALLBACK, refreshBzrData, type BzrAnnouncement, type BzrAnnouncementBlock } from './data/bzr-data';
+import {
+  currentAnnouncement,
+  LICENSE_NOTICE_FALLBACK,
+  refreshBzrData,
+  resolveAnnouncement,
+  type AnnounceTier,
+  type BzrAnnouncement,
+  type BzrAnnouncementBlock,
+} from './data/bzr-data';
+import { announceSeenPath, readAnnouncementSeen, rememberAnnouncementSeen } from './data/announcement-seen';
 import { forceBaseTier, initDevTier } from './core/dev-tier';
 import { normalizePluginData, type PluginDataFile } from './data/plugin-data';
 import { PROTOCOL, parseProtocolParams, type LinkTarget } from './data/deeplink';
@@ -2244,15 +2253,30 @@ export function createPlugin(cfg: PluginConfig) {
     }
 
     /**
-     * 公告：与更新日志同一份在线数据，按 id 只弹一次；过截止日不弹。
-     * 与更新日志同一次进书库时先让日志弹完，公告顺延到下次。
+     * 公告：与更新日志同一份在线数据，按 id 只弹一次；过时间窗 / 档位 / 语言
+     * 定向不命中都不弹。已读走六插件共用记录，本插件自己的 announcementSeenId
+     * 作兜底。与更新日志同一次进书库时先让日志弹完，公告顺延到下次。
      */
     async maybeShowAnnouncement(): Promise<void> {
-      const announcement = currentAnnouncement();
-      if (!announcement) return;
-      if (announcement.id === String(this.cfg.announcementSeenId || '')) return;
+      const parsed = currentAnnouncement();
+      if (!parsed) return;
+      const resolved = resolveAnnouncement(parsed, {
+        now: new Date(),
+        plugin: 'bz-reader',
+        tier: this.readerAnnounceTier(),
+        locale: hostLanguageCode(),
+      });
+      if (!resolved) return;
+
+      const seenPath = announceSeenPath(this.app.vault.configDir);
+      const sharedSeen = await readAnnouncementSeen(this.app.vault.adapter, seenPath);
+      if (sharedSeen.includes(resolved.id)) return;
+      if (resolved.id === String(this.cfg.announcementSeenId || '')) return;
+
+      /* 先记共享已读（写失败不拦弹窗）；兜底 announcementSeenId 落盘失败则回滚 */
+      await rememberAnnouncementSeen(this.app.vault.adapter, seenPath, resolved.id, sharedSeen);
       const prev = this.cfg.announcementSeenId;
-      this.cfg.announcementSeenId = announcement.id;
+      this.cfg.announcementSeenId = resolved.id;
       if (this.cfgTimer !== null) {
         window.clearTimeout(this.cfgTimer);
         this.cfgTimer = null;
@@ -2264,7 +2288,16 @@ export function createPlugin(cfg: PluginConfig) {
         console.warn('[bz-reader] announcement seen-id save failed:', (e as Error)?.message || e);
         return;
       }
-      openAnnouncementDialog(announcement);
+      openAnnouncementDialog(parsed, {
+        onSettings: () => this.openStudy('settings'),
+        onChangelog: () => this.openChangelog(),
+      });
+    }
+
+    /** bz-reader 公告档位：无有效授权 basic；paid 且 patron 为 sponsor，其余 paid 为 pro */
+    private readerAnnounceTier(): AnnounceTier {
+      const v = entitlement();
+      return v.tier === 'paid' ? (v.patron ? 'sponsor' : 'pro') : 'basic';
     }
 
     /**

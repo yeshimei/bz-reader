@@ -409,7 +409,7 @@ describe('公告与群号（2026-12-02）', () => {
     expect(a!.blocks.map((b) => b.type)).toEqual(['text', 'image', 'link', 'video']);
   });
 
-  it('公告标题和摘要可选；中英缺一边就丢掉，老公告不受影响', () => {
+  it('公告标题和摘要可选；只有中文也保留（en 归一为空串），都空才丢', () => {
     const a = parseBzrAnnouncement({
       id: 'ann-title',
       title: { zh: '标题', en: 'Title' },
@@ -417,7 +417,16 @@ describe('公告与群号（2026-12-02）', () => {
       blocks: [{ type: 'text', text: { zh: '你好', en: 'Hi' } }],
     });
     expect(a?.title).toEqual({ zh: '标题', en: 'Title' });
-    expect(a?.summary).toBeUndefined();
+    expect(a?.summary).toEqual({ zh: '只有中文', en: '' });
+
+    const none = parseBzrAnnouncement({
+      id: 'ann-none',
+      title: { zh: '   ', en: '' },
+      summary: { zh: '', en: '   ' },
+      blocks: [{ type: 'text', text: { zh: 'x', en: 'x' } }],
+    });
+    expect(none?.title).toBeUndefined();
+    expect(none?.summary).toBeUndefined();
 
     const old = parseBzrAnnouncement({
       id: 'ann-old',
@@ -428,10 +437,12 @@ describe('公告与群号（2026-12-02）', () => {
     expect(old?.blocks).toHaveLength(1);
   });
 
-  it('截止日当天仍显示，第二天过期', () => {
+  it('截止日当天（北京时间 23:59:59.999）仍显示，跨到次日即过期', () => {
     const a = parseBzrAnnouncement({ id: 'ann-2', until: '2026-12-02', blocks: [{ type: 'text', text: { zh: 'x', en: 'x' } }] })!;
-    expect(announcementExpired(a, new Date(2026, 11, 2, 23, 59))).toBe(false);
-    expect(announcementExpired(a, new Date(2026, 11, 3, 0, 0))).toBe(true);
+    // 2026-12-02 23:59:00 +08:00 → 当天内
+    expect(announcementExpired(a, new Date('2026-12-02T15:59:00.000Z'))).toBe(false);
+    // 2026-12-03 00:00:00 +08:00 → 已过截止
+    expect(announcementExpired(a, new Date('2026-12-02T16:00:00.000Z'))).toBe(true);
   });
 
   it('线上群号合法时优先，非法值回落内置号', async () => {

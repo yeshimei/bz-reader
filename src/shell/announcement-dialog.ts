@@ -29,7 +29,13 @@ function pick(text: BzrL10n): string {
   return isChineseUI() ? text.zh : text.en;
 }
 
-function blockHtml(block: BzrAnnouncementBlock): string {
+/** 站内动作块回调：settings 打开本插件设置；changelog 打开本插件更新日志 */
+export interface AnnouncementDialogOpts {
+  onSettings?: () => void;
+  onChangelog?: () => void;
+}
+
+function blockHtml(block: BzrAnnouncementBlock, opts: AnnouncementDialogOpts): string {
   if (block.type === 'text') {
     return `<p class="bzs-ann-p">${esc(pick(block.text))}</p>`;
   }
@@ -44,6 +50,13 @@ function blockHtml(block: BzrAnnouncementBlock): string {
     return `<button class="bzs-ann-link" type="button" data-role="anopen" data-href="${esc(block.href)}">` +
       `<span class="bzs-ann-link-text">${esc(pick(block.text))}</span>` +
       arrow + '</button>';
+  }
+  if (block.type === 'action') {
+    /* 本插件没有对应界面（回调缺省）就不渲染该块，不报错 */
+    const cb = block.action === 'settings' ? opts.onSettings : block.action === 'changelog' ? opts.onChangelog : undefined;
+    if (!cb) return '';
+    return `<button class="bzs-ann-link bzs-ann-action" type="button" data-role="anaction" data-action="${block.action}">` +
+      `<span class="bzs-ann-link-text">${esc(pick(block.text))}</span></button>`;
   }
   if (DIRECT_VIDEO_RE.test(block.href)) {
     return `<video class="bzs-ann-video" src="${esc(block.href)}" controls preload="metadata"></video>`;
@@ -71,16 +84,16 @@ export function announcementChrome(
 ): AnnouncementChrome {
   const severity = a.severity === 'warning' || a.severity === 'error' ? a.severity : 'info';
   const hasAction = (a.blocks || []).some(
-    (b) => b.type === 'link' || (b.type === 'video' && !DIRECT_VIDEO_RE.test(b.href)),
+    (b) => b.type === 'link' || b.type === 'action' || (b.type === 'video' && !DIRECT_VIDEO_RE.test(b.href)),
   );
   const dismissible = a.dismissible !== false;
   return { closable: dismissible || !hasAction, severity };
 }
 
-/** 打开公告；调用方负责「是否已看过 / 是否过期」的判断 */
-export function openAnnouncementDialog(a: BzrAnnouncement): void {
+/** 打开公告；调用方负责「是否已看过 / 是否过期 / 已读」的判断 */
+export function openAnnouncementDialog(a: BzrAnnouncement, opts: AnnouncementDialogOpts = {}): void {
   const chrome = announcementChrome(a);
-  const blocks = a.blocks.map(blockHtml).join('');
+  const blocks = a.blocks.map((b) => blockHtml(b, opts)).join('');
   const title = a.title ? pick(a.title) : t('announce.title');
   const summary = a.summary ? `<p class="bzs-ann-summary">${esc(pick(a.summary))}</p>` : '';
   const modal = uiModal({
@@ -119,6 +132,15 @@ export function openAnnouncementDialog(a: BzrAnnouncement): void {
     if (!target?.closest) return;
     if (target.closest('[data-role="anclose"]')) {
       modal.close();
+      return;
+    }
+    const action = target.closest<HTMLElement>('[data-role="anaction"]');
+    if (action) {
+      const which = action.dataset.action;
+      const cb = which === 'settings' ? opts.onSettings : which === 'changelog' ? opts.onChangelog : undefined;
+      if (!cb) return;
+      modal.close();
+      cb();
       return;
     }
     const open = target.closest<HTMLElement>('[data-role="anopen"]');
