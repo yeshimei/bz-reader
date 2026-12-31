@@ -448,7 +448,7 @@
 /* 域名左对齐成一窄列，描述从同一条竖线起 */
 .bzs-chgn-row {
   display: grid;
-  grid-template-columns: 74px 1fr;
+  grid-template-columns: 76px 1fr;
   gap: 16px;
   align-items: start;
   margin: 0 -8px;
@@ -469,9 +469,10 @@
   line-height: 1.68;
   letter-spacing: 0.02em;
   color: var(--chg-ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
 }
 
 .bzs-chgn-t {
@@ -766,14 +767,15 @@ body.is-mobile .bzs-chgn-mit:last-child {
 
 body.is-mobile .bzs-chgn-mdom {
   flex: none;
-  width: 70px;
+  width: 86px;
   padding-top: 1px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--chg-ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
 }
 
 body.is-mobile .bzs-chgn-mtxt {

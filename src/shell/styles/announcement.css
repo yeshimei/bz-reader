@@ -227,7 +227,7 @@
   justify-content: flex-end;
   gap: 16px;
   padding: 12px 30px 16px;
-  background: color-mix(in srgb, var(--ann-accent) 4%, var(--ann-panel));
+  background: transparent;
 }
 
 /* 弹窗挂在 body 上，通用 .bzs-btn.pri 吃的是壳层 --copper-soft；这里用
