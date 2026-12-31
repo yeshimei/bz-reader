@@ -283,6 +283,8 @@ body.is-mobile .bzs-ann-body {
   gap: 12px;
 }
 
+/* 底部抽屉的按钮行只补系统手势安全区（2026-12-31 与 bz 同口径：原来多算的 92px
+   是给已退役的底部浮条留位，手机上看就是按钮悬在一大块空白上面）。 */
 body.is-mobile .bzs-ann-foot {
-  padding: 10px 20px calc(92px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
 }

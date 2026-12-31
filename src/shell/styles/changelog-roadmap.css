@@ -15,7 +15,7 @@
    光写 .bzs-chgn-xxx 会被它按字重、字号、底色压掉。 */
 .bzs-chgn-topbar,
 .bzs-chgn-mtop{flex:none;padding:7px 30px;border-bottom:1px solid var(--chg-line-soft)}
-.bzs-chgn-mtop{padding:7px 22px}
+.bzs-chgn-mtop{padding:7px 20px}
 .bzs-chgn-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 /* 三颗统计 = 图标卡（图标 + 数字 + 标签 + 右侧 ›）：一眼看得出是能点的按钮 */
 .bzs-chgn-mini{display:flex;align-items:center;gap:8px;min-width:0}
