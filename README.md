@@ -17,6 +17,7 @@
     <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-AI%20%E5%88%B6%E5%8D%A1%E5%A4%8D%E4%B9%A0-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review：AI 制卡复习"></a>
     <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%E8%AE%B0%E8%B4%A6-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill：AI记账"></a>
     <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-%E8%B6%85%E7%BA%A7%E9%A6%96%E9%A1%B5-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home：超级首页"></a>
+    <a href="https://github.com/yeshimei/bz-sync"><img src="https://img.shields.io/badge/BZ%20SYNC-%E6%97%A0%E6%84%9F%E5%90%8C%E6%AD%A5-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Sync：无感同步"></a>
   </p>
 
   <p><sub><a href="https://www.bilibili.com/video/BV1tK4E6KE1B">视频教程</a> · QQ 群 1130883117 · <a href="#support">支持作者</a></sub></p>
@@ -328,6 +329,7 @@
     <a href="https://github.com/yeshimei/bz-review"><img src="https://img.shields.io/badge/BZ%20REVIEW-AI%20FLASHCARDS-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Review: AI flashcards"></a>
     <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%20LEDGER-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill: AI ledger"></a>
     <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-SUPER%20HOME%20PAGE-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home: the super home page"></a>
+    <a href="https://github.com/yeshimei/bz-sync"><img src="https://img.shields.io/badge/BZ%20SYNC-SEAMLESS%20SYNC-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Sync: seamless sync"></a>
   </p>
 
   <p><sub><a href="https://www.youtube.com/playlist?list=PLHVZaKk9QgXA">Video tutorials</a> · QQ group 1130883117 · <a href="#support">Support the author</a></sub></p>
